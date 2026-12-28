@@ -51,13 +51,16 @@
   position: relative;
   object-fit: cover;
 }
+:root {
+  --ese-album: url("./album.webp");
+}
 .albumTile {
   display: block;
   position: absolute;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  background: url("./album.webp") 0 0/200% 200%;
+  background: var(--ese-album) 0 0/200% 200%;
   width: 100%;
   aspect-ratio: 1.5;
 }

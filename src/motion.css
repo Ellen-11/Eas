@@ -1,0 +1,76 @@
+/* ESE Web prototype. Keep the chat layout still, animate only new items. */
+.toolAnchor .extraTools[aria-hidden="true"] {
+  opacity:0;
+  pointer-events:none;
+  visibility:hidden;
+}
+.stationery .typing {
+  display:flex;
+  width:fit-content;
+  gap:4px;
+  padding:12px 16px;
+  background:var(--other);
+  border:1px solid var(--linecolor);
+  border-radius:6px 18px 18px;
+}
+.typing i {
+  background:var(--accent);
+  width:5px;
+  height:5px;
+  border-radius:50%;
+}
+.stationery .feedHeart[aria-pressed="true"] {color:var(--accent)}
+.heartIcon {position:relative;display:flex}
+.heartIcon i {
+  position:absolute; inset:calc(50% - 2px); border-radius:50%;
+  background:var(--accent); opacity:0;pointer-events:none;
+}
+.heartIcon i:nth-child(odd) {background:#e7ab78}
+.addTool[aria-expanded="true"] svg {transform:rotate(45deg)}
+.stationery .log .msg {animation:none}
+@media (prefers-reduced-motion:no-preference) {
+  .stationery {--soft-spring:cubic-bezier(.22,1.35,.35,1)}
+  .extraTools {
+    transform-origin:18px bottom;
+    transition:opacity 120ms ease-out,transform 230ms var(--soft-spring), visibility 0s;
+  }
+  .extraTools[aria-hidden="true"] {
+    transform:translateY(5px) scale(.91,.8);
+    transition:opacity 100ms ease,transform 145ms ease-in,visibility 0s 145ms;
+  }
+  .extraTools[aria-hidden="false"] > * {
+    animation:tool-rise 180ms ease-out backwards;
+  }
+  .extraTools > :nth-child(1) {animation-delay:72ms}
+  .extraTools > :nth-child(2) {animation-delay:54ms}
+  .extraTools > :nth-child(3) {animation-delay:36ms}
+  .extraTools > :nth-child(4) {animation-delay:18ms}
+  .entry button,.top button:not(.who) {transition:scale 180ms var(--soft-spring)}
+  .entry button:active,.top button:not(.who):active {scale:.91;transition-duration:60ms}
+  .addTool svg {transition:transform 240ms var(--soft-spring)}
+  .stationery .log .incoming {animation:bubble-arrive 275ms var(--soft-spring);transform-origin:10% 90%}
+  .stationery .log .incoming.mine {transform-origin:90% 90%}
+  .typing {animation:enter 150ms ease-out}
+  .typing i {animation:waiting-pulse 920ms ease-in-out infinite}
+  .typing i:nth-child(2) {animation-delay:115ms}
+  .typing i:nth-child(3) {animation-delay:230ms}
+  .profileWindow, .modal {animation:sheet-up 255ms cubic-bezier(.22,.84,.28,1)}
+  .writeComment {animation:tool-rise 175ms ease-out}
+  .likeCard.liked svg {animation:salute 330ms ease-out}
+}
+@keyframes sheet-up {
+  from {transform:translateY(26px);opacity:.12}
+  70% {transform:translateY(-1px);opacity:1}
+  to {transform:none}
+}
+@keyframes waiting-pulse {
+  0%,58%,100% {transform:translateY(0);opacity:.45}
+  27% {transform:translateY(-3px);opacity:1}
+}
+@keyframes bubble-arrive {
+  from {transform:translateY(8px) scale(.96);opacity:.1}
+  55% {opacity:1}
+  to {transform:none;opacity:1}
+}
+@keyframes tool-rise {from {transform:translateY(5px);opacity:0}}
+@keyframes salute {0% {transform:scale(.85)} 42% {transform:scale(1.22) rotate(-10deg)} 100% {transform:none}}

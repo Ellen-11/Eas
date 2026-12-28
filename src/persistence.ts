@@ -2,7 +2,7 @@ import { createStore, getMany, promisifyRequest } from "idb-keyval";
 
 const key = "tide-duet";
 const versionKey = key + ":revision";
-const store = createStore("keyval-store", "keyval");
+export const store = createStore("keyval-store", "keyval");
 
 export class StalePage extends Error {}
 

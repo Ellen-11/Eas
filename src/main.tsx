@@ -49,19 +49,14 @@ import {
   X,
   BookHeart,
   Play,
-  Pause,
   MessageSquare,
   Camera,
-  Music2,
   Trash2,
   PhoneOff,
   Volume2,
   VolumeX,
   Pin,
   ChevronRight,
-  AudioLines,
-  SkipForward,
-  SkipBack,
   Upload,
 } from "lucide-react";
 import {
@@ -85,11 +80,13 @@ import {
   type Person,
   type Message,
 } from "./store";
-import song from "./song.mp3";
+import { duration, useListening } from "./listening";
 import cat from "./cat.webp";
 import "./style.css";
 import "./profile.css";
 import "./journal.css";
+import "./motion.css";
+import { ListenTogether, MiniPlayer } from "./ListenTogether";
 import { styles, flags, customStyles } from "./looks";
 import { Studio } from "./studio";
 import { cardFor, ownerOf, cardId, tagsOf, type CardData } from "./cards";
@@ -141,14 +138,6 @@ function UploadPic({
     </label>
   );
 }
-const duration = (s: number) =>
-  [Math.floor(s / 60), Math.floor(s % 60)]
-    .map((n) => String(n).padStart(2, "0"))
-    .join(":");
-const audio = new Audio(song);
-const playlist = [{ name: "海风来信", url: song }];
-let track = 0,
-  partner: Person | undefined;
 const pending = new Map<Person, AbortController>(),
   errors = new Map<Person, { message: string; auto: boolean }>();
 let call: Person | undefined;
@@ -156,6 +145,8 @@ let callSession = 0;
 let voiceRequest: AbortController | undefined;
 let speak = (s: string) => {};
 function App() {
+  const initialTime = useRef(db.people[0].messages.at(-1)?.t ?? 0);
+  const sendIcon = useRef<HTMLButtonElement>(null);
   const [, update] = state(0),
     refresh = () => update((n) => n + 1);
   subscribe(refresh);
@@ -174,6 +165,8 @@ function App() {
     timer = useRef(0);
   const p = db.people[id];
   const l = db.look;
+  const music = useListening(toast);
+  const inPlayer = panel === "一起听歌";
   useEffect(() => {
     const vv = window.visualViewport;
     const resize = () => {
@@ -213,11 +206,6 @@ function App() {
         reply(q, true);
     }
     const interval = setInterval(check, 10000);
-    audio.onplay = audio.onpause = refresh;
-    audio.onended = () => {
-      if (playlist.length > 1) play((track + 1) % playlist.length, partner!);
-      else refresh();
-    };
     return () => clearInterval(interval);
   }, []);
   useEffect(() => {
@@ -226,6 +214,7 @@ function App() {
   }, [
     p,
     p.messages.length,
+    music.joined,
     emojis,
     pending.has(p),
     errors.get(p),
@@ -280,7 +269,7 @@ function App() {
         q,
         auto,
         job.signal,
-        partner === q && !audio.paused ? playlist[track].name : "",
+        music.nowPlaying(),
         voice,
       );
       if (cancelled()) return;
@@ -325,6 +314,18 @@ function App() {
   function send(s = draft[id] || "", img?: string) {
     const text = s.trim();
     if (!text) return;
+    if (!img && !call && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const plane = sendIcon.current?.querySelector("svg");
+      plane?.getAnimations().forEach(a=>a.cancel());
+      plane?.animate([
+        {transform:"translate(0,0)",opacity:1},
+        {transform:"translate(-2px,2px) scale(.92)",opacity:1,offset:.16},
+        {transform:"translate(12px,-12px) scale(.7)",opacity:0,offset:.47},
+        {transform:"translate(-8px,8px) scale(.7)",opacity:0,offset:.48},
+        {transform:"translate(1px,-1px) scale(1.06)",opacity:1,offset:.81},
+        {transform:"translate(0,0)",opacity:1}
+      ],{duration:375,easing:"ease-out"});
+    }
     if (!img && !call) {
       write((d) => ({ ...d, [id]: "" }));
       toggle(false);
@@ -335,19 +336,6 @@ function App() {
     if (errors.has(p)) gatewayQueue.clear();
     add(p, { text, img, me: true, t: Date.now() });
     reply(p);
-  }
-  function play(n: number, q: Person) {
-    if (n !== track) {
-      track = n;
-      audio.src = playlist[n].url;
-    }
-    partner = q;
-    audio.play().catch(() => toast("无法播放，请检查音频格式"));
-    refresh();
-  }
-  function player() {
-    if (!audio.paused && partner === p) audio.pause();
-    else play(track, p);
   }
   function saveMemo(text: string, shared: boolean, source?: number) {
     if (!text.trim()) return;
@@ -384,7 +372,7 @@ function App() {
         <div
           id={reverse ? undefined : "msg-" + j}
           className={
-            "msg " +
+            "msg " + (!reverse && m.t>initialTime.current ? "incoming " : "") +
             (mine ? "mine" : "") +
             (l.group &&
             previous &&
@@ -407,11 +395,11 @@ function App() {
             <button
               className="song"
               onClick={() => {
-                play(0, p);
+                music.play(0);
                 open("一起听歌");
               }}
             >
-              <Art src="@3" />
+              <Art src={music.tracks[0].cover?.src ?? "@3"} />
               <div>
                 <strong>海风来信</strong>
                 <small>ESE 音乐 · 纯音乐</small>
@@ -438,6 +426,7 @@ function App() {
     <main className={"chatting stationery " + flags(l)} style={styles(l)}>
       <style>{customStyles(l.css)}</style>
       <article
+        inert={inPlayer}
         onPointerDown={(event) => {
           if (extras && !(event.target as Element).closest(".toolAnchor"))
             expand(false);
@@ -467,7 +456,7 @@ function App() {
           <Button
             title="语音通话"
             click={() => {
-              audio.pause();
+              music.audio.pause();
               open("语音通话");
             }}
           >
@@ -479,10 +468,8 @@ function App() {
           <div className="lace" />
           <div className="ribbon" aria-hidden="true" />
         </header>
-        {partner === p && !audio.paused && (
-          <button className="now" onClick={() => open("一起听歌")}>
-            <AudioLines size={17} /> 一起听 · {playlist[track].name}
-          </button>
+        {music.joined && (
+          <MiniPlayer music={music} expand={() => open("一起听歌")} />
         )}
         <section
           className="log"
@@ -491,7 +478,7 @@ function App() {
         >
           {!p.messages.length && <center>你们已经是好友了，开始聊天吧</center>}
           {p.messages.map((m, j) => chatLine(m, p.messages[j - 1], false, j))}
-          {pending.has(p) && <div className="typing">•••</div>}
+          {pending.has(p) && <div className="typing" role="status" aria-label="对方正在输入"><i/><i/><i/></div>}
           {errors.has(p) && (
             <center>
               {errors.get(p)?.message}{" "}
@@ -542,10 +529,11 @@ function App() {
                   expand(!extras);
                 }}
               >
-                {extras ? <X /> : <Plus />}
+                <Plus />
               </button>
-              {extras && (
                 <div
+                  inert={!extras}
+                  aria-hidden={!extras}
                   id="extraTools"
                   className="extraTools"
                   role="group"
@@ -596,7 +584,6 @@ function App() {
                     他的视角
                   </button>
                 </div>
-              )}
             </div>
             <div className="writeField">
               <textarea
@@ -632,6 +619,7 @@ function App() {
               </Button>
             </div>
             <button
+              ref={sendIcon}
               aria-label="发送"
               title="发送"
               className="primary send"
@@ -645,7 +633,17 @@ function App() {
           </div>
         </div>
       </article>
-      {panel && (
+      {inPlayer && (
+        <ListenTogether
+          music={music}
+          person={p}
+          profile={visit}
+          close={() => open("")}
+          chat={() => { open(""); requestAnimationFrame(() => input.current?.focus()); }}
+          remember={(text) => saveMemo(text, true)}
+        />
+      )}
+      {panel && !inPlayer && (
         <div
           className="shade"
           onMouseDown={(e) => {
@@ -840,24 +838,6 @@ function App() {
                 <Memories p={p} couple={panel === "情侣空间"} add={saveMemo} />
               )}
               {panel === "空间" && <Feed view={view} />}
-              {panel === "一起听歌" && (
-                <Player
-                  p={p}
-                  player={player}
-                  play={(n) => play(n, p)}
-                  refresh={refresh}
-                  remember={() =>
-                    saveMemo(
-                      "和" +
-                        p.name +
-                        "一起听了《" +
-                        playlist[track].name +
-                        "》",
-                      true,
-                    )
-                  }
-                />
-              )}
               {["语音通话", "语音输入"].includes(panel) && (
                 <Voice
                   p={p}
@@ -1410,12 +1390,29 @@ function Feed({ view, owner }: { view: (s: string) => void; owner?: number }) {
             )}
             <div className="row">
               <button
-                onClick={() => {
+                className="feedHeart"
+                aria-pressed={m.like}
+                onClick={(event) => {
+                  if(!m.like && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                    const target = event.currentTarget;
+                    target.querySelector("svg")?.animate([
+                      {transform:"scale(.78)"},{transform:"scale(1.35) rotate(-9deg)",offset:.42},
+                      {transform:"scale(.96)",offset:.77},{transform:"scale(1)"}
+                    ],{duration:390,easing:"ease-out"});
+                    target.querySelectorAll("i").forEach((dot,i)=>{
+                      const a = (i/7)*Math.PI*2, r = i%2 ? 18 : 24;
+                      dot.animate([
+                        {transform:"scale(.2)",opacity:0},
+                        {transform:"translate("+Math.cos(a)*10+"px,"+Math.sin(a)*10+"px)",opacity:1,offset:.23},
+                        {transform:"translate("+Math.cos(a)*r+"px,"+Math.sin(a)*r+"px) scale(.3)",opacity:0}
+                      ],{duration:420,delay:i%2*35,easing:"cubic-bezier(.18,.74,.24,1)"});
+                    });
+                  }
                   m.like = !m.like;
                   save();
                 }}
               >
-                <Heart size={18} fill={m.like ? "#ff7898" : "none"} />
+                <span className="heartIcon"><Heart size={18} fill={m.like ? "currentColor" : "none"} />{Array.from({length:7},(_,idx)=><i key={idx}/>)}</span>
                 {m.like ? "已赞" : "点赞"}
               </button>
               <button
@@ -1445,7 +1442,7 @@ function Feed({ view, owner }: { view: (s: string) => void; owner?: number }) {
               </div>
             ))}
             {index === i && (
-              <div className="row">
+              <div className="row writeComment">
                 <input
                   placeholder="写评论…"
                   value={text}
@@ -1467,99 +1464,6 @@ function Feed({ view, owner }: { view: (s: string) => void; owner?: number }) {
           </div>
         );
       })}
-    </div>
-  );
-}
-function Player({
-  p,
-  player,
-  play,
-  refresh,
-  remember,
-}: {
-  p: Person;
-  player: () => void;
-  play: (n: number) => void;
-  refresh: () => void;
-  remember: () => void;
-}) {
-  const [, tick] = state(0);
-  useEffect(() => {
-    const t = setInterval(() => tick((n) => n + 1), 350);
-    return () => clearInterval(t);
-  }, []);
-  const change = (n: number) =>
-    play((track + n + playlist.length) % playlist.length);
-  return (
-    <div className="form player">
-      <div className="row">
-        <Avatar owner={-1} plain size={32} />
-        <Headphones />
-        <Avatar owner={0} plain size={32} />和{p.name}一起听
-      </div>
-      <img src={cat} />
-      <strong>{playlist[track].name}</strong>
-      <input
-        type="range"
-        aria-label="播放进度"
-        min="0"
-        max={audio.duration || 42}
-        value={audio.currentTime}
-        onChange={(e) => (audio.currentTime = +e.target.value)}
-      />
-      <small>
-        {duration(audio.currentTime)} / {duration(audio.duration || 0)}
-      </small>
-      <div className="row">
-        <Button title="上一曲" click={() => change(-1)}>
-          <SkipBack />
-        </Button>
-        <Button title="播放或暂停" cls="primary" click={player}>
-          {audio.paused || partner !== p ? <Play /> : <Pause />}
-        </Button>
-        <Button title="下一曲" click={() => change(1)}>
-          <SkipForward />
-        </Button>
-      </div>
-      <div className="row">
-        <label className="upload">
-          <Music2 />
-          导入歌曲
-          <input
-            type="file"
-            accept="audio/*"
-            hidden
-            multiple
-            onChange={(e) => {
-              const n = playlist.length;
-              for (const f of Array.from(e.target.files || []))
-                playlist.push({ name: f.name, url: URL.createObjectURL(f) });
-              if (playlist.length > n) play(n);
-              refresh();
-              e.target.value = "";
-            }}
-          />
-        </label>
-        <button className="soft" onClick={remember}>
-          存为回忆
-        </button>
-      </div>
-      {playlist.map((x, i) => (
-        <button
-          className="menu"
-          key={i}
-          onClick={() => {
-            if (i === track) audio.currentTime = 0;
-            play(i);
-          }}
-        >
-          {x.name}
-          {i === track && <AudioLines />}
-        </button>
-      ))}
-      <p>
-        导入歌曲仅本次打开有效。聊天时角色能知道正在播放的曲名，音频留在本机。
-      </p>
     </div>
   );
 }
