@@ -215,13 +215,16 @@ function conceal(d: Book, t: number) {
   b.threads = b.threads.filter((x) => x.source !== t && x.end !== t);
   b.lore = b.lore.filter((x) => x.source !== t);
   b.growth = b.growth.filter((x) => !x.refs.includes(t));
-  for (const s of b.summaries)
-    if (s.refs.includes(t))
+  const affected = b.summaries.filter((s) => s.refs.includes(t));
+  if (affected.length) {
+    const blocked = exclusions(d, Date.now());
+    for (const s of affected) {
+      const refs = new Set(s.refs);
       s.text = digest(
-        d.people[0].messages.filter(
-          (m) => s.refs.includes(m.t) && !b.hidden.includes(m.t),
-        ),
+        d.people[0].messages.filter((m) => refs.has(m.t) && !blocked.has(m.t)),
       );
+    }
+  }
 }
 export function retire(
   d: Book,
@@ -230,17 +233,12 @@ export function retire(
   reason: string,
 ) {
   n.status = status;
-  if (n.source) {
+  if (n.source !== undefined) {
     conceal(d, n.source);
     for (const other of d.people[0].notes) {
-      if (
-        other !== n &&
-        other.source === n.source &&
-        other.status === "有效" &&
-        (other.text.includes(n.text) || n.text.includes(other.text))
-      ) {
+      if (other !== n && other.source === n.source && other.status === "有效") {
         other.status = status;
-        record(d.mind, other.t, status, "同一原文的重复收藏");
+        record(d.mind, other.t, status, "同一原文的关联记忆");
       }
     }
   }
@@ -291,7 +289,17 @@ export function forgetSource(d: Book, m: Message) {
     record(d.mind, n.t, "删除", "关联原文已删除");
   p.notes = p.notes.filter((x) => x.source !== m.t);
   d.mind.entries = d.mind.entries.filter((x) => !x.refs.includes(m.t));
-  p.messages = p.messages.filter((x) => x !== m);
+  p.messages = p.messages.filter((x) => x.t !== m.t);
+  for (const item of p.messages) {
+    if (item.care?.source === m.t) {
+      conceal(d, item.t);
+      delete item.care;
+    }
+  }
+  for (const entry of d.mind.audit) {
+    if (entry.id === m.t && entry.action.includes("世界书"))
+      entry.reason = "原文已删除";
+  }
   record(d.mind, m.t, "删除原文", "移除关联的本地摘录与记忆");
 }
 export function emotion(b: Mind, now = Date.now()) {
@@ -412,7 +420,7 @@ function learnFact(
   const old = key
     ? [...p.notes].reverse().find((n) => n.topic === key && active(n))
     : undefined;
-  if (old?.text === s) return;
+  if (old?.text === s || (old && (old.source ?? old.t) > m.t)) return;
   const contradiction = old && old.text !== s;
   const item = {
     ...fact(s, layer, m.t),
@@ -464,10 +472,8 @@ export function observe(d: Book, m: Message) {
     const unique =
       hits.length === 1 ||
       (hits.length > 1 &&
-        hits[0].source &&
-        hits.every(
-          (n) => n.source === hits[0].source && n.text.includes(hits[0].text),
-        ));
+        hits[0].source !== undefined &&
+        hits.every((n) => n.source === hits[0].source));
     if (unique) retire(d, hits[0], "已遗忘", "本人提出遗忘");
     b.hidden.push(m.t);
     m.notice = unique
@@ -477,7 +483,7 @@ export function observe(d: Book, m: Message) {
         : "没有找到唯一匹配的本机记忆，请到记忆库确认。";
     return;
   }
-  if (!b.autoLearn) return;
+  if (!b.autoLearn || /[?？]$/.test(s)) return;
   const correction =
     /^(?:纠正|更正|其实我|我不是|我现在不|我已经不|我不再|我不喜欢|别再|不要再|以后别|以后叫我|不对)/.test(
       s,
@@ -499,7 +505,6 @@ export function observe(d: Book, m: Message) {
         retire(d, n, "待核实", "与本轮更正有关，暂停使用");
       }
   }
-  if (/[?？]$/.test(s)) return;
   const idx = traits.findIndex((r) => r.test(s));
   if (idx >= 0) addInsight(b, s, m.t, categories[idx], 85);
   const wish = /我希望|期待|好想|愿望是|盼着|想和你一起/.test(s);
@@ -576,9 +581,12 @@ export function consider(d: Book, m: Message, proposal: unknown) {
   if (
     !b.autoLearn ||
     !m.me ||
+    m.img ||
+    m.song ||
+    m.notice ||
+    /[?？]$/.test(m.text.trim()) ||
     !proposal ||
-    b.hidden.includes(m.t) ||
-    !d.people[0].messages.includes(m) ||
+    !visible(d, m) ||
     /^(请)?(忘掉|忘记|别再记着)/.test(m.text)
   )
     return;
@@ -601,6 +609,7 @@ export function consider(d: Book, m: Message, proposal: unknown) {
   )
     return;
   const q = o.quote.trim();
+  if (q.length > 500) return;
   if (o.type === "线索" || o.type === "期盼") {
     track(b, q, o.type, m.t);
     return;
@@ -626,6 +635,7 @@ export function consider(d: Book, m: Message, proposal: unknown) {
   if (o.type === "判断" && typeof o.text === "string")
     addInsight(b, o.text.slice(0, 300), m.t, "模型推测", 45);
   else if (
+    o.type === undefined &&
     typeof o.layer === "string" &&
     Object.hasOwn(layers, o.layer) &&
     !d.people[0].notes.some((x) => x.source === m.t)
@@ -679,15 +689,24 @@ function exclusions(d: Book, now: number) {
     }
   for (const m of p.messages)
     if (
-      m.care &&
-      ((m.care.source && blocked.has(m.care.source)) ||
-        (m.care.factId && inactive.has(m.care.factId)))
+      (m.replyTo !== undefined && blocked.has(m.replyTo)) ||
+      (m.care?.source !== undefined && blocked.has(m.care.source)) ||
+      (m.care?.factId !== undefined && inactive.has(m.care.factId))
     )
       blocked.add(m.t);
   return blocked;
 }
 export function visible(d: Book, m: Message) {
-  return !exclusions(d, Date.now()).has(m.t);
+  return (
+    d.people[0].messages.includes(m) && !exclusions(d, Date.now()).has(m.t)
+  );
+}
+export function usableRecords(d: Book, refs: number[]) {
+  const blocked = exclusions(d, Date.now());
+  const selected = new Set(refs);
+  return d.people[0].messages.filter(
+    (m) => selected.has(m.t) && !blocked.has(m.t),
+  );
 }
 function portrait(rows: Message[], mine: boolean) {
   const part = rows.filter((m) => !!m.me === mine && !m.img && !m.song);
@@ -874,10 +893,21 @@ export function maintain(d: Book, now = Date.now(), force = false) {
         if (old && (old.method !== "本机整理" || old.t >= rows.at(-1)!.t))
           continue;
         const e = compose(d, kind, rows.at(-1)!.t, rows, blocked);
-        if (e) b.entries.push(e);
+        if (e) {
+          if (old) b.entries[b.entries.indexOf(old)] = e;
+          else b.entries.push(e);
+        }
       }
     }
   b.entries.sort((a, b) => b.t - a.t);
+  const periods = new Set<string>();
+  b.entries = b.entries.filter((e) => {
+    const key = e.kind + e.period;
+    if (e.method !== "本机整理") return true;
+    if (periods.has(key)) return false;
+    periods.add(key);
+    return true;
+  });
 }
 export function auditCore(d: Book, now = Date.now()) {
   const b = d.mind,
@@ -907,18 +937,32 @@ export function auditCore(d: Book, now = Date.now()) {
   return count;
 }
 export function relevance(text: string, query: string) {
-  const q = query.toLowerCase().replace(/[\s，。？！、,.?!]/g, ""),
+  const q = query
+      .slice(0, 256)
+      .toLowerCase()
+      .replace(/[\s，。？！、,.?!]/g, ""),
     s = text.toLowerCase();
   if (!q) return 0;
   if (s.includes(q)) return 30;
   let hit = 0;
   for (let i = 1; i < q.length; i++)
-    if (s.includes(q.slice(i - 1, i + 1))) hit++;
+    if (s.includes(q.slice(i - 1, i + 1)) && ++hit === 7) return 20;
   return Math.min(20, hit * 3);
 }
-export function recall(d: Book, query: string, now = Date.now()) {
+export function recall(
+  d: Book,
+  query: string,
+  now = Date.now(),
+  blocked = exclusions(d, now),
+) {
   return d.people[0].notes
-    .filter((n) => active(n, now))
+    .filter(
+      (n) =>
+        active(n, now) &&
+        (n.source === undefined ||
+          !blocked.has(n.source) ||
+          n.origin === "本人修订"),
+    )
     .map((n) => ({
       n,
       score: relevance(n.text, query) + n.importance + heat(n, now) / 15,
@@ -951,7 +995,7 @@ export function care(d: Book, now = Date.now()) {
           Number(previous.has(c.kind + " · " + c.text)) ||
         Number(!!c.due) - Number(!!a.due),
     )[0];
-  const choices = recall(d, "", now).filter(
+  const choices = recall(d, "", now, blocked).filter(
     (x) => !previous.has("回忆 · " + x.text),
   );
   const n = choices.find((x) => x.shared) || choices[0];
@@ -988,8 +1032,8 @@ export function contextFor(
 ) {
   const b = d.mind,
     p = d.people[0],
-    picked = recall(d, query, now);
-  const blocked = exclusions(d, now);
+    blocked = exclusions(d, now),
+    picked = recall(d, query, now, blocked);
   const recent = p.messages.filter((m) => !blocked.has(m.t));
   const reminders = b.threads
     .filter((t) => t.state === "惦记中" && !blocked.has(t.source))
@@ -1074,10 +1118,12 @@ export function contextFor(
         ),
       相关旧原文: recent
         .slice(0, -24)
-        .filter((m) => m.me && relevance(m.text, query) > 3)
-        .sort((a, c) => relevance(c.text, query) - relevance(a.text, query))
+        .filter((m) => m.me)
+        .map((m) => ({ m, score: relevance(m.text, query) }))
+        .filter((x) => x.score > 3)
+        .sort((a, c) => c.score - a.score || c.m.t - a.m.t)
         .slice(0, 3)
-        .map((m) => [ymd(m.t), m.text]),
+        .map(({ m }) => [ymd(m.t), m.text]),
       日记摘录: b.entries
         .filter(
           (e) =>

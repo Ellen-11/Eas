@@ -136,3 +136,55 @@ function book() {
 console.log(
   "Persona, corrections, expiry, forgetting, recall, 100-message summaries, journals, growth, lore, mood, claims & follow-ups passed",
 );
+
+{
+  const { d, p, b, say } = book();
+  const m = say("我喜欢龙眼");
+  const reply = say("龙眼很好吃", m.t + 1, false);
+  reply.replyTo = m.t;
+  const follow = say("明天还吃吗", m.t + 2, false);
+  follow.care = { label: m.text, source: m.t, factId: p.notes[0].t };
+  M.remember(d, { ...M.fact("一起买龙眼", "long_term", m.t), shared: true });
+  M.remember(d, M.fact("另一条独立记忆"));
+  const { refs } = M.compose(d, "日记", now, [m, reply, follow]);
+  M.retire(d, p.notes[0], "已遗忘", "测试");
+  assert.deepEqual(M.usableRecords(d, refs), []);
+  assert.ok(!JSON.stringify(M.contextFor(d, "")).includes("龙眼"));
+  assert.deepEqual(
+    M.recall(d, "").map((n) => n.text),
+    ["另一条独立记忆"],
+  );
+  M.forgetSource(d, m);
+  M.consider(d, m, { quote: "龙眼", layer: "core" });
+  assert.equal(follow.care, undefined);
+  assert.ok(!M.visible(d, m));
+  assert.ok(!p.notes.some((n) => n.source === m.t));
+  assert.ok(!JSON.stringify(M.contextFor(d, "")).includes("龙眼"));
+}
+{
+  const { d, p, b, say } = book();
+  const m = say("我喜欢下雨吗？");
+  M.consider(d, m, { quote: "我喜欢下雨", layer: "core" });
+  assert.equal(p.notes.length, 0);
+  const older = say("我叫阿一");
+  say("我叫阿二");
+  M.consider(d, older, { quote: "我叫阿一", layer: "core" });
+  assert.deepEqual(
+    M.recall(d, "").map((n) => n.text),
+    ["我叫阿二"],
+  );
+  const dayStart = new Date(2025, 1, 2, 10, 30).getTime();
+  const first = say("以前", dayStart);
+  M.writeEntry(b, M.compose(d, "日记", first.t));
+  say("后来", dayStart + 1000);
+  M.maintain(d, dayStart + day, true);
+  M.maintain(d, dayStart + day, true);
+  const rows = b.entries.filter(
+    (e) => e.kind === "日记" && e.period === M.ymd(first.t),
+  );
+  assert.equal(rows.length, 1);
+  assert.ok(rows[0].text.includes("后来"));
+  console.log(
+    "Linked replies, source deletion, fact checks and journal idempotence passed",
+  );
+}

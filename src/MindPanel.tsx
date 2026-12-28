@@ -563,7 +563,15 @@ function Persona({ tab }: { tab: number }) {
     </>
   );
 }
-function Facts({ tab, p }: { tab: number; p: Person }) {
+function Facts({
+  tab,
+  p,
+  invalidate,
+}: {
+  tab: number;
+  p: Person;
+  invalidate: () => void;
+}) {
   const b = db.mind;
   const [filter, change] = state(0),
     [search, query] = state(""),
@@ -644,6 +652,7 @@ function Facts({ tab, p }: { tab: number; p: Person }) {
               return;
             }
 
+            if (original) invalidate();
             notify("已保存到" + layers[updated.layer]);
             edit(undefined);
             select(undefined);
@@ -689,7 +698,10 @@ function Facts({ tab, p }: { tab: number; p: Person }) {
             <Toggle
               label="自动提取"
               value={b.autoLearn}
-              on={(autoLearn) => commit({ autoLearn })}
+              on={(autoLearn) => {
+                if (!autoLearn) invalidate();
+                commit({ autoLearn });
+              }}
             />
             <button
               className="soft"
@@ -705,6 +717,7 @@ function Facts({ tab, p }: { tab: number; p: Person }) {
             className="auditButton"
             onClick={() => {
               const count = auditCore(db);
+              if (count) invalidate();
               save();
               notify("已核对核心记忆，" + count + " 条待核实");
             }}
@@ -773,6 +786,7 @@ function Facts({ tab, p }: { tab: number; p: Person }) {
             {tab !== 2 && (
               <button
                 onClick={() => {
+                  invalidate();
                   retire(db, n, "已遗忘", "手动移入归档");
                   save();
                 }}
@@ -1220,7 +1234,9 @@ function Journal({
 export function MindPanel({
   p,
   open,
+  invalidate,
 }: {
+  invalidate: () => void;
   p: Person;
   open: (s: string) => void;
 }) {
@@ -1256,7 +1272,7 @@ export function MindPanel({
         {page === 0 ? (
           <Persona tab={tab} />
         ) : page === 1 ? (
-          <Facts tab={tab} p={p} />
+          <Facts tab={tab} p={p} invalidate={invalidate} />
         ) : page === 2 ? (
           <Relations p={p} tab={tab} />
         ) : (

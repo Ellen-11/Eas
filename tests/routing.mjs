@@ -138,3 +138,81 @@ assert.ok(!JSON.stringify(pool).includes("secret"));
 console.log(
   "Protocol adapters, key rotation, quota, cooldown, privacy, fallback and cancellation passed",
 );
+
+{
+  const { parseReply } = await import("../src/routing.ts");
+  assert.deepEqual(
+    parseReply('```JSON\n{"lines":[" hi ",null, 2,"  ","ok"]}\n```').lines,
+    ["hi", "ok"],
+  );
+  assert.throws(() => parseReply('{"memory":"private"}'), /缺少/);
+  assert.throws(() => parseReply('{"lines":["OK"],"memory":'), /不完整/);
+  assert.throws(() => parseReply('{"lines":["  "]}'), /有效/);
+  assert.throws(() => baseUrl("https://provider.example/v1?"));
+  const pool = newPool();
+  pool.enabled = true;
+  pool.sites = [site("test1"), site("test2")].map((x) => ({
+    ...x,
+    requiresAuth: false,
+  }));
+  pool.chain = pool.sites.map((s) => lane(s.id, s.id));
+  const [first, backup] = pool.chain;
+  const send = (persist = () => {}, image) =>
+    route(pool, "chat", [{ role: "user", content: "你好", image }], persist);
+  let calls = 0;
+  globalThis.fetch = async (url) => {
+    calls++;
+    return answer(url.includes("test1") ? '{"memory":"不要显示"}' : "正常消息");
+  };
+  await assert.rejects(
+    send(async () => false),
+    /未保存/,
+  );
+  assert.equal(pool.usage[first.id].attempts, 0);
+  await assert.rejects(send(undefined, "data:image/png;base64,YWJj"), /识图/);
+  assert.equal(calls, 0);
+  pool.sites[0].window = 512;
+  pool.tokens = 512;
+  assert.equal(await send(), "正常消息");
+  assert.equal(calls, 1);
+  assert.equal(pool.usage[first.id].until, 0);
+  assert.equal(pool.usage[first.id].attempts, 0);
+  pool.tokens = 0;
+  assert.equal(await send(), "正常消息");
+  assert.equal(calls, 3);
+  assert.equal(pool.usage[first.id].failed, 1);
+  assert.equal(pool.usage[backup.id].success, 2);
+  assert.ok(!JSON.stringify(pool).includes("不要显示"));
+  console.log(
+    "Malformed replies, image isolation, storage gate and local context limits passed",
+  );
+}
+
+{
+  const { parseMemory, parseReply } = await import("../src/routing.ts");
+  assert.equal(parseMemory("null"), null);
+  assert.throws(() => parseMemory('[{"quote":"x"}]'));
+  assert.throws(() => parseMemory('{"quote":"x","layer":"bad"}'));
+  assert.throws(() => parseReply('以下是回复 {"lines":[],"memory":"私密"}'));
+  const pool = newPool();
+  pool.enabled = true;
+  pool.sites = [site("shared")];
+  pool.chain = [lane("shared", "shared")];
+  vault.set("shared", { keys: ["first", "second"], headers: {} });
+  const headers = [];
+  globalThis.fetch = async (_, options) => {
+    headers.push(options.headers.get("Authorization"));
+    return answer("ok");
+  };
+  const send = () =>
+    route(pool, "chat", [{ role: "user", content: "hi" }], async () => true);
+  await Promise.all([send(), send()]);
+  assert.deepEqual(headers, ["Bearer first", "Bearer second"]);
+  pool.chain[0].limit = 3;
+  const out = await Promise.allSettled([send(), send()]);
+  assert.equal(out.filter((x) => x.status === "fulfilled").length, 1);
+  assert.equal(headers.length, 3);
+  console.log(
+    "Concurrent key rotation, quota and extraction format checks passed",
+  );
+}

@@ -1,5 +1,8 @@
 import {
   route,
+  parseReply,
+  parseMemory,
+  baseUrl,
   hasBinding,
   migratePool,
   newPool,
@@ -16,13 +19,16 @@ import {
   care,
   recall,
   visible,
+  usableRecords,
+  ymd,
   relevance,
   type Entry,
   type Fact,
 } from "./mind";
 import { base, upgradeLook, type Look } from "./looks";
 import type { CardData } from "./cards";
-import { get, set } from "idb-keyval";
+import { get } from "idb-keyval";
+import { archive, StalePage } from "./persistence";
 import cat from "./cat.webp";
 export type Message = {
   text: string;
@@ -31,6 +37,7 @@ export type Message = {
   img?: string;
   song?: boolean;
   notice?: string;
+  replyTo?: number;
   platform?: string;
   care?: { label: string; source?: number; factId?: number };
 };
@@ -116,17 +123,30 @@ const initial = {
   models: ["gpt-4o-mini", "deepseek-chat", "qwen-plus"],
   delay: 850,
 };
-export let db = initial;
+const storage = archive<typeof initial>();
+let locked = true;
+export let db = structuredClone(initial);
 export let warn = "";
 export async function init() {
   try {
-    const current = await get<typeof initial>("tide-duet");
-    if (current) db = current;
-    else {
+    let imported = false;
+    const current = await storage.load();
+    if (current !== undefined) {
+      if (
+        !current ||
+        !Array.isArray(current.people) ||
+        current.people.length !== 1
+      )
+        throw Error("档案格式不正确");
+      db = { ...structuredClone(initial), ...current };
+    } else {
       const old = await get<
         typeof initial & { bubble?: string; wall?: string }
       >("tide-v1");
+      if (old !== undefined && !old?.people?.length)
+        throw Error("旧档案格式不正确");
       if (old?.people?.length) {
+        imported = true;
         // Keep the previous multi-person database intact. Import one conversation only.
         const conversations = old.people.map((p, i) => ({
           i,
@@ -137,11 +157,11 @@ export async function init() {
         if (old.cards?.[-1]) cards[-1] = old.cards[-1];
         if (old.cards?.[i]) cards[0] = old.cards[i];
         db = {
-          ...initial,
+          ...structuredClone(initial),
           ...old,
           people: [old.people[i]],
           cards,
-          posts: old.posts
+          posts: (old.posts ?? [])
             .filter((m) => m.id === -1 || m.id === i)
             .map((m) => ({ ...m, id: m.id === -1 ? -1 : 0 })),
         };
@@ -152,6 +172,19 @@ export async function init() {
         }
       }
     }
+    const person = db.people[0];
+    if (
+      !Array.isArray(person.messages) ||
+      person.messages.some(
+        (m) => !m || typeof m.text !== "string" || !Number.isSafeInteger(m.t),
+      )
+    )
+      throw Error("聊天记录格式不正确");
+    person.notes ??= [];
+    if (!Number.isSafeInteger(person.last))
+      person.last = person.messages.at(-1)?.t ?? Date.now();
+    person.auto ??= 0;
+    if (!Number.isFinite(person.auto) || person.auto < 1) person.auto = 0;
     if (!current?.pool)
       db.pool = migratePool(db.endpoint, db.model, !!db.mind?.gateway);
     rollover(db.pool);
@@ -163,13 +196,35 @@ export async function init() {
       ...fact(n.text),
       ...n,
     }));
+    // Keep partial legacy records usable, but never overwrite an unreadable archive.
+    const defaults = emptyMind();
+    for (const k of Object.keys(defaults) as (keyof typeof defaults)[]) {
+      if (Array.isArray(defaults[k]) && !Array.isArray(db.mind[k]))
+        throw Error("记忆格式不正确");
+    }
+    if (
+      !Array.isArray(db.pool.sites) ||
+      !Array.isArray(db.pool.chain) ||
+      !Array.isArray(db.posts) ||
+      !db.me ||
+      !Array.isArray(db.mind.sections?.ai) ||
+      !Array.isArray(db.mind.sections?.user)
+    )
+      throw Error("设置格式不正确");
+    const maintenanceDue =
+      db.mind.lastDay !== ymd() ||
+      (person.messages.at(-100)?.t ?? 0) > db.mind.through;
     maintain(db);
     db.cards ??= {};
     db.look = upgradeLook(db.look);
     db.closet = (db.closet ?? []).map(upgradeLook);
-    if (current) save();
+    locked = false;
+    if (imported || (current && (maintenanceDue || !current.pool)))
+      await save();
   } catch {
-    warn = "当前浏览器无法保存数据，请在普通浏览器打开。";
+    db = structuredClone(initial);
+    locked = true;
+    warn = "无法读取本机存档。已暂停写入以保护原记录，请检查浏览器存储后刷新。";
   }
 }
 export let key = "";
@@ -180,12 +235,26 @@ let draw = () => {};
 export function subscribe(fn: () => void) {
   draw = fn;
 }
-export function save() {
+export async function save() {
   draw();
-  set("tide-duet", db).catch(() => {
-    warn = "未能保存，请检查浏览器存储空间。";
+  if (locked) return false;
+  try {
+    await storage.write(db);
+    if (warn && !locked) {
+      warn = "";
+      draw();
+    }
+    return true;
+  } catch (error) {
+    if (error instanceof StalePage) {
+      locked = true;
+      warn = "其他页面已更新存档。本页修改未保存，请复制新内容后刷新。";
+    } else {
+      warn = "未能保存。请检查浏览器空间，再次操作会重试。";
+    }
     draw();
-  });
+    return false;
+  }
 }
 export const clock = (t: number) => new Date(t).toTimeString().slice(0, 5);
 export function date(t: number) {
@@ -258,15 +327,7 @@ async function gatewayComplete(
   messages: { role: string; content: string }[],
   signal: AbortSignal,
 ): Promise<string> {
-  const url = new URL(db.endpoint);
-  if (
-    url.protocol != "https:" &&
-    !(
-      url.protocol == "http:" &&
-      ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
-    )
-  )
-    throw Error("接口需要 HTTPS 或本机地址");
+  const url = new URL(baseUrl(db.endpoint));
   if (db.mind.gateway && url.pathname === "/") url.pathname = "/v1";
   url.pathname = url.pathname.replace(/\/+$/, "");
   if (!url.pathname.endsWith("/chat/completions"))
@@ -282,6 +343,9 @@ async function gatewayComplete(
     body: JSON.stringify({ model: db.model, messages, stream: false }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(45000)]),
     redirect: "error",
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    cache: "no-store",
   });
   if (!res.ok)
     throw Error("接口返回 " + res.status + "，请检查地址、密钥和模型");
@@ -299,10 +363,10 @@ export async function composeFromRecords(
   instruction: string,
   signal?: AbortSignal,
 ) {
-  const selected = new Set(refs);
-  const rows = db.people[0].messages
-    .filter((m) => selected.has(m.t) && visible(db, m))
-    .map((m) => [m.me ? "用户" : "角色", m.text]);
+  const rows = usableRecords(db, refs).map((m) => [
+    m.me ? "用户" : "角色",
+    m.text,
+  ]);
   if (!rows.length) throw Error("没有可用的原文");
   return generate(
     task,
@@ -319,10 +383,10 @@ export async function composeFromRecords(
 }
 export async function writeWithModel(entry: Entry) {
   if (db.mind.gateway || !db.endpoint) throw Error("需要普通模型接口");
-  const refs = new Set(entry.refs);
-  const rows = db.people[0].messages
-    .filter((m) => refs.has(m.t) && visible(db, m))
-    .map((m) => [m.me ? "对方" : "我", m.text]);
+  const rows = usableRecords(db, entry.refs).map((m) => [
+    m.me ? "对方" : "我",
+    m.text,
+  ]);
   if (!rows.length) throw Error("没有可用的原文");
   const text = await generate(
     entry.kind === "梦境"
@@ -358,17 +422,21 @@ export async function answer(
   track: string,
   inCall = false,
 ) {
-  const s = p.messages.at(-1)?.text || "";
+  const source = p.messages.at(-1);
   const b = db.mind;
-  const notice = p.messages.at(-1)?.notice;
-  if (!auto && !b.gateway && notice) return { lines: [notice], memory: null };
+  if (!auto && !b.gateway && source?.notice)
+    return { lines: [source.notice], memory: null };
+  if (!auto && (!source?.me || (!b.gateway && !visible(db, source))))
+    throw Error("原消息已不可用，请重新发送");
+  const s = !auto || (source && visible(db, source)) ? source?.text || "" : "";
   if (!db.endpoint) return { lines: demonstration(p, s, auto), memory: null };
   let raw: string;
   if (b.gateway) {
     // Never replay local memories, demo messages, synthetic turns or private journals as gateway evidence.
     if (auto) return { lines: [care(db).text], memory: null };
     const batch = p.messages.filter((m) => m.me && gatewayQueue.has(m.t));
-    const text = batch.length ? batch.map((m) => m.text).join("\n") : s;
+    if (!batch.length) throw Error("本轮消息已清空，请重新发送");
+    const text = batch.map((m) => m.text).join("\n");
     gatewayQueue.clear();
     try {
       raw = await gatewayComplete([{ role: "user", content: text }], signal);
@@ -408,33 +476,21 @@ export async function answer(
       messages,
       signal,
     );
-    if (!signal.aborted && !auto) imageQueue.clear();
-    if (!signal.aborted)
-      for (const n of picked.slice(0, 3))
-        if (auto ? care(db).factId === n.t : relevance(n.text, s) >= 6) {
-          n.last = Date.now();
-          n.hits++;
-        }
+    signal.throwIfAborted();
+    if (!auto) imageQueue.clear();
+    const usedFact = auto ? care(db).factId : undefined;
+    for (const n of picked.slice(0, 3))
+      if (auto ? usedFact === n.t : relevance(n.text, s) >= 6) {
+        n.last = Date.now();
+        n.hits++;
+      }
   }
-  let lines: string[],
-    memory: unknown = null;
-  try {
-    const data = JSON.parse(raw.replace(/^`{3}(json)?\s*|\s*`{3}$/g, ""));
-    lines = data.lines.filter(
-      (x: unknown) => typeof x === "string" && x.trim(),
-    );
-    if (!auto && !b.gateway && !hasBinding(db.pool, "memory"))
-      memory = data.memory;
-  } catch {
-    lines = raw
-      .split(/\n+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }
-  if (!lines.length) throw Error("回复为空");
-  if (lines.length > 5)
-    lines = [...lines.slice(0, 4), lines.slice(4).join("\n")];
-  return { lines, memory };
+  const { lines, memory } = parseReply(raw);
+  return {
+    lines,
+    memory:
+      !auto && !b.gateway && !hasBinding(db.pool, "memory") ? memory : null,
+  };
 }
 
 export async function separateMemory(m: Message, signal: AbortSignal) {
@@ -445,6 +501,7 @@ export async function separateMemory(m: Message, signal: AbortSignal) {
     !hasBinding(db.pool, "memory") ||
     !m.me ||
     m.img ||
+    m.song ||
     m.notice ||
     !visible(db, m)
   )
@@ -461,8 +518,14 @@ export async function separateMemory(m: Message, signal: AbortSignal) {
     ],
     signal,
   );
-  const item = JSON.parse(raw.replace(/^`{3}(json)?\s*|\s*`{3}$/g, ""));
-  if (item && typeof item === "object" && visible(db, m) && !signal.aborted) {
+  const item = parseMemory(raw);
+  if (
+    item &&
+    typeof item === "object" &&
+    db.mind.autoLearn &&
+    visible(db, m) &&
+    !signal.aborted
+  ) {
     consider(db, m, item);
     save();
   }

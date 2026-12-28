@@ -1,5 +1,5 @@
 import { ModelPanel } from "./ModelPanel";
-import { cancelRoutes, hasBinding } from "./routing";
+import { cancelRoutes, hasBinding, baseUrl } from "./routing";
 import { RecordShot } from "./RecordShot";
 import { MindPanel } from "./MindPanel";
 import {
@@ -150,8 +150,10 @@ const playlist = [{ name: "海风来信", url: song }];
 let track = 0,
   partner: Person | undefined;
 const pending = new Map<Person, AbortController>(),
-  errors = new Map<Person, string>();
+  errors = new Map<Person, { message: string; auto: boolean }>();
 let call: Person | undefined;
+let callSession = 0;
+let voiceRequest: AbortController | undefined;
 let speak = (s: string) => {};
 function App() {
   const [, update] = state(0),
@@ -194,7 +196,7 @@ function App() {
   }
   useEffect(() => {
     function check() {
-      if (document.hidden || call) return;
+      if (document.hidden || call || warn) return;
       if (db.mind.lastDay !== ymd()) {
         maintain(db);
         save();
@@ -232,7 +234,8 @@ function App() {
     l.bonRight,
   ]);
   function add(q: Person, m: Message) {
-    m.t = Math.max(m.t, (q.messages.at(-1)?.t || 0) + 1);
+    m.t = Math.max(m.t, (q.messages.at(-1)?.t || 0) + 1, q.last + 1);
+    while (db.mind.hidden.includes(m.t)) m.t++;
     q.messages.push(m);
     if (m.me) {
       observe(db, m);
@@ -249,13 +252,29 @@ function App() {
   async function reply(q: Person, auto = false) {
     pending.get(q)?.abort();
     const job = new AbortController();
+    const voice = call === q;
+    if (voice) voiceRequest = job;
+    const session = callSession;
+    const cancelled = () => {
+      if (job.signal.aborted) return true;
+      if (voice && (call !== q || callSession !== session)) return true;
+      if (!auto) return false;
+      const hour = new Date().getHours();
+      return (
+        document.hidden ||
+        !!call ||
+        !q.auto ||
+        !!warn ||
+        (db.mind.quiet && (hour >= 23 || hour < 8))
+      );
+    };
     pending.set(q, job);
     errors.delete(q);
-    q.last = Date.now();
+    q.last = Math.max(q.last, Date.now());
     refresh();
     try {
-      await wait(call === q ? 200 : Math.max(750, db.delay));
-      if (job.signal.aborted) return;
+      await wait(voice ? 200 : Math.max(750, db.delay));
+      if (cancelled()) return;
       const source = q.messages.at(-1);
       const reason = auto ? care(db) : undefined;
       const { lines, memory } = await answer(
@@ -263,9 +282,9 @@ function App() {
         auto,
         job.signal,
         partner === q && !audio.paused ? playlist[track].name : "",
-        call === q,
+        voice,
       );
-      if (job.signal.aborted) return;
+      if (cancelled()) return;
       if (memory && source && !auto) consider(db, source, memory);
       if (source && !auto)
         void separateMemory(source, job.signal).catch(() => {
@@ -273,13 +292,12 @@ function App() {
         });
       for (const [index, text] of lines.entries()) {
         if (index)
-          await wait(
-            call === q ? 100 : db.delay + Math.min(text.length * 30, 1200),
-          );
-        if (job.signal.aborted) return;
+          await wait(voice ? 100 : db.delay + Math.min(text.length * 30, 1200));
+        if (cancelled()) return;
         add(q, {
           text,
           t: Date.now(),
+          replyTo: !auto ? source?.t : undefined,
           care: reason && {
             label: reason.label,
             source: reason.source,
@@ -287,16 +305,18 @@ function App() {
           },
         });
       }
-      if (call === q) speak(lines.join("。"));
+      if (voice) speak(lines.join("。"));
     } catch (e) {
-      if (!job.signal.aborted)
-        errors.set(
-          q,
-          e instanceof TypeError
-            ? "无法连接，请检查网络及接口跨域权限"
-            : String(e).replace("Error: ", ""),
-        );
+      if (!cancelled())
+        errors.set(q, {
+          auto,
+          message:
+            e instanceof TypeError
+              ? "无法连接，请检查网络及接口跨域权限"
+              : String(e).replace("Error: ", ""),
+        });
     } finally {
+      if (voiceRequest === job) voiceRequest = undefined;
       if (pending.get(q) === job) {
         pending.delete(q);
         refresh();
@@ -310,6 +330,10 @@ function App() {
       write((d) => ({ ...d, [id]: "" }));
       toggle(false);
     }
+    // Only a pending burst or an explicit retry may carry an unsent photo.
+    if (!pending.has(p) || img || /^(请)?(忘掉|忘记|别再记着)/.test(text))
+      imageQueue.clear();
+    if (errors.has(p)) gatewayQueue.clear();
     add(p, { text, img, me: true, t: Date.now() });
     reply(p);
   }
@@ -328,7 +352,10 @@ function App() {
   }
   function saveMemo(text: string, shared: boolean, source?: number) {
     if (!text.trim()) return;
-    remember(db, { ...fact(text, "long_term", source), shared });
+    if (!remember(db, { ...fact(text, "long_term", source), shared })) {
+      toast("这条记忆已经存在");
+      return;
+    }
     save();
     toast(shared ? "已加入共同回忆" : "已加入长期记忆");
   }
@@ -463,8 +490,8 @@ function App() {
           {pending.has(p) && <div className="typing">•••</div>}
           {errors.has(p) && (
             <center>
-              {errors.get(p)}{" "}
-              <button onClick={() => reply(p, !p.messages.at(-1)?.me)}>
+              {errors.get(p)?.message}{" "}
+              <button onClick={() => reply(p, !!errors.get(p)?.auto)}>
                 重试
               </button>{" "}
               <button onClick={() => open("设置")}>设置</button>
@@ -686,6 +713,7 @@ function App() {
               )}
               {panel === "人格与记忆" && (
                 <MindPanel
+                  invalidate={stopReplies}
                   p={p}
                   open={(target) => {
                     if (target.startsWith("继续聊：")) {
@@ -756,6 +784,7 @@ function App() {
                   <button
                     className="menu"
                     onClick={() => {
+                      stopReplies();
                       forgetSource(db, chosen);
                       save();
                       open("");
@@ -844,7 +873,15 @@ function App() {
           <X />
         </button>
       )}
-      {(notice || warn) && <div className="toast">{notice || warn}</div>}
+      {(notice || warn) && (
+        <div
+          role={warn ? "alert" : undefined}
+          className="toast"
+          style={{ pointerEvents: "none" }}
+        >
+          {warn || notice}
+        </div>
+      )}
     </main>
   );
 }
@@ -1020,10 +1057,8 @@ function Records({
 }
 function stopReplies() {
   cancelRoutes();
-  for (const [q, job] of pending) {
-    job.abort();
-    errors.set(q, "设置已更新，回复已中止");
-  }
+  for (const job of pending.values()) job.abort();
+  errors.clear();
   pending.clear();
   gatewayQueue.clear();
   imageQueue.clear();
@@ -1040,28 +1075,14 @@ function LegacyGatewayForm({ close }: { close: () => void }) {
       onSubmit={(e) => {
         e.preventDefault();
         if (url) {
-          const address = new URL(url);
-          if (
-            address.search ||
-            address.hash ||
-            address.username ||
-            address.password
-          ) {
-            setIssue("请填写不带参数、账号和密码的 API 地址");
+          try {
+            baseUrl(url);
+          } catch (error) {
+            setIssue((error as Error).message);
             return;
           }
-          if (!model.trim()) {
-            setIssue("请填写模型名称");
-            return;
-          }
-          if (
-            address.protocol !== "https:" &&
-            !(
-              address.protocol === "http:" &&
-              ["localhost", "127.0.0.1", "[::1]"].includes(address.hostname)
-            )
-          ) {
-            setIssue("仅支持 HTTPS 或本机地址");
+          if (!model.trim() || !secret.trim()) {
+            setIssue("请填写密钥和模型名称");
             return;
           }
         }
@@ -1241,6 +1262,7 @@ function Memories({
           <Button
             title="遗忘并归档"
             click={() => {
+              stopReplies();
               retire(db, n, "已遗忘", "手动移入归档");
               save();
             }}
@@ -1539,7 +1561,10 @@ function Voice({
     [mute, silence] = state(false);
   const rec = useRef<any>(null);
   useEffect(() => {
-    if (!dictation) call = p;
+    if (!dictation) {
+      call = p;
+      callSession++;
+    }
     const start = Date.now();
     const elapsed = () => Math.max(0, Math.floor((Date.now() - start) / 1000));
     const t = setInterval(() => tick(elapsed()), 1000);
@@ -1547,6 +1572,7 @@ function Voice({
       call = undefined;
       clearInterval(t);
       if (!dictation) {
+        voiceRequest?.abort();
         p.calls.unshift({ t: start, seconds: elapsed(), fromMe: true });
         save();
       }
@@ -1597,7 +1623,7 @@ function Voice({
           <div>
             {pending.has(p)
               ? "正在思考…"
-              : errors.get(p) || p.messages.at(-1)?.text}
+              : errors.get(p)?.message || p.messages.at(-1)?.text}
           </div>
         </>
       )}

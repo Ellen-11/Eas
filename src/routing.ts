@@ -134,7 +134,7 @@ export function baseUrl(raw: string) {
   } catch {
     throw Error("请输入有效的 API 地址");
   }
-  if (url.username || url.password || url.search || url.hash)
+  if (url.username || url.password || /[?#]/.test(url.href))
     throw Error("地址中不能带账号、密钥或查询参数");
   if (
     url.protocol !== "https:" &&
@@ -173,6 +173,59 @@ function headers(proto: Protocol, key: string, extra: Record<string, string>) {
     );
   return h;
 }
+// Only display messages from a structured answer, never the memory envelope.
+export function parseReply(raw: string) {
+  const text = raw
+    .trim()
+    .replace(/^`{3}(?:json)?\s*|\s*`{3}$/gi, "")
+    .trim();
+  let lines: string[],
+    memory: unknown = null;
+  if (/^\{/.test(text) || /"(?:lines|memory)"\s*:/.test(text)) {
+    let obj;
+    try {
+      obj = JSON.parse(text);
+    } catch {
+      throw new Failure(502, "模型回复格式不完整");
+    }
+    if (!Array.isArray(obj.lines))
+      throw new Failure(502, "模型回复缺少消息列表");
+    lines = obj.lines.filter(
+      (v: unknown): v is string => typeof v === "string",
+    );
+    memory = obj.memory ?? null;
+  } else {
+    lines = text.split(/\n+/);
+  }
+  lines = lines.map((x) => x.trim()).filter(Boolean);
+  if (!lines.length) throw new Failure(502, "模型没有返回有效消息");
+  if (lines.length > 4)
+    lines = [...lines.slice(0, 3), lines.slice(3).join("\n")];
+  return { lines, memory };
+}
+
+export function parseMemory(raw: string) {
+  let data: unknown;
+  try {
+    data = JSON.parse(raw.trim().replace(/^`{3}(?:json)?\s*|\s*`{3}$/gi, ""));
+  } catch {
+    throw new Failure(502, "记忆格式不正确");
+  }
+  if (data === null) return null;
+  if (
+    !data ||
+    typeof data !== "object" ||
+    !("quote" in data) ||
+    typeof data.quote !== "string" ||
+    !data.quote.trim() ||
+    !("layer" in data) ||
+    typeof data.layer !== "string" ||
+    !["core", "long_term", "current", "memo"].includes(data.layer)
+  )
+    throw new Failure(502, "记忆格式不正确");
+  return { quote: data.quote, layer: data.layer };
+}
+
 class Failure extends Error {
   code: number;
   constructor(code: number, message: string) {
@@ -244,7 +297,7 @@ export async function listModels(
       signal,
       20,
     );
-    const rows = Array.isArray(data) ? data : data.data || data.models;
+    const rows = Array.isArray(data) ? data : data?.data || data?.models;
     if (!Array.isArray(rows)) throw Error("没有识别到模型列表，可手动输入 ID");
     for (const x of rows) {
       const value = typeof x === "string" ? x : x?.id || x?.name;
@@ -295,11 +348,10 @@ async function invoke(
   model: string,
   cred: Credentials,
   key: string,
-  rows: Turn[],
+  { system, rest }: ReturnType<typeof fit>,
   pool: Pool,
   signal: AbortSignal,
 ) {
-  const { system, rest } = fit(rows, site, pool);
   let path = "/chat/completions",
     body: object;
   const opts = {
@@ -408,7 +460,7 @@ export async function probe(
     model,
     cred,
     cred.keys[0] || "",
-    [{ role: "user", content: "请只回复 OK" }],
+    fit([{ role: "user", content: "请只回复 OK" }], site, pool),
     pool,
     signal,
   );
@@ -438,9 +490,11 @@ export async function route(
   pool: Pool,
   role: Task,
   rows: Turn[],
-  persist: () => void,
+  persist: () => void | Promise<boolean>,
   signal = new AbortController().signal,
 ) {
+  if (rows.some((r) => r.image) && role !== "vision")
+    throw Error("图片只能发送给已分配的识图模型");
   const ctrl = new AbortController();
   signal = AbortSignal.any([signal, ctrl.signal]);
   controllers.add(ctrl);
@@ -483,15 +537,30 @@ export async function route(
         continue;
       }
       const keys = cred.keys.length ? cred.keys : [""];
-      const start = (cursor.get(site.id) || 0) % keys.length;
+      // A local context rejection did not reach the provider. Don't spend
+      // the daily quota or put this lane on cooldown for a shorter request.
+      let input: ReturnType<typeof fit>;
+      try {
+        input = fit(rows, site, pool);
+      } catch (err) {
+        reason = site.name + " · " + failure(err).message;
+        continue;
+      }
       // Reserve once per logical attempt at this station/model. Retries with a different key share the reservation.
       count.attempts++;
       count.time = Date.now();
       count.role = role;
       count.last = "请求中";
-      persist();
       let last: Failure | undefined;
       try {
+        const saved = persist();
+        if (saved && !(await saved)) {
+          count.attempts--;
+          count.last = "用量保存失败，未发送";
+          throw Error("本机存档未保存，已暂停模型请求");
+        }
+        signal.throwIfAborted();
+        const start = (cursor.get(site.id) || 0) % keys.length;
         for (let i = 0; i < keys.length; i++) {
           const idx = (start + i) % keys.length;
           cursor.set(site.id, (idx + 1) % keys.length);
@@ -501,11 +570,14 @@ export async function route(
               l.model,
               cred,
               keys[idx],
-              rows,
+              input,
               pool,
               signal,
             );
             signal.throwIfAborted();
+            if (["chat", "voice", "care", "vision"].includes(role))
+              parseReply(result);
+            if (role === "memory") parseMemory(result);
             count.success++;
             count.last = "成功";
             count.until = 0;
