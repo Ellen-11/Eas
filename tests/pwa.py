@@ -1,0 +1,22 @@
+from playwright.sync_api import sync_playwright,expect
+with sync_playwright() as w:
+ b=w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+ p=b.new_page(viewport={'width':375,'height':812})
+ p.set_default_timeout(5000)
+ p.on('pageerror',lambda e:print(e))
+ p.goto('http://127.0.0.1:3100/')
+ p.wait_for_function("async()=>(await navigator.serviceWorker.getRegistration())?.active?.state==='activated'",timeout=15000)
+ p.context.set_offline(True)
+ p.reload()
+ expect(p.locator(".song")).to_be_visible()
+ print('offline passed')
+ p.clock.install()
+ p.reload()
+ p.locator('.who').click()
+ p.locator('select').select_option('1')
+ p.get_by_text('保存',exact=True).click()
+ p.clock.fast_forward(71000)
+ p.clock.fast_forward(5000)
+ p.wait_for_timeout(1200)
+ print('msgs',p.locator('.msg').count())
+ assert p.locator('.msg').count()>7

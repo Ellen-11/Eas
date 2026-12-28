@@ -1,0 +1,337 @@
+.plainAvatar,
+.avatarButton {
+  touch-action: manipulation;
+  user-select: none;
+}
+.contactText {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  justify-content: stretch;
+}
+.profileWindow {
+  height: min(92dvh, 880px);
+  width: min(100vw, 460px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  border-radius: 24px;
+  background: #f2f3f6;
+  color: #1e2229;
+  box-shadow: 0 20px 72px #1b385d40;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+  animation: enter 0.18s ease-out;
+}
+.profileWindow > * {
+  flex-shrink: 0;
+}
+.profileWindow::-webkit-scrollbar {
+  display: none;
+}
+.profileBanner {
+  aspect-ratio: 2/1;
+  position: relative;
+}
+.bannerImage,
+.art,
+.art img {
+  width: 100%;
+  height: 100%;
+}
+.bannerImage,
+.feedCover .art {
+  position: absolute;
+  inset: 0;
+}
+.art {
+  display: block;
+  overflow: hidden;
+  position: relative;
+  object-fit: cover;
+}
+.albumTile {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: url("./album.webp") 0 0/200% 200%;
+  width: 100%;
+  aspect-ratio: 1.5;
+}
+.bannerImage .albumTile {
+  top: 57%;
+}
+.bannerTools {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: linear-gradient(#1527484a, transparent);
+  padding: calc(15px + env(safe-area-inset-top)) 15px 22px;
+  pointer-events: none;
+}
+.bannerTools button,
+.removePhoto {
+  pointer-events: auto;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  color: white;
+  background: #16254347;
+  backdrop-filter: blur(8px);
+}
+.bannerTools button:hover,
+.removePhoto:hover {
+  background: #1725427a;
+  color: white;
+}
+.bannerTools svg {
+  width: 21px;
+  height: 21px;
+}
+.bannerTools button:first-child svg {
+  width: 26px;
+  height: 26px;
+}
+.identity {
+  position: relative;
+  margin-top: -24px;
+  border-radius: 23px 23px 0 0;
+  background: white;
+  padding: 22px 18px 18px;
+}
+.idMain {
+  gap: 15px;
+  margin-bottom: 14px;
+}
+.idMain h2 {
+  font-weight: 650;
+  line-height: 1.3;
+  margin: 0 0 6px;
+}
+.idMain small {
+  font-size: 13px;
+  color: #7b8391;
+  font-family: system-ui;
+}
+.likeCard {
+  flex-direction: column;
+  gap: 3px;
+  font: 600 12px system-ui;
+  min-width: 40px;
+  min-height: 45px;
+}
+.liked {
+  color: #228dff;
+}
+.detailLine,
+.profileRow {
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+  width: 100%;
+  min-height: 39px;
+  gap: 10px;
+}
+.detailLine span,
+.profileRow small {
+  min-width: 0;
+}
+.detailLine > svg,
+.profileRow > svg:last-child {
+  width: 18px;
+  color: #abb0b8;
+}
+.attributes span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #606673;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.attributes span svg {
+  height: 17px;
+  width: 17px;
+}
+.attributes em {
+  height: 12px;
+  width: 1px;
+  background: #dce1e9;
+  margin: 0 5px;
+}
+.tags {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  justify-content: start;
+  width: 100%;
+}
+.tags span {
+  border: 1px solid #e6e9ef;
+  padding: 4px 11px;
+  border-radius: 10px;
+  color: #525967;
+  font-size: 13px;
+  max-width: 100%;
+}
+.progressRow,
+.spaceBlock {
+  margin-top: 11px;
+}
+.profileRow {
+  padding: 0 16px 0 18px;
+  background: white;
+  font-weight: 550;
+  min-height: 56px;
+  gap: 8px;
+  font-size: 15px;
+}
+.profileRow > svg:first-child {
+  margin-right: 6px;
+  width: 21px;
+  stroke-width: 2;
+}
+.profileRow small {
+  color: #426ba3;
+  font-weight: 500;
+  font-size: 13px;
+}
+.profileRow + .profileRow small {
+  color: #9299a5;
+}
+.spaceBlock {
+  background: white;
+  flex: 1;
+  padding-bottom: 16px;
+}
+.pictureGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 0 16px;
+}
+.pictureCell,
+.pictureGrid .upload {
+  position: relative;
+  aspect-ratio: 1/1;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.pictureCell > button:first-child {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pictureCell .albumTile {
+  width: 150%;
+}
+.removePhoto {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  width: 26px;
+  height: 26px;
+}
+.pictureGrid .upload {
+  background: #f0f6fc;
+  color: #6687a8;
+  flex-direction: column;
+  font-size: 13px;
+}
+.profileActions {
+  display: flex;
+  justify-content: center;
+  background: white;
+  position: sticky;
+  bottom: 0;
+  border-top: 1px solid #eef0f4;
+  padding: 12px 16px max(14px, env(safe-area-inset-bottom));
+}
+.profileActions button {
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+}
+.subHead {
+  display: flex;
+  justify-content: space-between;
+  background: white;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: calc(12px + env(safe-area-inset-top)) 14px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.subHead button {
+  min-width: 34px;
+  height: 34px;
+}
+.profileContent {
+  overflow: visible;
+  background: white;
+  flex: 1;
+  padding: 20px 18px max(24px, env(safe-area-inset-bottom));
+}
+.profileContent .pictureGrid {
+  padding: 15px 0;
+}
+.coverOption {
+  width: 100%;
+  aspect-ratio: 2.1;
+  border-radius: 14px;
+  overflow: hidden;
+  position: relative;
+}
+.coverOption .art {
+  position: absolute;
+  inset: 0;
+}
+.feedCover {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  background: #92b5db;
+}
+.feedCover .art {
+  z-index: -2;
+}
+.feedCover:before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: linear-gradient(transparent, #0e204476);
+  z-index: -1;
+}
+.feedCover strong {
+  min-width: 0;
+  font-size: 17px;
+}
+.zoom .art {
+  width: min(96vw, 135dvh);
+  height: auto;
+  aspect-ratio: 1.5;
+}
+.zoom img.art {
+  height: auto;
+  aspect-ratio: auto;
+  object-fit: contain;
+}
+@media (max-width: 760px) {
+  .profileWindow {
+    height: 100dvh;
+    width: 100vw;
+    border-radius: 0;
+  }
+  .profileBanner {
+    max-height: 310px;
+    overflow: hidden;
+    min-width: 100%;
+  }
+}

@@ -1,0 +1,223 @@
+.stationery .msg .bonWrap {
+  display: block;
+  position: relative;
+  min-width: 0;
+  flex: 0 1 auto;
+  width: fit-content;
+  max-width: min(74%, calc(100% - var(--avatar) - 50px));
+  margin-inline: 8px;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: var(--line);
+  letter-spacing: var(--letter);
+}
+.stationery .msg:has(.bonWrap) {
+  padding-top: 10px;
+  padding-bottom: 5px;
+}
+.stationery .msg:has([data-group="动态"]) {
+  padding-top: 25px;
+}
+.stationery .msg:has([data-skin^="polar-hug"]) {
+  padding-top: 36px;
+}
+.stationery .msg:has([data-group="成品"]) {
+  padding-top: 17px;
+  padding-bottom: 9px;
+}
+.stationery .msg:has([data-group="软糖"]) {
+  padding-top: 13px;
+  padding-bottom: 10px;
+}
+.bonWrap bonbon-bubble,
+.bonItem bonbon-bubble {
+  font: inherit;
+  letter-spacing: inherit;
+  max-width: 100%;
+  min-width: 60px;
+  margin: 0;
+}
+.bonWrap .jelly,
+.bonItem .jelly {
+  font: inherit;
+  letter-spacing: inherit;
+  margin: 0;
+  min-width: 62px;
+  padding: 6px 14px;
+}
+.bonWrap .print,
+.bonItem .print {
+  position: relative;
+  display: block;
+  isolation: isolate;
+  max-width: 100%;
+  width: fit-content;
+  min-width: 72px;
+  min-height: 36px;
+  line-height: inherit;
+  padding: 7px 16px;
+}
+.print::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  border: 0 solid transparent;
+  pointer-events: none;
+}
+.bonGallery {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.bonGallery .bonReset {
+  color: var(--deep);
+  font-size: 13px;
+}
+.bonSide,
+.bonTabs {
+  display: flex;
+  gap: 4px;
+  font-size: 13px;
+}
+.bonSide {
+  background: var(--pale);
+  border-radius: 12px;
+  padding: 3px;
+}
+.bonSide button,
+.bonTabs button {
+  flex: 1;
+  padding: 7px 0;
+  border-radius: 9px;
+}
+.bonSide button[aria-pressed="true"] {
+  background: white;
+  box-shadow: 0 1px 5px #88586921;
+  color: var(--deep);
+  font-weight: 600;
+}
+.bonTabs button[aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+}
+.bonGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.bonGrid .bonItem {
+  position: relative;
+  min-width: 0;
+  min-height: 88px;
+  padding: 32px 13px 18px;
+  line-height: 20px;
+  font-size: 13px;
+  background: #fffaf8;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  overflow-wrap: anywhere;
+}
+.bonGrid .bonItem[aria-pressed="true"] {
+  background: var(--pale);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.bonGrid .bonItem[aria-pressed="true"]::after {
+  content: "♥";
+  position: absolute;
+  top: 3px;
+  right: 8px;
+  color: var(--accent);
+}
+.bonGallery .bonOptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.studioBody .bonGallery label.bonToggle,
+.studioBody .bonGallery .bonOptions label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.studioBody .bonGallery label.bonToggle input {
+  accent-color: var(--accent);
+}
+.studioBody .bonGallery .bonOptions select {
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+  padding: 6px 3px;
+}
+.bonGallery small {
+  font-size: 12px;
+  line-height: 1.7;
+}
+.bonGallery a {
+  color: var(--deep);
+}
+@media (max-width: 360px) {
+  .bonGrid .bonItem {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+}
+.studioBody .bonGallery label.bonToggle {
+  justify-content: space-between;
+  flex-direction: row-reverse;
+}
+.studioBody .bonGallery label.bonToggle input {
+  height: 19px;
+  width: 19px;
+  margin: 0;
+}
+.stationery .msg .bonWrap[data-skin="bunny"] {
+  margin-inline: 13px;
+}
+.stationery .msg:has([data-group="材质"]) {
+  padding-block: 0;
+}
+.stationery .sample .msg:has([data-skin^="polar-hug"]) {
+  padding-top: 29px;
+}
+.stationery .sample .msg:has(.bonWrap) {
+  padding-bottom: 2px;
+}
+.studioBody .bonSide {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  font-size: 15px;
+  box-shadow:
+    0 -14px 0 7px white,
+    0 5px 0 0 white;
+}
+.studioBody .bonSide button {
+  min-height: 39px;
+}
+.studioBody .bonSide button[aria-pressed="true"]::before {
+  content: "♥";
+  font-size: 12px;
+  color: var(--accent);
+}
+.bonGallery .bonTabs button:last-child {
+  flex: 1.45;
+}
+.bonGallery > .row {
+  min-height: 28px;
+  gap: 10px;
+}
+.bonGallery > .row > strong {
+  font-size: 14px;
+}
+@media (max-width: 350px) {
+  .bonGallery > .row {
+    gap: 6px;
+  }
+  .bonGallery .bonReset {
+    font-size: 12px;
+  }
+}
