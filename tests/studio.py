@@ -39,9 +39,21 @@ with sync_playwright() as w:
  p.reload()
  expect(p.locator('.mine .bubble')).to_have_css('color','rgb(255, 0, 85)')
  expect(p.locator('.follow')).to_have_count(0)
+ entry = p.locator('.entry').bounding_box()
  a('更多功能')
- expect(p.get_by_text('相册')).to_be_visible()
- a('更多功能')
+ tools = p.locator('.extraTools')
+ rows = tools.locator(':scope > *')
+ expect(rows).to_have_text(['相册','拍照','语音输入','一起听歌','他的视角'])
+ box = tools.bounding_box()
+ assert box['width'] <= 125 and box['height'] <= 190
+ assert box['y'] + box['height'] <= entry['y']
+ assert p.locator('.entry').bounding_box() == entry
+ rects = [row.bounding_box() for row in rows.all()]
+ for previous, current in zip(rects, rects[1:]):
+  assert previous['x'] == current['x']
+  assert abs(previous['y'] + previous['height'] - current['y']) <= 1
+ p.locator('.log').tap(position={'x':5,'y':12})
+ expect(tools).to_have_count(0)
  a('更多');a('聊天记录')
  p.get_by_placeholder('搜索聊天记录').fill('今天的海')
  expect(p.locator('.record')).to_have_count(1)

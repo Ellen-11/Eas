@@ -226,7 +226,6 @@ function App() {
   }, [
     p,
     p.messages.length,
-    extras,
     emojis,
     pending.has(p),
     errors.get(p),
@@ -438,7 +437,12 @@ function App() {
   return (
     <main className={"chatting stationery " + flags(l)} style={styles(l)}>
       <style>{customStyles(l.css)}</style>
-      <article>
+      <article
+        onPointerDown={(event) => {
+          if (extras && !(event.target as Element).closest(".toolAnchor"))
+            expand(false);
+        }}
+      >
         <div
           className={
             "paper " + (l.wall === "sea" ? "sea" : l.wall ? "custom" : "")
@@ -500,54 +504,6 @@ function App() {
         </section>
         <div className="compose">
           <div className="lace" />
-          {extras && (
-            <div className="extraTools">
-              {["相册", "拍照"].map((t, i) => (
-                <label key={t} className="upload">
-                  {i ? <Camera /> : <Pic />}
-                  {t}
-                  <input
-                    hidden
-                    type="file"
-                    accept="image/*"
-                    capture={i ? "environment" : undefined}
-                    onChange={async (e) => {
-                      const f = e.target.files?.[0];
-                      if (f)
-                        try {
-                          send("[图片]", await photo(f));
-                          expand(false);
-                        } catch {
-                          toast("无法读取图片");
-                        }
-                    }}
-                  />
-                </label>
-              ))}
-              <button
-                onClick={() => {
-                  expand(false);
-                  open("语音输入");
-                }}
-              >
-                <Mic />
-                语音输入
-              </button>
-              <button
-                onClick={() => {
-                  expand(false);
-                  open("一起听歌");
-                }}
-              >
-                <Headphones />
-                一起听歌
-              </button>
-              <button onClick={() => screenshot()}>
-                <ScanLine />
-                他的视角
-              </button>
-            </div>
-          )}
           {emojis && (
             <div className="emoji">
               {Array.from(
@@ -565,16 +521,83 @@ function App() {
             </div>
           )}
           <div className="entry">
-            <Button
-              cls="addTool"
-              title="更多功能"
-              click={() => {
-                toggle(false);
-                expand(!extras);
+            <div
+              className="toolAnchor"
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && extras) {
+                  expand(false);
+                  event.currentTarget.querySelector("button")?.focus();
+                }
               }}
             >
-              {extras ? <X /> : <Plus />}
-            </Button>
+              <button
+                className="addTool"
+                type="button"
+                title="更多功能"
+                aria-label="更多功能"
+                aria-expanded={extras}
+                aria-controls={extras ? "extraTools" : undefined}
+                onClick={() => {
+                  toggle(false);
+                  expand(!extras);
+                }}
+              >
+                {extras ? <X /> : <Plus />}
+              </button>
+              {extras && (
+                <div
+                  id="extraTools"
+                  className="extraTools"
+                  role="group"
+                  aria-label="聊天工具"
+                >
+                  {["相册", "拍照"].map((t, i) => (
+                    <label key={t} className="upload">
+                      {i ? <Camera /> : <Pic />}
+                      {t}
+                      <input
+                        hidden
+                        type="file"
+                        accept="image/*"
+                        capture={i ? "environment" : undefined}
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (f)
+                            try {
+                              send("[图片]", await photo(f));
+                              expand(false);
+                            } catch {
+                              toast("无法读取图片");
+                            }
+                        }}
+                      />
+                    </label>
+                  ))}
+                  <button
+                    onClick={() => {
+                      expand(false);
+                      open("语音输入");
+                    }}
+                  >
+                    <Mic />
+                    语音输入
+                  </button>
+                  <button
+                    onClick={() => {
+                      expand(false);
+                      open("一起听歌");
+                    }}
+                  >
+                    <Headphones />
+                    一起听歌
+                  </button>
+                  <button onClick={() => screenshot()}>
+                    <ScanLine />
+                    他的视角
+                  </button>
+                </div>
+              )}
+            </div>
             <div className="writeField">
               <textarea
                 ref={input}

@@ -443,17 +443,51 @@
   border: 1px solid var(--linecolor);
   background: #fff;
 }
-.extraTools {
+.toolAnchor {
+  position: relative;
   display: flex;
-  justify-content: space-around;
-  padding: 7px 0 19px;
+  flex-shrink: 0;
+}
+.extraTools {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  max-height: max(
+    46px,
+    calc(
+      var(--vh, 100dvh) - 160px - env(safe-area-inset-top) -
+        env(safe-area-inset-bottom)
+    )
+  );
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bar);
+  border: 1px solid var(--linecolor);
+  border-radius: 15px;
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--deep) 13%, transparent);
+  padding: 4px;
   font-size: 13px;
+  line-height: 1.2;
 }
 .extraTools button,
-.extraTools label {
-  flex-direction: column;
+.extraTools label.upload {
+  justify-content: flex-start;
+  min-height: 34px;
+  padding: 0 10px;
+  gap: 8px;
+  border-radius: 10px;
+  white-space: nowrap;
 }
-.stationery .extraTools svg {
+.extraTools :is(button, label.upload):is(:hover, :focus-visible, :active) {
+  background: var(--pale);
+  color: var(--deep);
+}
+.stationery .extraTools :is(button, label.upload) svg {
+  width: 16px;
+  height: 16px;
   color: var(--accent);
 }
 .stationery .primary {
