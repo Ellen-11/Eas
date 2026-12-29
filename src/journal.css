@@ -16,7 +16,7 @@
   background-color: var(--paper);
   background-image: var(--glints),
     linear-gradient(155deg, var(--header), var(--pale) 65%, var(--linecolor));
-  color: #244568;
+  color: var(--ink);
 }
 .stationery article {
   width: 100%;
@@ -874,7 +874,7 @@ article > .dolphin ~ .compose {
   gap: 8px;
   font-size: 14px;
 }
-.studioBody label:is(.flip, .pick) {
+.studioBody label.flip {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -883,10 +883,6 @@ article > .dolphin ~ .compose {
 .flip input {
   width: 21px;
   height: 21px;
-}
-.pick input {
-  width: 42px;
-  border: 0;
 }
 .studioBody input:not([type="checkbox"], [type="color"], [hidden]),
 .studioBody textarea,
@@ -964,9 +960,6 @@ article > .dolphin ~ .compose {
   .studioTabs button {
     padding: 6px 2px;
     font-size: 13px;
-  }
-  .studioTabs button:last-child {
-    grid-column: 4/6;
   }
   .studioBody {
     padding-top: 13px;

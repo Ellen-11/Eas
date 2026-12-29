@@ -1,6 +1,6 @@
 import { createElement, useState, type ReactNode } from "react";
 import { db } from "./store";
-import type { Look } from "./looks";
+import { themeDefaults, type Look } from "./looks";
 import "./bonbon/bonbon.js";
 import "./bonbon/animals.js";
 import "./bonbon/jelly.css";
@@ -70,10 +70,11 @@ const groups = {
   },
 };
 type Group = keyof typeof groups;
+export const isMaterial = (id: string) => Object.hasOwn(groups.材质, id);
 const categories = Object.keys(groups) as Group[];
 const findGroup = (id: string) =>
   categories.find((g) => Object.hasOwn(groups[g], id));
-const palettes = {
+export const palettes = {
   snow: "苍山负雪",
   cabin: "雪野小屋",
   cocoa: "蓝可可",
@@ -112,7 +113,7 @@ const hisKeys = {
   quiet: "hisQuiet",
   motion: "hisMotion",
 } as const;
-function skin(id: string, mine: boolean, text: string) {
+function skin(id: string, mine: boolean, text: ReactNode) {
   const l = db.look;
   const keys = mine ? myKeys : hisKeys;
   const side = mine ? "right" : "left";
@@ -201,6 +202,13 @@ export function Bubble({
   const id = mine ? db.look.bonRight : db.look.bonLeft;
   const group = findGroup(id);
   const artwork = mine ? db.look.mineImg : db.look.otherImg;
+  const ink = mine ? "ownText" : "hisText";
+  const content =
+    group && db.look[ink] !== themeDefaults(db.look)[ink] ? (
+      <span style={{ color: db.look[ink] }}>{text}</span>
+    ) : (
+      text
+    );
   const Tag = onClick ? "button" : "span";
   return (
     <Tag
@@ -211,7 +219,7 @@ export function Bubble({
       onClick={onClick}
       style={onClick ? undefined : { fontFamily: db.font, fontSize: db.size }}
     >
-      {skin(id, mine, text)}
+      {skin(id, mine, content)}
     </Tag>
   );
 }
@@ -246,7 +254,7 @@ export function BubbleGallery({
     patch(Object.fromEntries(pairedKeys.map((k) => [other[k], l[keys[k]]])));
   }
   function option(
-    key: "face" | "trim" | "palette" | "mix",
+    key: "face" | "trim",
     title: string,
     items: Record<string, string>,
   ) {
@@ -330,14 +338,9 @@ export function BubbleGallery({
         </div>
       )}
       {group === "材质" && (
-        <div className="bonOptions">
-          {option("palette", "色卡", palettes)}
-          {option("mix", "配色", {
-            milk: "奶白配主色",
-            duo: "双色",
-            wash: "白色渐染",
-          })}
-        </div>
+        <small>
+          选好材质后，可在「配色 → 聊天气泡」调整两边的色卡和混色方式。
+        </small>
       )}
       {group === "自定义" ? (
         <>

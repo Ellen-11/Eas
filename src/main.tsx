@@ -115,6 +115,7 @@ import { Sidebar, sharedLinks, useSidebar } from "./Sidebar";
 import { cardFor, ownerOf, cardId, tagsOf, type CardData } from "./cards";
 import { GlassLens } from "./GlassLens";
 import "./glass.css";
+import "./colorStudio.css";
 import { NoteCard, NoteSettings, MessageNote, ScoreWaiting } from "./NoteCard";
 import { MessageEditor } from "./MessageEditor";
 import { IntervalPicker } from "./IntervalPicker";

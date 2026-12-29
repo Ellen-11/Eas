@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, Pipette, RotateCcw } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { active } from "./mind";
 import { db, save, type Message } from "./store";
 import type { RoleNote, NoteMode } from "./roleNote";
@@ -169,108 +169,18 @@ export function MessageNote({ message }: { message: Message }) {
   return note ? <NoteCard note={note} detail /> : null;
 }
 
-const palettes = {
-  scoreBackground: [
-    "#ffffff",
-    "#ffe7ed",
-    "#fff2d8",
-    "#dff6ed",
-    "#efe7ff",
-    "#20334c",
-  ],
-  scoreText: ["#233d59", "#94465f", "#805129", "#20694f", "#644d95", "#ffffff"],
-};
-
-function ScoreColor({ field }: { field: keyof typeof palettes }) {
-  const paper = field === "scoreBackground";
-  const label = paper ? "背景颜色" : "字体颜色";
-  const groupLabel = paper ? label : "字体与音符颜色";
-  const value = db.look[field];
-  const [draft, setDraft] = useState<string>();
-  const selected = value.toLowerCase();
-  function choose(color: string) {
-    setDraft(undefined);
-    if (selected === color) return;
-    db.look = { ...db.look, [field]: color };
-    void save();
-  }
+export function ScoreExample() {
   return (
-    <div className="scoreColor" role="group" aria-label={groupLabel}>
-      <div className="scoreColorHead">
-        <span>{groupLabel}</span>
-        <input
-          type="text"
-          aria-label={label + "色号"}
-          placeholder="默认"
-          spellCheck={false}
-          autoComplete="off"
-          maxLength={7}
-          value={draft ?? value.toUpperCase()}
-          onFocus={(e) => e.target.select()}
-          onChange={(e) => {
-            const next = e.target.value.trim();
-            if (/^#?[\da-f]{6}$/i.test(next))
-              choose("#" + next.slice(-6).toLowerCase());
-            else setDraft(next);
-          }}
-          onBlur={() => setDraft(undefined)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
-          }}
-        />
-        <button
-          type="button"
-          disabled={!value}
-          aria-label={"还原" + label}
-          onClick={() => choose("")}
-        >
-          <RotateCcw size={13} />
-          还原
-        </button>
-      </div>
-      <div className="scorePalette">
-        {palettes[field].map((color) => (
-          <button
-            type="button"
-            key={color}
-            aria-label={label + " " + color}
-            aria-pressed={selected === color}
-            onClick={() => choose(color)}
-          >
-            <span style={{ backgroundColor: color }} />
-          </button>
-        ))}
-        <div className="scoreCustom">
-          <Pipette size={15} aria-hidden="true" />
-          <input
-            type="color"
-            aria-label={"自定义" + label}
-            value={selected || (paper ? "#edf7ff" : "#4e7293")}
-            onChange={(e) => choose(e.target.value)}
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export function ScoreAppearance() {
-  return (
-    <section className="scoreAppearance">
-      <h4>乐谱卡配色</h4>
-      <NoteCard
-        example
-        note={{
-          demo: true,
-          elapsedMs: 2000,
-          mood: "心疼",
-          aside: "好想坐在你身边。陪你歇一会儿。",
-          intent: "先给你一点安慰。",
-        }}
-      />
-      <ScoreColor field="scoreBackground" />
-      <ScoreColor field="scoreText" />
-    </section>
+    <NoteCard
+      example
+      note={{
+        demo: true,
+        elapsedMs: 2000,
+        mood: "想念",
+        aside: "本来只想拍一张海。小猫一回头，我就想发给你看。",
+        intent: "分享海边的小惊喜。",
+      }}
+    />
   );
 }
 
@@ -296,7 +206,8 @@ export function NoteSettings() {
           <option value="hidden">隐藏并停止生成</option>
         </select>
       </label>
-      <ScoreAppearance />
+      <ScoreExample />
+      <p>乐谱颜色可在「美化中心 → 配色 → AI 思考链」调整。</p>
       <p>
         秒数是从开始等待到收到回复的时间。独白是公开的虚构角色描写，本机演示使用预设文案。模型未返回描写时只显示正文。开启后可能增加少量用量。
       </p>

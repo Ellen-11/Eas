@@ -24,7 +24,7 @@ import {
   customStyles,
 } from "./looks";
 import { FontPicker } from "./fonts";
-import { ScoreAppearance } from "./NoteCard";
+import { ColorStudio } from "./ColorStudio";
 
 const slots: Record<Slot, string> = {
   wall: "聊天壁纸",
@@ -38,6 +38,7 @@ const slots: Record<Slot, string> = {
 };
 const sections = [
   "主题",
+  "配色",
   "气泡",
   "排版",
   "头像",
@@ -115,18 +116,6 @@ export function Studio() {
       </label>
     );
   }
-  function color(t: string, k: keyof Look) {
-    return (
-      <label className="pick">
-        {t}
-        <input
-          type="color"
-          value={String(l[k])}
-          onChange={(e) => patch({ [k]: e.target.value })}
-        />
-      </label>
-    );
-  }
   function asset(k: Slot) {
     return (
       <div className="row">
@@ -171,18 +160,20 @@ export function Studio() {
   );
   return (
     <div className="studio">
-      <div className="sample">
-        <div className={paperClass(l.wall)} />
-        {[false, true].map((mine) => (
-          <div key={+mine} className={"msg " + (mine ? "mine" : "")}>
-            <Avatar owner={mine ? -1 : 0} />
-            <Bubble
-              mine={mine}
-              text={mine ? "好呀，等我 ♡" : "一起去看海吗？"}
-            />
-          </div>
-        ))}
-      </div>
+      {tab !== "配色" && (
+        <div className="sample">
+          <div className={paperClass(l.wall)} />
+          {[false, true].map((mine) => (
+            <div key={+mine} className={"msg " + (mine ? "mine" : "")}>
+              <Avatar owner={mine ? -1 : 0} />
+              <Bubble
+                mine={mine}
+                text={mine ? "好呀，等我 ♡" : "一起去看海吗？"}
+              />
+            </div>
+          ))}
+        </div>
+      )}
       <div className="studioTabs">
         {sections.map((x) => (
           <button
@@ -199,6 +190,7 @@ export function Studio() {
       </div>
       <section className="studioBody" key={tab}>
         {msg && <small role="status">{msg}</small>}
+        {tab === "配色" && <ColorStudio patch={patch} />}
         {tab === "主题" && (
           <>
             <button
@@ -236,11 +228,18 @@ export function Studio() {
               {themes.map((t) => (
                 <button
                   key={t.name}
-                  onClick={() => apply({
-                    ...t,
-                    scoreBackground: l.scoreBackground,
-                    scoreText: l.scoreText,
-                  })}
+                  onClick={() =>
+                    apply({
+                      ...t,
+                      scoreBackground: l.scoreBackground,
+                      scoreText: l.scoreText,
+                      scoreStaff: l.scoreStaff,
+                      sideBackground: l.sideBackground,
+                      sideText: l.sideText,
+                      sideIcon: l.sideIcon,
+                      buttonColor: l.buttonColor,
+                    })
+                  }
                   aria-pressed={t.name === l.name}
                 >
                   <div
@@ -297,10 +296,6 @@ export function Studio() {
               mine={mine}
               patch={patch}
             >
-              <div className="pair">
-                {color("气泡颜色", mine ? "mine" : "other")}
-                {color("文字颜色", mine ? "ownText" : "hisText")}
-              </div>
               {range("圆角", mine ? "radius" : "hisRadius", 0, 26)}
               {flip("细边框", mine ? "outline" : "hisOutline")}
               {asset(mine ? "mineImg" : "otherImg")}
@@ -349,13 +344,6 @@ export function Studio() {
             {flip("信笺小猫", "kitten")}
             {flip("手账底纹", "pattern")}
             {flip("悬浮输入栏", "float")}
-            <div className="pair">
-              {color("背景颜色", "paper")}
-              {color("强调色", "accent")}
-              {color("顶部栏", "header")}
-              {color("输入栏", "bar")}
-            </div>
-            <ScoreAppearance />
             {asset("wall")}
             {range("背景模糊", "blur", 0, 16)}
             {range("柔光遮罩", "tint", 0, 90)}

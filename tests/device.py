@@ -90,9 +90,18 @@ with sync_playwright() as w:
     assert transcripts and voices[0]["voice"]=="my-voice" and "我在听" in voices[0]["input"]
     click("挂断")
     print("Custom TTS and STT passed")
-    panel("AI 思考链")
-    click("背景颜色 #ffe7ed")
-    click("字体颜色 #94465f")
+    def score_palette(reset=False):
+        click("更多")
+        click("美化中心")
+        click("配色")
+        for target, color in [("乐谱背景", "#ffe7ed"), ("字体与音符", "#94465f")]:
+            click(target)
+            if reset:
+                click("恢复默认颜色")
+            else:
+                field("HEX 色号").fill(color)
+            click("保存")
+    score_palette()
     click("关闭")
     panel("数据备份")
     p.evaluate("""async()=>{
@@ -131,9 +140,7 @@ with sync_playwright() as w:
     assert len(uploads)==2
     print("Private-only GitHub backup, device unlock and catch-up passed")
     click("关闭")
-    panel("AI 思考链")
-    click("还原背景颜色")
-    click("还原字体颜色")
+    score_palette(reset=True)
     click("关闭")
     panel("数据备份")
     click("本机文件")

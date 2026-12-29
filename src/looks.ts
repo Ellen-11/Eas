@@ -12,10 +12,18 @@ const bubbleDefaults = {
   bonMotion: true,
 };
 // Empty overrides preserve the original translucent paper and blue ink.
-const scoreDefaults = { scoreBackground: "", scoreText: "" };
+const optionalColors = {
+  scoreBackground: "",
+  scoreText: "",
+  scoreStaff: "",
+  sideBackground: "",
+  sideText: "",
+  sideIcon: "",
+  buttonColor: "",
+};
 const original = {
   ...bubbleDefaults,
-  ...scoreDefaults,
+  ...optionalColors,
   name: "蔷薇手账",
   paper: "#fff4f4",
   accent: "#c56885",
@@ -184,8 +192,12 @@ export function parseLook(value: unknown): Look {
   const legacy = partnerDefaults(original);
   for (const [key, v] of Object.entries(base)) {
     const x = (value as Record<string, unknown>)[key];
-    const scoreColor = Object.hasOwn(scoreDefaults, key);
-    if (x === undefined && (scoreColor || Object.hasOwn(bubbleDefaults, key))) continue;
+    const optionalColor = Object.hasOwn(optionalColors, key);
+    if (
+      x === undefined &&
+      (optionalColor || Object.hasOwn(bubbleDefaults, key))
+    )
+      continue;
     if (x === undefined && Object.hasOwn(legacy, key)) {
       // Partner fields follow the validated original fields in base.
       Object.assign(l, {
@@ -201,7 +213,11 @@ export function parseLook(value: unknown): Look {
       throw Error();
     if (typeof v === "string") {
       const s = String(x);
-      if ((v.startsWith("#") || (scoreColor && s)) && !/^#[\da-f]{6}$/i.test(s)) throw Error();
+      if (
+        (v.startsWith("#") || (optionalColor && s)) &&
+        !/^#[\da-f]{6}([\da-f]{2})?$/i.test(s)
+      )
+        throw Error();
       if (
         artKeys.includes(key as Slot) &&
         s &&
@@ -230,6 +246,13 @@ export function parseLook(value: unknown): Look {
     throw Error();
   return l;
 }
+export function themeDefaults(l: Look) {
+  return themes.find((t) => t.name === l.name) ?? base;
+}
+export function buttonInk(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#18324e" : "#ffffff";
+}
 export function styles(l: Look) {
   const props: Record<string, string> = {};
   for (const [k, v] of Object.entries(l)) {
@@ -246,8 +269,15 @@ export function styles(l: Look) {
     else if (typeof v === "string" && v.startsWith("#")) props["--" + k] = v;
   }
   for (const k of artKeys)
-    if (l[k] && l[k] !== "sea" && l[k] !== "dolphin" && !(k === "frame" && presetFrame(l[k])))
+    if (
+      l[k] &&
+      l[k] !== "sea" &&
+      l[k] !== "dolphin" &&
+      !(k === "frame" && presetFrame(l[k]))
+    )
       props["--" + k] = 'url("' + l[k] + '")';
+  if (l.scoreStaff) props["--scoreLineOpacity"] = "1";
+  if (l.buttonColor) props["--buttonInk"] = buttonInk(l.buttonColor);
   return props as CSSProperties;
 }
 export function flags(l: Look) {
@@ -267,6 +297,11 @@ export function flags(l: Look) {
     "sendImg",
   ]
     .filter((k) => l[k as keyof Look])
+    .concat(l.paper !== base.paper ? ["tintPaper"] : [])
+    .concat(l.sideText ? ["tintSideText"] : [])
+    .concat(l.sideBackground ? ["tintSide"] : [])
+    .concat(l.sideIcon ? ["tintSideIcon"] : [])
+    .concat(l.buttonColor ? ["tintButtons"] : [])
     .concat(l.headImg === "dolphin" ? ["dolphinSky"] : [])
     .concat(presetFrame(l.frame) ? [l.frame] : [])
     .join(" ");
