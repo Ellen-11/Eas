@@ -6,6 +6,7 @@ export type RoleNote = {
   intent: string;
   factId?: number;
   demo?: boolean;
+  elapsedMs?: number;
 };
 
 export const notePrompt =

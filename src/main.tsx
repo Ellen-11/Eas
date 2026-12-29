@@ -114,7 +114,7 @@ import { Sidebar, sharedLinks, useSidebar } from "./Sidebar";
 import { cardFor, ownerOf, cardId, tagsOf, type CardData } from "./cards";
 import { GlassLens } from "./GlassLens";
 import "./glass.css";
-import { NoteCard, NoteSettings, MessageNote } from "./NoteCard";
+import { NoteCard, NoteSettings, MessageNote, ScoreWaiting } from "./NoteCard";
 
 function Button({
   title,
@@ -164,6 +164,7 @@ function UploadPic({
   );
 }
 const pending = new Map<Person, AbortController>(),
+  composing = new WeakMap<AbortController, number>(),
   errors = new Map<Person, { message: string; auto: boolean }>();
 let call: Person | undefined;
 let callSession = 0;
@@ -204,6 +205,8 @@ function App() {
     input = useRef<HTMLTextAreaElement>(null),
     timer = useRef(0);
   const p = db.people[id];
+  const currentJob = pending.get(p);
+  const scoreStart = currentJob && composing.get(currentJob);
   const draftText = draft[id] || "";
   const bubbleCount = bubbleLines(draftText).length;
   const touchKeyboard = window.matchMedia("(pointer: coarse)").matches;
@@ -397,6 +400,8 @@ function App() {
         (db.mind.quiet && (hour >= 23 || hour < 8))
       );
     };
+    const start = performance.now();
+    if (db.noteMode !== "hidden" && !voice) composing.set(job, start);
     pending.set(q, job);
     errors.delete(q);
     q.last = Math.max(q.last, Date.now());
@@ -414,6 +419,9 @@ function App() {
         voice,
       );
       if (cancelled()) return;
+      const elapsedMs = Math.round(performance.now() - start);
+      // Later bubbles in this reply use the ordinary typing indicator.
+      composing.delete(job);
       // Local greetings, memory notices and demo replies can contain newlines too.
       const lines = response.flatMap(bubbleLines);
       if (spaceAction) {
@@ -454,7 +462,7 @@ function App() {
           },
         };
         if (roleNote && db.noteMode !== "hidden") {
-          if (!index) bubble.roleNote = roleNote;
+          if (!index) bubble.roleNote = { ...roleNote, elapsedMs };
           else if (noteOf !== undefined) bubble.noteOf = noteOf;
         }
         add(q, bubble);
@@ -727,7 +735,11 @@ function App() {
         >
           {!p.messages.length && <center>你们已经是好友了，开始聊天吧</center>}
           {p.messages.map((m, j) => chatLine(m, p.messages[j - 1], false, j))}
-          {pending.has(p) && <div className="typing" role="status" aria-label="对方正在输入"><i/><i/><i/></div>}
+          {currentJob && (scoreStart !== undefined && db.noteMode !== "hidden" ? (
+            <ScoreWaiting since={scoreStart} />
+          ) : (
+            <div className="typing" role="status" aria-label="对方正在输入"><i/><i/><i/></div>
+          ))}
           {errors.has(p) && (
             <center>
               {errors.get(p)?.message}{" "}

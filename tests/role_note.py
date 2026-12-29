@@ -1,6 +1,7 @@
 """Visible role descriptions stay separate from chat, even with multiple bubbles."""
 import json
 import os
+import re
 from playwright.sync_api import sync_playwright, expect
 
 
@@ -44,6 +45,17 @@ with sync_playwright() as w:
         p.get_by_placeholder("发消息…").fill(text)
         click("发送")
 
+    def check_staff(container):
+        notes = container.locator(".scoreStaff .scoreNote")
+        expect(notes).to_have_count(4)
+        assert notes.evaluate_all("""nodes => nodes.every(node => {
+            const css = getComputedStyle(node)
+            return !node.classList.contains('note') &&
+                css.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+                css.backgroundImage === 'none' && css.boxShadow === 'none' &&
+                css.animationName === 'scoreBounce'
+        })""")
+
     p.route("https://note.example/**", respond)
     p.goto("http://127.0.0.1:3100/ESE.html")
     click("更多")
@@ -56,22 +68,33 @@ with sync_playwright() as w:
     click("确认站点")
     click("保存设置")
     send("还记得海边的小猫吗？")
+    waiting = p.locator(".scorePending .scorePaper")
+    expect(waiting).to_contain_text("谱曲中")
+    check_staff(waiting)
     card = p.locator(".log .roleNote")
     bubbles = p.locator(".log .msg:not(.mine) .bubble")
     expect(bubbles.last).to_have_text("要不要一起？")
     expect(card).to_have_count(1)
+    expect(waiting).to_have_count(0)
+    check_staff(card)
+    expect(card.locator("summary")).to_have_text(re.compile(r"谱曲 [1-9]\d* s"))
+    duration = card.locator("summary").inner_text()
     expect(card.locator(".roleDescription")).to_be_hidden()
     assert "roleNote" in json.dumps(requests[0])
     card.locator("summary").click()
     expect(card.locator(".roleDescription")).to_be_visible()
     expect(card).to_contain_text(aside)
     expect(card).to_contain_text(memory)
+    assert "回复意图" not in card.inner_text()
+    assert "虚构角色描写" not in card.inner_text()
     assert not any(x in p.locator(".log").text_content() for x in ["private_field", "internal_only"])
     assert len(requests) == 1
     expect(bubbles.last).to_be_in_viewport()
     shot("note-chat")
     bubbles.last.click()
     expect(p.locator(".modal .roleDescription")).to_contain_text(aside)
+    expect(p.locator(".modal .roleDescription")).to_contain_text("邀请你去海边。")
+    check_staff(p.locator(".modal"))
     click("关闭")
     mode("collapsed", "expanded")
     expect(card.locator(".roleDescription")).to_be_visible()
@@ -88,6 +111,8 @@ with sync_playwright() as w:
     mode("expanded", "hidden")
     expect(card).to_have_count(0)
     send("出发")
+    expect(p.locator(".typing i")).to_have_count(3)
+    expect(waiting).to_have_count(0)
     expect(bubbles.last).to_have_text("回信 3")
     assert "roleNote" not in json.dumps(requests[2])
     mode("hidden", "expanded")
@@ -97,6 +122,7 @@ with sync_playwright() as w:
     expect(card).to_have_count(2)
     p.reload()
     expect(card).to_have_count(2)
+    expect(card.first.locator("summary")).to_have_text(duration)
     expect(card.first.locator(".roleDescription")).to_be_visible()
     assert p.locator(".log").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
     assert not errors, errors

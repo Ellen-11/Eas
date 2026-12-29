@@ -1,10 +1,107 @@
-import { ChevronDown, MessageCircleHeart } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { active } from "./mind";
 import { db, save, type Message } from "./store";
 import type { RoleNote, NoteMode } from "./roleNote";
 import "./noteCard.css";
 
-function Description({ note }: { note: RoleNote }) {
+// Draw the clef and notes so WebViews don't need a music font or emoji fallback.
+function Staff() {
+  return (
+    <svg className="scoreStaff" viewBox="0 0 100 42" aria-hidden="true">
+      <path
+        d="M0 9H100 M0 15H100 M0 21H100 M0 27H100 M0 33H100"
+        stroke="currentColor"
+        strokeOpacity=".32"
+        fill="none"
+      />
+      <path
+        fill="currentColor"
+        d="M13 1C5 6 13 20 14 33C15 41 7 40 9 38A2.6 2.6 0 1 0 5 36C5 42 17 44 15.4 33L11 10Q10 6 13 4C17 11 2 16 2 24C2 36 22 36 22 25C22 16 8 16 8 24Q8 28 12 29C7 24 15 19 18 24C24 34 4 36 4 25C4 18 22 10 13 1Z"
+      />
+      <g className="scoreNote">
+        <ellipse
+          cx="32"
+          cy="27"
+          rx="3.4"
+          ry="2.3"
+          transform="rotate(-22 32 27)"
+        />
+        <path d="M34 27V14H35.4C36 18 42 19 38 24C39 20 36 20 35.4 19V27Z" />
+      </g>
+      <g className="scoreNote">
+        <ellipse
+          cx="47"
+          cy="21"
+          rx="3.4"
+          ry="2.3"
+          transform="rotate(-22 47 21)"
+        />
+        <ellipse
+          cx="57"
+          cy="19"
+          rx="3.4"
+          ry="2.3"
+          transform="rotate(-22 57 19)"
+        />
+        <path d="M49 21V9L60.4 6.5V19H59V10L50.4 12V21Z" />
+      </g>
+      <g className="scoreNote">
+        <ellipse
+          cx="71"
+          cy="30"
+          rx="3.4"
+          ry="2.3"
+          transform="rotate(-22 71 30)"
+        />
+        <path d="M73 30V17H74.4C75 21 81 22 77 27C78 23 75 23 74.4 22V30Z" />
+      </g>
+      <g className="scoreNote">
+        <ellipse
+          cx="89"
+          cy="24"
+          rx="3.4"
+          ry="2.3"
+          transform="rotate(-22 89 24)"
+        />
+        <path d="M91 24V11H92.5V24Z" />
+      </g>
+    </svg>
+  );
+}
+
+function title(ms?: number) {
+  return ms === undefined
+    ? "谱曲"
+    : `谱曲 ${Math.max(1, Math.round(ms / 1000))} s`;
+}
+
+export function ScoreWaiting({ since }: { since: number }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(timer);
+  }, [since]);
+  const seconds = Math.floor((performance.now() - since) / 1000);
+  return (
+    <div className="typing scorePending" role="status" aria-label="谱曲中">
+      <div className="scorePaper scoreHead">
+        <Staff />
+        <span className="scoreTitle">谱曲中 {seconds} s</span>
+      </div>
+    </div>
+  );
+}
+
+export function NoteCard({
+  note,
+  detail = false,
+  example = false,
+}: {
+  note: RoleNote;
+  detail?: boolean;
+  example?: boolean;
+}) {
   const fact =
     note.factId === undefined
       ? undefined
@@ -15,31 +112,13 @@ function Description({ note }: { note: RoleNote }) {
             (n.source === undefined || !db.mind.hidden.includes(n.source)),
         );
   return (
-    <div className="roleDescription">
-      <strong>
-        <MessageCircleHeart size={16} />
-        心情 · {note.mood}
-      </strong>
-      <p>“{note.aside}”</p>
-      {fact && (
-        <div>
-          <b>关联记忆</b>
-          {fact.text}
-        </div>
-      )}
-      <div>
-        <b>回复意图</b>
-        {note.intent}
-      </div>
-      <small>{note.demo ? "本机演示" : "AI 生成"} · 虚构角色描写</small>
-    </div>
-  );
-}
-
-export function NoteCard({ note }: { note: RoleNote }) {
-  return (
-    <details className="roleNote" open={db.noteMode === "expanded"}>
+    <details
+      className="roleNote scorePaper"
+      open={detail || example || db.noteMode === "expanded"}
+    >
       <summary
+        className="scoreHead"
+        aria-label={`角色内心 · ${title(note.elapsedMs)}`}
         onClick={({ currentTarget }) => {
           const card = currentTarget.closest("details");
           const log = currentTarget.closest(".log");
@@ -47,7 +126,6 @@ export function NoteCard({ note }: { note: RoleNote }) {
           const atEnd = log.scrollHeight - log.clientHeight - log.scrollTop < 6;
           requestAnimationFrame(() => {
             if (!card.open) return;
-            // Keep the last reply visible without scrolling past a tall description.
             if (atEnd) {
               const room =
                 card.getBoundingClientRect().top -
@@ -58,11 +136,30 @@ export function NoteCard({ note }: { note: RoleNote }) {
           });
         }}
       >
-        <MessageCircleHeart size={15} />
-        <span>角色内心</span>
-        <ChevronDown size={14} />
+        <Staff />
+        <span className="scoreTitle">{title(note.elapsedMs)}</span>
+        <ChevronDown className="scoreChevron" size={14} />
       </summary>
-      <Description note={note} />
+      <div className="roleDescription">
+        {note.aside.split(/(?<=[。！？!?；;])|\n+/).map(
+          (line, i) =>
+            line.trim() && (
+              <p key={i} style={{ animationDelay: i * 70 + "ms" }}>
+                {line.trim()}
+              </p>
+            ),
+        )}
+        {fact && <div className="scoreInfo">关联记忆　{fact.text}</div>}
+        {detail && (
+          <div className="scoreInfo">
+            <div>心情　{note.mood}</div>
+            <div>回复意图　{note.intent}</div>
+          </div>
+        )}
+        {!example && (note.demo || detail) && (
+          <small>{note.demo ? "本机演示" : "AI 生成"}</small>
+        )}
+      </div>
     </details>
   );
 }
@@ -73,7 +170,7 @@ export function MessageNote({ message }: { message: Message }) {
     (message.noteOf !== undefined
       ? db.people[0].messages.find((m) => m.t === message.noteOf)?.roleNote
       : undefined);
-  return note ? <Description note={note} /> : null;
+  return note ? <NoteCard note={note} detail /> : null;
 }
 
 export function NoteSettings() {
@@ -81,7 +178,7 @@ export function NoteSettings() {
     <div className="form device noteSettings">
       <h4>角色内心</h4>
       <p>
-        每轮聊天可附一张心情卡片。点「角色内心」展开，或点这轮的任意文字气泡查看。语音只朗读聊天正文。
+        点聊天里的五线谱，展开或收起角色独白。点这轮的文字气泡，还可以查看心情和回复意图。语音只朗读聊天正文。
       </p>
       <label>
         展示方式
@@ -99,18 +196,19 @@ export function NoteSettings() {
         </select>
       </label>
       <div className="noteExample">
-        <small>卡片示例</small>
-        <Description
+        <small>乐谱示例</small>
+        <NoteCard
+          example
           note={{
-            demo: true,
+            elapsedMs: 2000,
             mood: "心疼",
-            aside: "好想坐在你身边，陪你歇一会儿。",
+            aside: "好想坐在你身边。陪你歇一会儿。",
             intent: "先给你一点安慰。",
           }}
         />
       </div>
       <p>
-        卡片是公开的角色描写，不代表模型内部推理。模型未返回描写时只显示正文。开启后可能增加少量用量。
+        秒数是从开始等待到收到回复的时间。独白是公开的虚构角色描写，本机演示使用预设文案。模型未返回描写时只显示正文。开启后可能增加少量用量。
       </p>
       <p>卡片随聊天记录保存在本机并纳入备份。隐藏后已有卡片仍会保留。</p>
     </div>

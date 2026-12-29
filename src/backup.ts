@@ -202,6 +202,8 @@ function validate(s: Snapshot) {
     if (m.roleNote !== undefined) {
       check(!m.me && readNote(m.roleNote));
       check(m.roleNote.factId === undefined || Number.isSafeInteger(m.roleNote.factId));
+      const duration = m.roleNote.elapsedMs;
+      check(duration === undefined || (Number.isSafeInteger(duration) && duration >= 0));
     }
     if (m.noteOf !== undefined) check(!m.me && Number.isSafeInteger(m.noteOf));
     check(

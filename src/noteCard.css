@@ -1,70 +1,136 @@
-.roleNote {
-  margin: 0 0 7px calc(var(--avatar, 43px) + 11px);
-  max-width: 340px;
+.scorePaper {
+  width: fit-content;
+  min-width: min(250px, 100%);
+  max-width: min(100%, 420px);
+  border-radius: 6px 18px 18px 18px;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 22px,
+      #7fb3dd20 22px 23px
+    ),
+    linear-gradient(160deg, #ffffffed, #edf7ffdb);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 2px 8px #21588112;
+  overflow: hidden;
+  color: #4a7ba6;
   font-size: 13px;
+  letter-spacing: normal;
 }
-.roleNote summary {
+.log .scorePaper {
+  --offset: calc(var(--avatar, 43px) + 11px);
+  margin: 0 0 10px var(--offset);
+  min-width: min(250px, 100% - var(--offset));
+  max-width: min(420px, 100% - var(--offset));
+}
+.stationery .typing.scorePending {
+  display: contents;
+}
+.scorePaper .scoreHead,
+.scorePaper.scoreHead {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 9px;
+  min-height: 46px;
+  padding: 2px 14px;
+  text-align: left;
+}
+.roleNote summary {
   list-style: none;
   cursor: pointer;
-  width: fit-content;
-  min-height: 32px;
-  padding: 5px 10px;
-  border: 1px solid var(--linecolor, #d7ebfd);
-  border-radius: 18px;
-  color: #365e83;
-  background: #f5faffed;
-  box-shadow: 0 2px 6px #315b8410;
 }
 .roleNote summary::-webkit-details-marker {
   display: none;
 }
-.roleNote[open] summary svg:last-child {
-  transform: rotate(180deg);
+.roleNote summary:focus-visible {
+  outline: 2px solid #5895c8;
+  outline-offset: -2px;
+  border-radius: inherit;
 }
-.roleDescription {
-  margin: 7px 0 12px;
-  padding: 13px 15px;
-  border: 1px solid #dce8fa;
-  border-radius: 6px 18px 18px;
-  background: linear-gradient(135deg, #f1f8ff, #faf7ff);
-  color: #455e78;
-  font-size: 13px;
-  line-height: 1.65;
-  text-align: left;
+.scoreChevron {
+  flex: none;
+  color: #7ea9cd;
+}
+.roleNote:not([open]) .scoreChevron {
+  transform: rotate(-90deg);
+}
+.scoreStaff {
+  width: 100px;
+  height: 42px;
+  min-width: 0;
+  color: #468ac4;
+}
+.scoreStaff .scoreNote {
+  fill: #529bda;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.scoreTitle {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.scorePaper .roleDescription {
+  padding: 0 16px 12px;
+  max-height: 42vh;
+  overflow: auto;
   overflow-wrap: anywhere;
-}
-.roleDescription strong {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: #385d87;
-}
-.roleDescription strong svg {
-  flex-shrink: 0;
-  color: #8276b9;
+  text-align: left;
+  color: #4e7293;
+  line-height: 23px;
 }
 .roleDescription p {
-  margin: 7px 0;
-  font-size: 15px;
-  line-height: 1.65;
-  color: #263f5e;
+  margin: 0;
+  color: inherit;
+  font-size: 14px;
+  line-height: 23px;
 }
-.roleDescription b {
-  font-weight: 600;
-  margin-right: 9px;
+.roleDescription small,
+.scoreInfo,
+.noteExample > small {
+  color: #647f98;
+  font-size: 12px;
 }
 .roleDescription small {
   display: block;
-  margin-top: 9px;
-  color: #637589;
   font-size: 11px;
 }
-.noteExample > small {
-  color: var(--muted);
+.modal .scorePaper {
+  margin: 8px 0;
+  width: 100%;
 }
-.noteExample .roleDescription {
-  margin-bottom: 0;
+@media (prefers-reduced-motion: no-preference) {
+  .scoreChevron {
+    transition: transform 0.2s ease;
+  }
+  .scoreStaff .scoreNote {
+    animation: scoreBounce 1.15s ease-in-out infinite;
+  }
+  .scoreNote:nth-of-type(2) {
+    animation-delay: -0.24s;
+  }
+  .scoreNote:nth-of-type(3) {
+    animation-delay: -0.48s;
+  }
+  .scoreNote:nth-of-type(4) {
+    animation-delay: -0.72s;
+  }
+  .roleNote[open] .roleDescription p {
+    animation: scoreLine 0.32s ease-out both;
+  }
+}
+@keyframes scoreBounce {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translateY(-5px) scale(1.06);
+  }
+}
+@keyframes scoreLine {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
 }
