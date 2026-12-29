@@ -485,7 +485,7 @@ export function ListenTogether({
               </span>
             </button>
             <span className="listenHeart" aria-hidden="true">
-              <Heart size={26} fill="currentColor" />
+              <Heart size={26} fill="none" />
             </span>
             <button aria-label="边听边聊" onClick={chat}>
               <MessageCircle size={25} />

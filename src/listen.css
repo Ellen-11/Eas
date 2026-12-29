@@ -13,7 +13,6 @@
   background: #342239;
   overflow: hidden;
   --milk: #fffaf7c9;
-  --rose: #ff9eb3;
   --blue: white;
   --muted: var(--milk);
   color-scheme: dark;
@@ -319,7 +318,6 @@ span.listenCover {
   place-items: center;
   flex: 0 0 44px;
   height: 44px;
-  color: var(--rose);
 }
 .listenProgress,
 .listenProgress small {
