@@ -182,6 +182,10 @@ export async function init() {
       )
     )
       throw Error("聊天记录格式不正确");
+    for (const m of person.messages) {
+      if (m.transfer && m.text.startsWith("[模拟转账]"))
+        m.text = m.text.replace("[模拟转账]", "[转账]");
+    }
     person.notes ??= [];
     if (!Number.isSafeInteger(person.last))
       person.last = person.messages.at(-1)?.t ?? Date.now();

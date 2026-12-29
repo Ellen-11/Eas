@@ -73,15 +73,6 @@ export function TransferForm({ send }: { send: (value: Transfer) => void }) {
       <button className="primary" disabled={!value}>
         确认转账{value && " ¥" + money(value.cents)}
       </button>
-      <small>
-        仅限聊天模拟，不涉及真实资金
-        {!db.endpoint && (
-          <>
-            <br />
-            想试试收款？发消息「给我转 52 元」
-          </>
-        )}
-      </small>
     </form>
   );
 }
@@ -119,7 +110,7 @@ export function TransferCard({
         </span>
       </span>
       <span className="remitFoot">
-        模拟转账
+        转账
         <span>
           {value.status === "pending" && mine
             ? "等待对方收款"
@@ -183,7 +174,6 @@ export function TransferDetail({
             </button>
           )
         ))}
-      <small>模拟转账 · 不涉及真实资金</small>
     </div>
   );
 }

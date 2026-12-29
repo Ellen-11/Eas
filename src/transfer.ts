@@ -36,7 +36,7 @@ export function makeTransfer(
 
 export function transferText(t: Transfer) {
   return (
-    `[模拟转账] ¥${money(t.cents)} · ${transferLabels[t.status]}` +
+    `[转账] ¥${money(t.cents)} · ${transferLabels[t.status]}` +
     (t.note ? " · " + t.note : "")
   );
 }
