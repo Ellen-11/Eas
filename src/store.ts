@@ -51,6 +51,7 @@ import cat from "./cat.webp";
 export type Message = {
   text: string;
   t: number;
+  editedAt?: number;
   me?: boolean;
   // Only the last bubble of a multiline send references the entire turn.
   parts?: number[];
@@ -65,6 +66,9 @@ export type Message = {
   platform?: string;
   care?: { label: string; source?: number; factId?: number };
 };
+export function canEditMessage(m: Message) {
+  return !m.img && !m.song && !m.transfer && !m.reactionId;
+}
 export type VoiceRecord = { t: number; seconds: number; fromMe: boolean; outcome?: "missed" | "declined" };
 export type Memo = Fact;
 export type Person = {
@@ -307,6 +311,21 @@ export async function save() {
     draw();
     return false;
   }
+}
+export async function editMessage(m: Message, value: string) {
+  const text = value.trim();
+  if (!text || text === m.text || !canEditMessage(m) || !db.people[0].messages.includes(m))
+    return false;
+  // Keep the original message ID, turn, and linked score. Do not replay send().
+  const previous = { text: m.text, editedAt: m.editedAt };
+  const editedAt = Date.now();
+  Object.assign(m, { text, editedAt });
+  if (await save()) return true;
+  if (m.editedAt === editedAt && m.text === text) {
+    Object.assign(m, previous);
+    draw();
+  }
+  return false;
 }
 export const clock = (t: number) => new Date(t).toTimeString().slice(0, 5);
 export function date(t: number) {

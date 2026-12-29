@@ -73,6 +73,18 @@ with sync_playwright() as w:
     p.wait_for_function("!!listeners.backButton")
     draft = p.get_by_placeholder("发消息…")
     draft.fill("没写完")
+    original = p.locator(".log .mine .bubble").last
+    text = original.inner_text()
+    original.click()
+    click("编辑消息")
+    p.get_by_label("消息内容", exact=True).fill("临时修改")
+    left()
+    expect(p.get_by_role("button", name="编辑消息", exact=True)).to_be_visible()
+    expect(p.locator(".messagePreview p")).to_have_text(text)
+    right()
+    expect(p.get_by_role("dialog")).to_have_count(0)
+    expect(original).to_have_text(text)
+    expect(draft).to_have_value("没写完")
     open_panel("美化中心")
     click("气泡")
     swipe(180, 115)  # middle

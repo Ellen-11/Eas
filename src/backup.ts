@@ -199,6 +199,7 @@ function validate(s: Snapshot) {
   );
   check(d.noteMode === undefined || ["collapsed", "expanded", "hidden"].includes(d.noteMode));
   for (const m of p.messages) {
+    if (m.editedAt !== undefined) check(Number.isSafeInteger(m.editedAt));
     if (m.roleNote !== undefined) {
       check(!m.me && readNote(m.roleNote));
       check(m.roleNote.factId === undefined || Number.isSafeInteger(m.roleNote.factId));

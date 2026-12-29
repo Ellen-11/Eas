@@ -1,0 +1,33 @@
+.messagePreview p {
+  white-space: pre-wrap;
+  max-height: 25vh;
+  overflow: auto;
+}
+.messageEditor label {
+  min-width: 0;
+}
+.form.messageEditor textarea {
+  min-width: 0;
+  max-height: min(35vh, 240px);
+  resize: vertical;
+  line-height: 1.6;
+}
+.messageEditor small {
+  margin-top: -6px;
+  line-height: 1.6;
+}
+.messageEditor .row button {
+  flex: 1;
+  min-height: 44px;
+}
+.messageEditor .row .primary {
+  flex-grow: 2;
+}
+.messageEditor button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.messageEditor [role="alert"] {
+  color: #a33c45;
+  font-size: 13px;
+}

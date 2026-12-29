@@ -80,6 +80,7 @@ import {
   Upload,
 } from "lucide-react";
 import {
+  canEditMessage,
   db,
   save,
   subscribe,
@@ -115,6 +116,7 @@ import { cardFor, ownerOf, cardId, tagsOf, type CardData } from "./cards";
 import { GlassLens } from "./GlassLens";
 import "./glass.css";
 import { NoteCard, NoteSettings, MessageNote, ScoreWaiting } from "./NoteCard";
+import { MessageEditor } from "./MessageEditor";
 
 function Button({
   title,
@@ -1101,9 +1103,20 @@ function App() {
                         toast(status === "received" ? "已收款" : "已退回");
                       }}
                     />
-                  ) : <p>{chosen.text}</p>}
+                  ) : (
+                    <div className="messagePreview">
+                      <p>{chosen.text}</p>
+                      {chosen.editedAt && <small>已编辑 · {stamp(chosen.editedAt)}</small>}
+                    </div>
+                  )}
                   {!chosen.me && db.noteMode !== "hidden" && <MessageNote message={chosen} />}
                   {chosen.care && <p>主动联系的缘由 · {chosen.care.label}</p>}
+                  {canEditMessage(chosen) && (
+                    <button className="menu" onClick={() => openChild("编辑消息")}>
+                      <Pencil />
+                      编辑消息
+                    </button>
+                  )}
                   <button className="menu" onClick={() => screenshot(chosen, true)}>
                     <ScanLine />
                     从这里截取他的视角
@@ -1140,6 +1153,16 @@ function App() {
                     删除消息
                   </button>
                 </>
+              )}
+              {panel === "编辑消息" && chosen && (
+                <MessageEditor
+                  message={chosen}
+                  cancel={() => open("这条消息")}
+                  saved={() => {
+                    open("");
+                    toast("消息已修改");
+                  }}
+                />
               )}
               {["我的人设", "角色人设", "角色资料"].includes(panel) && (
                 <Profile
