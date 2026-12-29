@@ -3,8 +3,8 @@ import { Phone, PhoneIncoming, Volume2, VolumeX } from "lucide-react";
 import { Avatar } from "./avatar";
 import { notices, notifyIncoming } from "./notifications";
 import { db, save, type Person } from "./store";
+import { IntervalPicker } from "./IntervalPicker";
 
-export const callIntervals = [0, 1, 10, 30, 60, 180, 360, 720, 1440];
 export function scheduleCall(p: Person) {
   p.nextCall = p.callInterval ? Date.now() + p.callInterval * 60000 : 0;
 }
@@ -13,28 +13,17 @@ export function CallPreferences({ tryCall }: { tryCall: () => void }) {
   const p = db.people[0];
   return (
     <section className="deviceNote callSettings">
-      <label>
-        AI 主动来电
-        <select
-          aria-label="AI 主动来电"
-          value={p.callInterval || 0}
-          onChange={(e) => {
-            p.callInterval = Number(e.target.value);
-            scheduleCall(p);
-            void save();
-          }}
-        >
-          {callIntervals.map((n) => (
-            <option key={n} value={n}>
-              {n
-                ? "空闲 " + (n >= 60 ? n / 60 + " 小时" : n + " 分钟") + "后"
-                : "关闭"}
-            </option>
-          ))}
-        </select>
-      </label>
+      <IntervalPicker
+        label="AI 主动来电"
+        value={p.callInterval || 0}
+        onChange={(minutes) => {
+          p.callInterval = minutes;
+          scheduleCall(p);
+          void save();
+        }}
+      />
       <p>
-        选好即生效，和主动文字消息分开计时。接听后对方先开口，点「说话」才打开麦克风。拒接或
+        空闲达到所选时间后，对方会主动来电。选好即生效，和主动文字消息分开计时。接听后对方先开口，点「说话」才打开麦克风。拒接或
         30 秒未接后，等你再发消息才重新计时。
       </p>
       <p>

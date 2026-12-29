@@ -117,6 +117,7 @@ import { GlassLens } from "./GlassLens";
 import "./glass.css";
 import { NoteCard, NoteSettings, MessageNote, ScoreWaiting } from "./NoteCard";
 import { MessageEditor } from "./MessageEditor";
+import { IntervalPicker } from "./IntervalPicker";
 
 function Button({
   title,
@@ -1338,19 +1339,11 @@ function Profile({
               onChange={(e) => edit({ ...q, bio: e.target.value })}
             />
           </label>
-          <label>
-            空闲后主动发消息
-            <select
-              value={q.auto}
-              onChange={(e) => edit({ ...q, auto: +e.target.value })}
-            >
-              {[0, 1, 10, 30, 60, 180, 360, 720, 1440].map((n) => (
-                <option key={n} value={n}>
-                  {n ? n + " 分钟" : "关闭"}
-                </option>
-              ))}
-            </select>
-          </label>
+          <IntervalPicker
+            label="空闲后主动发消息"
+            value={q.auto}
+            onChange={(auto) => edit({ ...q, auto })}
+          />
           <p>
             默认仅前台生效。开启系统通知后，页面在后台运行时也会检查。空闲达到设定时间后，对方可以主动聊天，开启情侣空间互动后也可以只发动态或留言。使用
             API 时可能产生费用。

@@ -53,9 +53,9 @@ with sync_playwright() as w:
           return v.people[0]
         }""",mode)
     settings()
-    selector=p.get_by_label("AI 主动来电",exact=True)
-    expect(selector).to_have_value("0")
-    selector.select_option("1")
+    selector=p.get_by_role("group",name="AI 主动来电",exact=True)
+    expect(selector.get_by_role("radio",name="关闭")).to_be_checked()
+    selector.get_by_role("radio",name="1 分钟",exact=True).check()
     click("关闭")
     assert snapshot("model")["callInterval"]==1
     p.reload()

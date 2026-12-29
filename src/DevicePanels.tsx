@@ -1,6 +1,7 @@
 import { mobile } from "./platform";
 import { useBackStep } from "./androidBack";
 import { CallPreferences } from "./IncomingCall";
+import { formatInterval } from "./IntervalPicker";
 import { useEffect, useRef, useState } from "react";
 import {
   Bell,
@@ -96,7 +97,7 @@ export function NoticePanel({ open }: { open: (name: string) => void }) {
       {hint && <p role="status">{hint}</p>}
       <div className="deviceNote">
         <strong>
-          {minutes ? "空闲 " + minutes + " 分钟后主动联系" : "主动消息尚未开启"}
+          {minutes ? "空闲 " + formatInterval(minutes) + "后主动联系" : "主动消息尚未开启"}
         </strong>
         <p>
           开启通知后，应用在后台仍运行时也会检查主动消息，可能产生模型费用。系统挂起或关闭后无法定时唤醒。免打扰设置继续生效。

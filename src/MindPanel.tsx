@@ -1,5 +1,6 @@
 import { useState as state, type ReactNode } from "react";
 import { useBackStep, useBackTabs } from "./androidBack";
+import { IntervalPicker } from "./IntervalPicker";
 import {
   BookHeart,
   Heart,
@@ -842,23 +843,15 @@ function Relations({ tab, p }: { tab: number; p: Person }) {
           </small>
         </div>
         <p>本机根据对话估计角色状态，情绪会随时间逐渐平复。</p>
-        <label>
-          主动关怀间隔
-          <select
-            value={p.auto}
-            onChange={(e) => {
-              p.auto = Number(e.target.value);
-              p.last = Date.now();
-              save();
-            }}
-          >
-            {[0, 1, 10, 30, 60, 180, 360, 720, 1440].map((t) => (
-              <option key={t} value={t}>
-                {t ? t + " 分钟" : "关闭"}
-              </option>
-            ))}
-          </select>
-        </label>
+        <IntervalPicker
+          label="主动关怀间隔"
+          value={p.auto}
+          onChange={(minutes) => {
+            p.auto = minutes;
+            p.last = Date.now();
+            void save();
+          }}
+        />
         <Toggle
           label="23 点至次日 8 点免打扰"
           value={b.quiet}

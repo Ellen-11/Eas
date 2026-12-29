@@ -181,7 +181,7 @@ with sync_playwright() as w:
     click("发送测试通知")
     p.wait_for_function("window.notes.length===1")
     click("设置主动消息间隔")
-    p.locator("select").select_option("1")
+    p.get_by_role("radio", name="1 分钟", exact=True).check()
     click("保存")
     p.clock.install()
     p.reload()

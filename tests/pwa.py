@@ -16,7 +16,7 @@ with sync_playwright() as w:
  p.reload()
  p.get_by_title("角色中心",exact=True).click()
  p.get_by_text("角色人设",exact=True).click()
- p.locator('select').select_option('1')
+ p.get_by_role("radio",name="1 分钟",exact=True).check()
  p.get_by_text('保存',exact=True).click()
  p.clock.fast_forward(71000)
  p.clock.fast_forward(5000)

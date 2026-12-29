@@ -1,0 +1,84 @@
+.intervalPicker {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.intervalPicker legend {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 10px;
+  padding: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+.intervalPicker legend svg {
+  color: var(--deep);
+}
+.intervalChoices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.intervalChoices label {
+  position: relative;
+  min-width: 0;
+}
+.form .intervalChoices input[type="radio"] {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+.intervalChoices span {
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 4px;
+  border-radius: 13px;
+  border: 1px solid var(--linecolor);
+  background: linear-gradient(160deg, #ffffffec, #ffffff8c), var(--pale);
+  box-shadow:
+    0 2px 5px #23547d0c,
+    inset 0 1px white;
+  color: var(--ink);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.intervalChoices input:checked + span {
+  border-color: var(--accent);
+  background:
+    linear-gradient(160deg, #ffffffa6, transparent),
+    color-mix(in srgb, var(--accent) 20%, white);
+  color: var(--deep);
+  font-weight: 600;
+  box-shadow: 0 2px 7px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.intervalChoices input:focus-visible + span {
+  outline: 2px solid var(--deep);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .intervalChoices input:hover + span {
+    border-color: var(--accent);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .intervalChoices span {
+    transition:
+      border-color 150ms ease,
+      transform 120ms ease;
+  }
+  .intervalChoices input:active + span {
+    transform: scale(0.96);
+  }
+}
