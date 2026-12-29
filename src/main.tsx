@@ -106,6 +106,7 @@ import { Studio } from "./studio";
 import { Sidebar, sharedLinks, useSidebar } from "./Sidebar";
 import { cardFor, ownerOf, cardId, tagsOf, type CardData } from "./cards";
 import { GlassLens } from "./GlassLens";
+import { ScoreCard, ScoreWaiting } from "./ScoreCard";
 import "./glass.css";
 
 function Button({
@@ -156,7 +157,8 @@ function UploadPic({
   );
 }
 const pending = new Map<Person, AbortController>(),
-  errors = new Map<Person, { message: string; auto: boolean }>();
+  errors = new Map<Person, { message: string; auto: boolean }>(),
+  thinking = new Map<Person, number>();
 let call: Person | undefined;
 let callSession = 0;
 let voiceRequest: AbortController | undefined;
@@ -306,6 +308,7 @@ function App() {
       );
     };
     pending.set(q, job);
+    thinking.set(q, Date.now());
     errors.delete(q);
     q.last = Math.max(q.last, Date.now());
     refresh();
@@ -314,13 +317,15 @@ function App() {
       if (cancelled()) return;
       const source = q.messages.at(-1);
       const reason = auto ? care(db) : undefined;
-      const { lines, memory, transfer, returnTransfer, reaction, spaceAction } = await answer(
+      const composeStart = Date.now();
+      const { lines, memory, reasoning, transfer, returnTransfer, reaction, spaceAction } = await answer(
         q,
         auto,
         job.signal,
         music.nowPlaying(),
         voice,
       );
+      const composeMs = Date.now() - composeStart;
       if (cancelled()) return;
       if (spaceAction) {
         const update = commitCoupleAction(spaceAction.snapshot, spaceAction.tool);
@@ -349,6 +354,9 @@ function App() {
           text,
           t: Date.now(),
           replyTo: !auto ? source?.t : undefined,
+          ...(reasoning && !index
+            ? { reasoning: { text: reasoning, ms: composeMs } }
+            : {}),
           care: reason && {
             label: reason.label,
             source: reason.source,
@@ -378,6 +386,7 @@ function App() {
         });
     } finally {
       if (voiceRequest === job) voiceRequest = undefined;
+      thinking.delete(q);
       if (pending.get(q) === job) {
         pending.delete(q);
         refresh();
@@ -476,6 +485,9 @@ function App() {
             　{clock(m.t)} <span>♡</span>
           </center>
         )}
+        {!reverse && !m.me && m.reasoning && (
+          <ScoreCard data={m.reasoning} />
+        )}
         <div
           id={reverse ? undefined : "msg-" + j}
           className={
@@ -488,8 +500,7 @@ function App() {
               ? " follow"
               : "")
           }
-        >
-          <Avatar owner={m.me ? -1 : id} size={43} onProfile={visit} />
+        >          <Avatar owner={m.me ? -1 : id} size={43} onProfile={visit} />
           {m.transfer ? (
             <TransferCard
               value={m.transfer}
@@ -609,7 +620,12 @@ function App() {
         >
           {!p.messages.length && <center>你们已经是好友了，开始聊天吧</center>}
           {p.messages.map((m, j) => chatLine(m, p.messages[j - 1], false, j))}
-          {pending.has(p) && <div className="typing" role="status" aria-label="对方正在输入"><i/><i/><i/></div>}
+          {pending.has(p) &&
+            (db.endpoint ? (
+              <ScoreWaiting since={thinking.get(p) ?? Date.now()} />
+            ) : (
+              <div className="typing" role="status" aria-label="对方正在输入"><i/><i/><i/></div>
+            ))}
           {errors.has(p) && (
             <center>
               {errors.get(p)?.message}{" "}
