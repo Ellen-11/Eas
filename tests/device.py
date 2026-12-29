@@ -172,7 +172,10 @@ with sync_playwright() as w:
       const [font,song,other,device]=await Promise.all(["TideFont_abc:demo.ttf",'ese-audio:ese-disc:file:["test.mp3",3]',"other-app","ese-github-device"].map(get));
       return font.byteLength===3 && await song.audio.text()==='abc' && other==='unrelated-data' && device===undefined
     }""")
-    print("Archive export, wrong password, full media restore passed")
+    expect(p.locator(".roleNote")).to_have_count(1)
+    p.locator(".roleNote summary").click()
+    expect(p.locator(".roleDescription")).to_contain_text("本机演示")
+    print("Archive export, wrong password, role card and full media restore passed")
     panel("消息通知")
     click("开启系统通知")
     click("发送测试通知")

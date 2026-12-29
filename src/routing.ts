@@ -3,6 +3,7 @@ import {
   readCoupleTool,
   withCoupleCall,
 } from "./coupleTools.ts";
+import { publicText, readNote } from "./roleNote.ts";
 import { beginReceipt, type Receipt } from "./requestArchive.ts";
 import type { Price } from "./cacheMeter";
 // Standalone model registry. Routes point to a specific model at a specific site.
@@ -198,9 +199,8 @@ export function bubbleLines(text: string) {
 
 // Only display messages from a structured answer, never the memory envelope.
 export function parseReply(raw: string, allowCouple = false) {
-  let coupleTool;
-  const text = raw
-    .trim()
+  let coupleTool, roleNote;
+  const text = publicText(raw)
     .replace(/^`{3}(?:json)?\s*|\s*`{3}$/gi, "")
     .trim();
   let lines: string[],
@@ -208,7 +208,7 @@ export function parseReply(raw: string, allowCouple = false) {
     sticker: string | undefined,
     transfer: unknown,
     returnTransfer = false;
-  if (/^\{/.test(text) || /"(?:lines|memory)"\s*:/.test(text)) {
+  if (/^\{/.test(text) || /"(?:lines|memory|roleNote|reasoning_content)"\s*:/.test(text)) {
     let obj;
     try {
       obj = JSON.parse(text);
@@ -222,6 +222,7 @@ export function parseReply(raw: string, allowCouple = false) {
     lines = obj.lines.filter(
       (v: unknown): v is string => typeof v === "string",
     );
+    roleNote = readNote(obj.roleNote);
     memory = obj.memory ?? null;
     if (typeof obj.sticker === "string") sticker = obj.sticker.trim();
     transfer = obj.transfer;
@@ -229,10 +230,10 @@ export function parseReply(raw: string, allowCouple = false) {
   } else {
     lines = [text];
   }
-  lines = lines.flatMap(bubbleLines);
+  lines = lines.map(publicText).flatMap(bubbleLines);
   if (!lines.length && !coupleTool)
     throw new Failure(502, "模型没有返回有效消息");
-  return { lines, memory, transfer, returnTransfer, sticker, coupleTool };
+  return { lines, memory, transfer, returnTransfer, sticker, coupleTool, roleNote };
 }
 
 export function parseMemory(raw: string) {
@@ -595,7 +596,7 @@ async function invoke(
             .map((x: any) => x.text)
             .join("")
         : site.protocol === "anthropic"
-          ? json.content?.map((x: any) => x.text).join("")
+          ? json.content?.filter((x: any) => !x.type || x.type === "text").map((x: any) => x.text).join("")
           : json.choices?.[0]?.message?.content;
     if (native) result = withCoupleCall(site.protocol, json, result);
     if (typeof result !== "string" || !result.trim())

@@ -1,6 +1,6 @@
 """Exercise proactive calls without network services, real microphones or OS popups."""
 from playwright.sync_api import sync_playwright, expect
-import os
+import os, json
 
 with sync_playwright() as w:
     b = w.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
@@ -11,7 +11,9 @@ with sync_playwright() as w:
     def respond(route):
         body=route.request.post_data_json
         requests.append(body)
-        route.fulfill(json={'choices':[{'message':{'content':'很想你，想给你打个电话。'}}]})
+        reply = {"lines": ["很想你，想给你打个电话。"],
+                 "roleNote": {"mood": "期待", "aside": "想听听你的声音。", "intent": "问候对方。"}}
+        route.fulfill(json={'choices':[{'message':{'content':json.dumps(reply)}}]})
     p.route("https://calls.example/**",respond)
     p.add_init_script("""
       localStorage.setItem('ese:care-notices','yes')
@@ -93,6 +95,7 @@ with sync_playwright() as w:
     assert len(requests)==1 and requests[0]["model"]=="phone" and "tools" not in requests[0]
     assert "主动拨出" in requests[0]["messages"][-1]["content"]
     assert p.evaluate("spoken.length===1 && mics===0 && notices.length===3")
+    assert p.evaluate("spoken[0]") == "很想你，想给你打个电话。"
     p.get_by_label("通话文字").fill("我也想你")
     click("发送文字")
     p.clock.fast_forward(1000)

@@ -291,6 +291,15 @@ export function forgetSource(d: Book, m: Message) {
   p.notes = p.notes.filter((x) => x.source !== m.t);
   d.mind.entries = d.mind.entries.filter((x) => !x.refs.includes(m.t));
   p.messages = p.messages.filter((x) => x.t !== m.t);
+  // Keep a single shared card when only the first bubble of a reply is deleted.
+  if (m.roleNote) {
+    const [next, ...rest] = p.messages.filter((item) => item.noteOf === m.t);
+    if (next) {
+      next.roleNote = m.roleNote;
+      delete next.noteOf;
+      for (const item of rest) item.noteOf = next.t;
+    }
+  }
   for (const item of p.messages) {
     if (item.care?.source === m.t) {
       conceal(d, item.t);

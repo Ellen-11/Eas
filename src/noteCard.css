@@ -1,0 +1,70 @@
+.roleNote {
+  margin: 0 0 7px calc(var(--avatar, 43px) + 11px);
+  max-width: 340px;
+  font-size: 13px;
+}
+.roleNote summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  cursor: pointer;
+  width: fit-content;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid var(--linecolor, #d7ebfd);
+  border-radius: 18px;
+  color: #365e83;
+  background: #f5faffed;
+  box-shadow: 0 2px 6px #315b8410;
+}
+.roleNote summary::-webkit-details-marker {
+  display: none;
+}
+.roleNote[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.roleDescription {
+  margin: 7px 0 12px;
+  padding: 13px 15px;
+  border: 1px solid #dce8fa;
+  border-radius: 6px 18px 18px;
+  background: linear-gradient(135deg, #f1f8ff, #faf7ff);
+  color: #455e78;
+  font-size: 13px;
+  line-height: 1.65;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.roleDescription strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #385d87;
+}
+.roleDescription strong svg {
+  flex-shrink: 0;
+  color: #8276b9;
+}
+.roleDescription p {
+  margin: 7px 0;
+  font-size: 15px;
+  line-height: 1.65;
+  color: #263f5e;
+}
+.roleDescription b {
+  font-weight: 600;
+  margin-right: 9px;
+}
+.roleDescription small {
+  display: block;
+  margin-top: 9px;
+  color: #637589;
+  font-size: 11px;
+}
+.noteExample > small {
+  color: var(--muted);
+}
+.noteExample .roleDescription {
+  margin-bottom: 0;
+}

@@ -112,6 +112,7 @@ import { Sidebar, sharedLinks, useSidebar } from "./Sidebar";
 import { cardFor, ownerOf, cardId, tagsOf, type CardData } from "./cards";
 import { GlassLens } from "./GlassLens";
 import "./glass.css";
+import { NoteCard, NoteSettings, MessageNote } from "./NoteCard";
 
 function Button({
   title,
@@ -300,6 +301,7 @@ function App() {
     emojis,
     pending.has(p),
     errors.get(p),
+    db.noteMode,
     l.bonLeft,
     l.bonRight,
   ]);
@@ -357,7 +359,7 @@ function App() {
       if (cancelled()) return;
       const source = q.messages.at(-1);
       const reason = auto ? care(db) : undefined;
-      const { lines: response, memory, transfer, returnTransfer, reaction, spaceAction } = await answer(
+      const { lines: response, roleNote, memory, transfer, returnTransfer, reaction, spaceAction } = await answer(
         q,
         auto,
         job.signal,
@@ -386,6 +388,7 @@ function App() {
       }
       if (transfer)
         add(q, { t: Date.now(), text: transferText(transfer), transfer, replyTo: source?.t });
+      let noteOf: number | undefined;
       for (const [index, text] of lines.entries()) {
         if (index) {
           const delay = voice ? 100 : db.delay + Math.min(text.length * 30, 1200);
@@ -393,7 +396,7 @@ function App() {
           await wait(delay * Math.min(1, 3 / (lines.length - 1)));
         }
         if (cancelled()) return;
-        add(q, {
+        const bubble: Message = {
           text,
           t: Date.now(),
           replyTo: !auto ? source?.t : undefined,
@@ -402,7 +405,13 @@ function App() {
             source: reason.source,
             factId: reason.factId,
           },
-        });
+        };
+        if (roleNote && db.noteMode !== "hidden") {
+          if (!index) bubble.roleNote = roleNote;
+          else if (noteOf !== undefined) bubble.noteOf = noteOf;
+        }
+        add(q, bubble);
+        if (bubble.roleNote) noteOf = bubble.t;
       }
       if (auto && !voice && lines.length && notices())
         void notifyCare().catch(() => toast("系统通知未送达，请检查权限"));
@@ -535,6 +544,9 @@ function App() {
               : date(m.t)}
             　{clock(m.t)} <span>♡</span>
           </center>
+        )}
+        {!reverse && !m.me && m.roleNote && db.noteMode !== "hidden" && (
+          <NoteCard key={db.noteMode} note={m.roleNote} />
         )}
         <div
           id={reverse ? undefined : "msg-" + j}
@@ -1032,6 +1044,7 @@ function App() {
                       }}
                     />
                   ) : <p>{chosen.text}</p>}
+                  {!chosen.me && db.noteMode !== "hidden" && <MessageNote message={chosen} />}
                   {chosen.care && <p>主动联系的缘由 · {chosen.care.label}</p>}
                   <button className="menu" onClick={() => screenshot(chosen)}>
                     <ScanLine />
@@ -1078,6 +1091,7 @@ function App() {
                 />
               )}
               {panel === "数据备份" && <BackupPanel cancel={stopReplies} />}
+              {panel === "AI 思考链" && <NoteSettings />}
               {panel === "消息通知" && <NoticePanel open={navigate} />}
               {panel === "语音设置" && <SpeechPanel tryCall={() => invite(true)} />}
               {panel === "美化中心" && <Studio />}

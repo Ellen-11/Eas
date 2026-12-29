@@ -228,3 +228,21 @@ console.log(
   assert.equal(parsed.sticker, "hug");
   assert.equal(parsed.memory, "原话");
 }
+
+{
+  const { parseReply } = await import("../src/routing.ts");
+  const note = { mood: "平静", aside: "想一起散步。", intent: "邀请", memoryQuote: "公园" };
+  const raw = JSON.stringify({
+    lines: ["第一条\n第二条"],
+    roleNote: { ...note, secret: "ignored" },
+    reasoning_content: "not for display",
+  });
+  const parsed = parseReply("<think>ignore\nthis</think>" + raw);
+  assert.deepEqual(parsed.roleNote, note);
+  assert.deepEqual(parsed.lines, ["第一条", "第二条"]);
+  assert.equal(parseReply('{"lines":["hi"],"roleNote":{}}').roleNote, undefined);
+  assert.equal(parseReply(JSON.stringify({lines:["hi"], roleNote:{...note, mood:"x".repeat(31)}})).roleNote, undefined);
+  assert.deepEqual(parseReply("<think>ignore</think>正文").lines, ["正文"]);
+  assert.throws(() => parseReply("<think>incomplete"));
+  assert.throws(() => parseReply('{"roleNote":{}}'));
+}

@@ -3,6 +3,7 @@ import { db, save, warn, restoreArchive } from "./store";
 import { mediaKey, store, StalePage } from "./persistence";
 import { parseLook, isPhoto } from "./looks";
 import { emptyMind, maintain } from "./mind";
+import { readNote } from "./roleNote";
 import { baseUrl } from "./routing";
 
 const encoder = new TextEncoder();
@@ -196,7 +197,13 @@ function validate(s: Snapshot) {
       Number.isFinite(p.auto) &&
       Number.isFinite(d.delay),
   );
+  check(d.noteMode === undefined || ["collapsed", "expanded", "hidden"].includes(d.noteMode));
   for (const m of p.messages) {
+    if (m.roleNote !== undefined) {
+      check(!m.me && readNote(m.roleNote));
+      check(m.roleNote.factId === undefined || Number.isSafeInteger(m.roleNote.factId));
+    }
+    if (m.noteOf !== undefined) check(!m.me && Number.isSafeInteger(m.noteOf));
     check(
       Number.isSafeInteger(m.t) &&
         typeof m.text === "string" &&

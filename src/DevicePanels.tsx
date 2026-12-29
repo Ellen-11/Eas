@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Bell,
   DatabaseBackup,
+  MessageCircleHeart,
   AudioLines,
   Download,
   Upload,
@@ -24,6 +25,7 @@ export function DeviceLinks({ open }: { open: (target: string) => void }) {
           ["数据备份", DatabaseBackup],
           ["语音设置", AudioLines],
           ["消息通知", Bell],
+          ["AI 思考链", MessageCircleHeart],
         ] as const
       ).map(([name, Icon]) => (
         <button key={name} onClick={() => open(name)}>
