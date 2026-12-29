@@ -4,6 +4,17 @@ const key = "tide-duet";
 const versionKey = key + ":revision";
 export const store = createStore("keyval-store", "keyval");
 
+// Only ESE media belongs to the portable archive. Never copy unrelated
+// same-origin data, older conversations or device credentials.
+export function mediaKey(k: unknown): k is string {
+  return (
+    typeof k === "string" &&
+    /^(?:TideFont_[a-z0-9]+:|ese-(?:audio:ese-disc:file:|lrc:ese-disc:|disc:|last-track$))/.test(
+      k,
+    )
+  );
+}
+
 export class StalePage extends Error {}
 
 // The version and the snapshot must be read and written in the same transaction.
@@ -75,5 +86,49 @@ export function archive<T>() {
       })();
     return writing;
   }
-  return { load, write };
+  async function replace(
+    value: T,
+    media: Map<string, unknown>,
+    keepMusic: boolean,
+  ) {
+    if (writing) await writing;
+    if (!ready) throw new StalePage();
+    // Hold the same revision guard as a normal write. Only this tab reloads.
+    ready = false;
+    try {
+      await store("readwrite", async (s) => {
+        const done = promisifyRequest(s.transaction);
+        const revision = s.get(versionKey);
+        const keys = s.getAllKeys();
+        let failure: unknown;
+        keys.onsuccess = () => {
+          try {
+            if (revision.result !== version) throw new StalePage();
+            for (const k of keys.result)
+              if (mediaKey(k) && !(keepMusic && k.startsWith("ese-")))
+                s.delete(k);
+            for (const [k, v] of media) {
+              if (!mediaKey(k)) throw Error("无效附件");
+              s.put(v, k);
+            }
+            s.put(value, key);
+            s.put((version ?? 0) + 1, versionKey);
+            s.delete("ese-github-device");
+          } catch (e) {
+            failure = e;
+            s.transaction.abort();
+          }
+        };
+        try {
+          await done;
+        } catch (e) {
+          throw failure ?? e;
+        }
+      });
+    } catch (e) {
+      ready = !(e instanceof StalePage);
+      throw e;
+    }
+  }
+  return { load, write, replace };
 }

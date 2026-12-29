@@ -1,0 +1,65 @@
+.deviceLinks,
+.deviceSwitch {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.deviceLinks button,
+.deviceSwitch button {
+  flex: 1;
+  gap: 6px;
+  padding: 11px 0;
+  font-size: 13px;
+}
+.deviceLinks button {
+  flex-direction: column;
+  background: #eff8ffd9;
+  border: 1px solid #d7ebfd;
+  border-radius: 16px;
+  color: #275d88;
+}
+.deviceLinks svg {
+  color: #438dcc;
+}
+.deviceSwitch {
+  margin: 0;
+}
+.device h4 {
+  margin: 2px 0 0;
+  font-size: 16px;
+}
+.device :is(input, select, label) {
+  min-width: 0;
+  max-width: 100%;
+}
+.device .soft,
+.device .primary {
+  min-height: 44px;
+  gap: 7px;
+}
+.form.device label.deviceCheck {
+  display: flex;
+  align-items: center;
+}
+.form.device label.deviceCheck input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.deviceNote {
+  background: #eaf5ffb8;
+  padding: 14px;
+  border-radius: 16px;
+  display: grid;
+  gap: 6px;
+  color: #254f74;
+  font-size: 14px;
+}
+.device .deviceStatus {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 13px;
+  background: #e4f3ff;
+  color: #225079;
+  border-radius: 12px;
+}

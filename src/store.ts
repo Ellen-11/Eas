@@ -160,6 +160,7 @@ const initial = {
   delay: 850,
 };
 const storage = archive<typeof initial>();
+export const restoreArchive = storage.replace;
 let locked = true;
 export let db = structuredClone(initial);
 export let warn = "";

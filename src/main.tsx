@@ -1,3 +1,7 @@
+import { DeviceLinks, BackupPanel, SpeechPanel, NoticePanel } from "./DevicePanels";
+import { startBackupTimer } from "./githubBackup";
+import { notices, notifyCare } from "./notifications";
+import { speech, canRecord, recordTurn, readAloud } from "./speech";
 import { cancelCoupleActivity, commitCoupleAction } from "./coupleActivity";
 import { CoupleFeed } from "./CoupleFeed";
 import { ReactionTray } from "./ReactionTray";
@@ -162,6 +166,7 @@ let callSession = 0;
 let voiceRequest: AbortController | undefined;
 let speak = (lines: string[]) => {};
 function App() {
+  useEffect(startBackupTimer, []);
   const initialTime = useRef(db.people[0].messages.at(-1)?.t ?? 0);
   const sendIcon = useRef<HTMLButtonElement>(null);
   const album = useRef<HTMLInputElement>(null);
@@ -231,7 +236,7 @@ function App() {
   }
   useEffect(() => {
     function check() {
-      if (document.hidden || call || warn) return;
+      if ((document.hidden && !notices()) || call || warn) return;
       if (db.mind.lastDay !== ymd()) {
         maintain(db);
         save();
@@ -298,7 +303,7 @@ function App() {
       if (!auto) return false;
       const hour = new Date().getHours();
       return (
-        document.hidden ||
+        (document.hidden && !notices()) ||
         !!call ||
         !q.auto ||
         !!warn ||
@@ -356,6 +361,8 @@ function App() {
           },
         });
       }
+      if (auto && lines.length && notices())
+        void notifyCare().catch(() => toast("系统通知未送达，请检查权限"));
       if (reaction && !voice) {
         await wait(Math.min(800, db.delay));
         if (!cancelled() && !call && availableReactions(db.reactions).includes(reaction))
@@ -862,6 +869,7 @@ function App() {
                       </button>
                     ))}
                   </div>
+                  {panel === "更多" && <DeviceLinks open={navigate} />}
                   {panel === "角色中心" && (
                     <div className="roleLinks">
                       {([
@@ -994,6 +1002,9 @@ function App() {
                   done={() => open("")}
                 />
               )}
+              {panel === "数据备份" && <BackupPanel cancel={stopReplies} />}
+              {panel === "消息通知" && <NoticePanel open={navigate} />}
+              {panel === "语音设置" && <SpeechPanel />}
               {panel === "美化中心" && <Studio />}
               {panel === "设置" && (
                 <ModelPanel
@@ -1170,7 +1181,7 @@ function Profile({
             </select>
           </label>
           <p>
-            仅页面在前台时生效。空闲达到设定时间后，对方可以主动聊天，开启情侣空间互动后也可以只发动态或留言。使用
+            默认仅前台生效。开启系统通知后，页面在后台运行时也会检查。空闲达到设定时间后，对方可以主动聊天，开启情侣空间互动后也可以只发动态或留言。使用
             API 时可能产生费用。
           </p>
         </>
@@ -1654,6 +1665,9 @@ function Voice({
   const Rec =
     (window as any).SpeechRecognition ||
     (window as any).webkitSpeechRecognition;
+  const supported = speech.stt ? canRecord() : !!Rec;
+  const canSpeak = speech.tts || !!window.speechSynthesis;
+  const [transcribing, convert] = state(false);
   const [seconds, tick] = state(0),
     [listening, listen] = state(false),
     [tip, hint] = state(""),
@@ -1665,7 +1679,7 @@ function Voice({
   const [speaking, setSpeaking] = state(false);
   const dialog = useRef<HTMLDivElement>(null);
   const sentInCall = useRef(false);
-  const utterance = useRef<SpeechSynthesisUtterance | null>(null);
+  const playback = useRef<() => void>(() => {});
   useEffect(() => {
     if (!dictation) {
       call = p;
@@ -1684,18 +1698,16 @@ function Voice({
         save();
       }
       if (rec.current) {
-        rec.current.onresult = rec.current.onerror = rec.current.onend = null;
+        if (!speech.stt) rec.current.onresult = rec.current.onerror = rec.current.onend = null;
         rec.current.abort();
       }
-      utterance.current = null;
-      window.speechSynthesis?.cancel();
+      playback.current();
       speak = () => {};
     };
   }, []);
   function stopSpeaking() {
-    utterance.current = null;
+    playback.current();
     setSpeaking(false);
-    window.speechSynthesis?.cancel();
   }
   function sendTurn(value: string) {
     if (!value.trim()) return;
@@ -1710,17 +1722,10 @@ function Voice({
   }
   speak = (lines) => {
     setCaption(lines.join("\n"));
-    if (!mute && !listening && window.speechSynthesis) {
-      const u = new SpeechSynthesisUtterance(lines.join("。"));
-      u.lang = "zh-CN";
-      utterance.current = u;
-      u.onstart = () => {
-        if (utterance.current === u) setSpeaking(true);
-      };
-      u.onend = u.onerror = () => {
-        if (utterance.current === u) setSpeaking(false);
-      };
-      speechSynthesis.speak(u);
+    if (!mute && !listening && !transcribing && canSpeak) {
+      stopSpeaking();
+      playback.current = readAloud(lines.join("。"), speech, setSpeaking,
+        message => hint(lines.join("\n") + "\n" + message));
     }
   };
   function start() {
@@ -1730,9 +1735,25 @@ function Voice({
     }
     stopSpeaking();
     showHelp(false);
+    if (speech.stt) {
+      hint("");
+      listen(true);
+      rec.current = recordTurn(speech, () => {
+        listen(false);
+        convert(true);
+      }, value => {
+        convert(false);
+        sendTurn(value);
+      }, message => {
+        listen(false);
+        convert(false);
+        hint(message);
+      });
+      return;
+    }
     try {
       const r = (rec.current = new Rec());
-      r.lang = "zh-CN";
+      r.lang = speech.language;
       r.onresult = (e: any) => sendTurn(e.results[0][0].transcript);
       r.onend = () => listen(false);
       r.onerror = (e: any) =>
@@ -1755,7 +1776,7 @@ function Voice({
     const error = errors.get(p);
     const status =
       tip ||
-      (listening
+      (transcribing ? "正在转写…" : listening
         ? "正在听你说…"
         : waiting
           ? "正在思考…"
@@ -1803,9 +1824,9 @@ function Voice({
               </button>
               {help && (
                 <p role="note">
-                  点「说话」说一句，停顿或点「结束」后，识别结果会自动发送。语音识别可能使用浏览器厂商的网络服务。
+                  {speech.stt ? "点「说话」录音，点「结束」或满 60 秒后上传到转写接口，识别结果会自动发送。" : "点「说话」说一句，停顿或点「结束」后，识别结果会自动发送。语音识别可能使用浏览器厂商的网络服务。"}
                   <br />
-                  「朗读」控制对方回复的声音。文字和语音识别结果会进入聊天记录，挂断后保留通话时长。
+                  「更多 → 语音设置」可更换音色。文字和语音识别结果会进入聊天记录，挂断后保留通话时长。
                 </p>
               )}
             </div>
@@ -1824,27 +1845,27 @@ function Voice({
             <div className="callCaption" role="status">
               <div key={status || "idle"}>
                 {status ||
-                  (Rec
-                    ? "轻点麦克风，说句话吧"
+                  (supported
+                    ? speech.stt ? "点说话录音，结束后上传到转写接口" : "轻点麦克风，说句话吧"
                     : "当前浏览器不支持语音识别，可用文字通话")}
-                {listening && <small>语音识别可能联网，识别后自动发送</small>}
+                {listening && <small>{speech.stt ? "结束后上传录音并发送，最长 60 秒" : "语音识别可能联网，识别后自动发送"}</small>}
               </div>
             </div>
             <div className="callActions">
               <button
                 type="button"
                 aria-label="切换朗读"
-                aria-pressed={!mute && !!window.speechSynthesis}
-                disabled={!window.speechSynthesis}
+                aria-pressed={!mute && canSpeak}
+                disabled={!canSpeak}
                 onClick={() => {
                   stopSpeaking();
                   silence(!mute);
                 }}
               >
                 <span>
-                  {mute || !window.speechSynthesis ? <VolumeX /> : <Volume2 />}
+                  {mute || !canSpeak ? <VolumeX /> : <Volume2 />}
                 </span>
-                {!window.speechSynthesis
+                {!canSpeak
                   ? "不支持朗读"
                   : mute
                     ? "已静音"
@@ -1858,12 +1879,12 @@ function Voice({
               </button>
               <button
                 type="button"
-                disabled={!Rec}
+                disabled={!supported || transcribing}
                 aria-pressed={listening}
                 aria-description="识别后自动发送，语音识别可能使用网络服务"
                 onClick={start}
               >
-                <span>{Rec ? <Mic /> : <MicOff />}</span>
+                <span>{supported ? <Mic /> : <MicOff />}</span>
                 {listening ? "结束" : "说话"}
               </button>
             </div>
@@ -1871,7 +1892,7 @@ function Voice({
               className="callText"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!text.trim() || listening) return;
+                if (!text.trim() || listening || transcribing) return;
                 sendTurn(text);
                 type("");
               }}
@@ -1885,7 +1906,7 @@ function Voice({
               />
               <button
                 type="submit"
-                disabled={!text.trim() || listening}
+                disabled={!text.trim() || listening || transcribing}
                 aria-label="发送文字"
                 title="发送文字"
               >
@@ -1903,13 +1924,13 @@ function Voice({
       <strong>{p.name}</strong>
       <p>
         {tip ||
-          (!Rec
+          (transcribing ? "正在转写…" : !supported
             ? "浏览器不支持语音识别，请使用文字输入。"
-            : "点麦克风说一句，识别后填入输入框。语音识别可能使用浏览器厂商的网络服务。")}
+            : speech.stt ? "点说话录音，结束后上传到转写接口并填入草稿。" : "点麦克风说一句，识别后填入输入框。语音识别可能使用浏览器厂商的网络服务。")}
       </p>
       <div className="row">
-        {Rec && (
-          <button className="primary" onClick={start}>
+        {supported && (
+          <button className="primary" disabled={transcribing} onClick={start}>
             <Mic />
             {listening ? "结束" : "说话"}
           </button>
@@ -1926,7 +1947,7 @@ function Voice({
         />
         <button
           className="soft"
-          disabled={!text.trim()}
+          disabled={!text.trim() || listening || transcribing}
           onClick={() => {
             submit(text);
             type("");

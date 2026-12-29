@@ -881,7 +881,7 @@ function Relations({ tab, p }: { tab: number; p: Person }) {
           value={b.quiet}
           on={(quiet) => commit({ quiet })}
         />
-        <p>页面在前台时生效。使用普通 API 会产生模型请求。</p>
+        <p>默认仅前台生效，开启系统通知后也会在页面仍运行时检查。使用普通 API 会产生模型请求。</p>
         <details className="mindCard">
           <summary>编辑他的作息</summary>
           {["00–06", "06–09", "09–12", "12–14", "14–18", "18–21", "21–24"].map(
