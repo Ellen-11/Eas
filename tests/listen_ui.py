@@ -8,6 +8,7 @@ with sync_playwright() as w:
     errors = []
     p.on("pageerror",lambda e:errors.append(str(e)))
     p.set_default_timeout(7000)
+    p.set_default_navigation_timeout(30000)
     url = "http://localhost:3117/listen.html"
     p.route(url,lambda r:r.fulfill(path=Path("dist/ESE.html"),content_type='text/html; charset=UTF-8'))
     p.goto(url)
@@ -213,11 +214,22 @@ with sync_playwright() as w:
     tap("一起听歌")
     check_shape("绕指")
     assert total_seconds()==final_total
+    expect(p.locator(".listenName strong")).to_have_text("试听测试")
+    expect(p.locator(".labelArt img")).to_have_attribute("src",custom)
+    playing(False)
     tap("播放或暂停")
+    playing(True)
+    tap("查看歌词")
+    expect(p.get_by_role("button", name="第二行")).to_be_visible()
+    tap("返回唱片")
+    tap("上一曲")
     expect(p.locator('.labelArt img')).to_have_attribute("src",first)
     tap("播放列表")
     upload("选择歌曲","ESE - 试听测试.mp3",Path('src/song.mp3').read_bytes(),"audio/mpeg")
     expect(p.locator('.labelArt img')).to_have_attribute("src",custom)
+    tap("播放列表")
+    expect(p.locator(".queueTrack")).to_have_count(2)
+    tap("收起")
     with p.expect_file_chooser() as chooser:
         p.locator(".turntable").dblclick()
     chooser.value.set_files("src/sea.webp")

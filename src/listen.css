@@ -439,7 +439,24 @@ span.listenCover {
   justify-content: flex-start;
   gap: 12px;
 }
+.queueRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.queueRow .removeTrack {
+  width: 38px;
+  height: 44px;
+  color: #967785;
+}
+.queueRow .removeTrack:hover {
+  color: #ad4366;
+}
 .listenSheet .queueTrack {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 12px;
   text-align: left;
   padding: 10px 0;
 }

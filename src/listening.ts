@@ -1,19 +1,22 @@
 import { useEffect, useRef, useState } from "react";
-import { del, get, set } from "idb-keyval";
+import { del, set } from "idb-keyval";
 import { store } from "./persistence";
 import song from "./song.mp3";
 import { hearts, type HeartStyle } from "./hearts";
 
-type Lyric = { at: number; text: string };
-export type DiscCover = { src: string; full: boolean };
-export type Track = {
-  name: string;
-  artist: string;
-  url: string;
-  coverKey: string;
-  cover?: DiscCover;
-  lyrics?: Lyric[];
-};
+import {
+  fromFile,
+  readLibrary,
+  removeSong,
+  restoreArtAndLyrics,
+  saveLyrics,
+  saveSelected,
+  saveSong,
+  type DiscCover,
+  type Lyric,
+  type Track,
+} from "./musicLibrary";
+export type { DiscCover, Track } from "./musicLibrary";
 
 export const duration = (s: number) =>
   [Math.floor(s / 60), Math.floor(s % 60)]
@@ -104,31 +107,60 @@ export function useListening(toast: (msg: string) => void) {
       toast("本机存储不可用，心动连线仅本次有效");
     }
   }
-  const [audio] = useState(() => new Audio(song));
+  const [{ audio, builtIn }] = useState(() => {
+    const audio = new Audio(song);
+    return { audio, builtIn: audio.src };
+  });
   const [tracks] = useState<Track[]>(() => [
     {
       name: "海风来信",
       artist: "ESE 音乐 · 纯音乐",
-      url: song,
       coverKey: "ese-disc:sea",
     },
   ]);
   const [, repaint] = useState(0);
-  async function restoreCover(track: Track) {
-    try {
-      const saved = await get<DiscCover>(track.coverKey, store);
-      if (saved?.src?.startsWith("data:image/") && !track.cover) {
-        track.cover = saved;
-        repaint((n) => n + 1);
-      }
-    } catch {
-      // Local playback also works when the browser blocks storage.
-    }
-  }
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const objectURL = useRef("");
+  const interacted = useRef(false);
   useEffect(() => {
-    void restoreCover(tracks[0]);
+    let cancelled = false;
+    async function load() {
+      try {
+        const { songs, last } = await readLibrary();
+        await restoreArtAndLyrics([tracks[0], ...songs]).catch(() =>
+          toast("封面或歌词暂时无法读取，歌曲仍可播放"),
+        );
+        if (cancelled) return;
+        tracks.push(...songs);
+        const resume = tracks.findIndex((track) => track.coverKey === last);
+        if (!interacted.current && resume > 0) selectSource(resume);
+      } catch {
+        if (!cancelled) toast("未能读取本机音乐库，请刷新重试");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
   }, [tracks]);
 
+  async function setLyrics(track: Track, rows: Lyric[]) {
+    if (!tracks.includes(track)) return;
+    track.lyrics = rows;
+    repaint((n) => n + 1);
+    try {
+      await saveLyrics(track, rows);
+      track.temporaryLyrics = false;
+      toast("歌词已保存到本机");
+    } catch {
+      track.temporaryLyrics = true;
+      toast("歌词未保存，请检查本机存储空间");
+    }
+    repaint((n) => n + 1);
+  }
   async function setCover(track: Track, cover?: DiscCover) {
     for (const item of tracks) {
       if (item.coverKey === track.coverKey) item.cover = cover;
@@ -176,22 +208,31 @@ export function useListening(toast: (msg: string) => void) {
       document.removeEventListener("visibilitychange", clock.checkpoint);
       window.removeEventListener("pagehide", clock.checkpoint);
       audio.pause();
-      for (const item of tracks.slice(1)) URL.revokeObjectURL(item.url);
+      if (objectURL.current) URL.revokeObjectURL(objectURL.current);
     };
   }, [audio, tracks, clock]);
 
-  function play(n = index, restart = false) {
-    if (audio.getAttribute("src") !== tracks[n].url) {
-      clock.stop();
-      audio.src = tracks[n].url;
-    } else if (restart || audio.ended) audio.currentTime = 0;
+  function selectSource(n: number) {
+    clock.stop();
+    const previous = objectURL.current;
+    const local = tracks[n].local;
+    objectURL.current = local ? URL.createObjectURL(local.audio) : "";
+    audio.src = objectURL.current || builtIn;
+    if (previous) URL.revokeObjectURL(previous);
     selected.current = n;
     select(n);
+  }
+  function play(n = selected.current, restart = false) {
+    interacted.current = true;
+    if (selected.current !== n) selectSource(n);
+    else if (restart || audio.ended) audio.currentTime = 0;
+    void saveSelected(tracks[n]).catch(() => {});
     audio.play().catch((e) => {
       if (e.name !== "AbortError") toast("无法播放，请检查音频格式");
     });
   }
   function skip(direction: number) {
+    const index = selected.current;
     const total = tracks.length;
     const step =
       mode === "随机播放" && total > 1
@@ -209,21 +250,79 @@ export function useListening(toast: (msg: string) => void) {
       audio.onended = null;
     };
   });
-  function add(files: File[]) {
-    const first = tracks.length;
+  async function add(files: File[]) {
+    if (loading || busy || !files.length) return;
+    const pending: Track[] = [];
+    const fresh: Track[] = [];
+    const known = new Map(tracks.map((t) => [t.coverKey, t]));
+    let first: Track | undefined;
+    let added = Math.max(Date.now(), (tracks.at(-1)?.local?.added ?? 0) + 1);
     for (const file of files) {
-      const title = file.name.replace(/\.[^.]+$/, "");
-      const split = title.indexOf(" - ");
-      const track = {
-        artist: split > 0 ? title.slice(0, split) : "本地音乐",
-        name: split > 0 ? title.slice(split + 3) || title : title,
-        url: URL.createObjectURL(file),
-        coverKey: "ese-disc:file:" + JSON.stringify([file.name, file.size]),
-      };
-      tracks.push(track);
-      void restoreCover(track);
+      if (!file.size) continue;
+      const next = fromFile(file, added++);
+      const existing = known.get(next.coverKey);
+      const track = existing ?? next;
+      first ??= track;
+      if (!existing) {
+        known.set(track.coverKey, track);
+        tracks.push(track);
+        fresh.push(track);
+        pending.push(track);
+      } else if (existing.temporary && !pending.includes(existing))
+        pending.push(existing);
     }
-    if (tracks.length > first) play(first);
+    if (!first) return toast("文件为空，请重新选择");
+    // Start playback in the picker event for browsers requiring a user gesture.
+    play(tracks.indexOf(first), true);
+    if (!pending.length) return toast("已在本机音乐库中");
+    setBusy(true);
+    void navigator.storage?.persist?.().catch(() => false);
+    if (fresh.length) {
+      void restoreArtAndLyrics(fresh)
+        .then(() => repaint((n) => n + 1))
+        .catch(() => {});
+    }
+    let failed = 0;
+    // Commit separately so a quota failure never rolls back earlier songs.
+    for (const track of pending) {
+      try {
+        await saveSong(track);
+        track.temporary = false;
+        if (track.temporaryLyrics && track.lyrics)
+          await setLyrics(track, track.lyrics);
+      } catch {
+        track.temporary = true;
+        failed++;
+      }
+    }
+    toast(
+      failed
+        ? failed + " 首仅本次可用，请检查存储空间"
+        : "已保存 " + pending.length + " 首到本机",
+    );
+    setBusy(false);
+  }
+  async function remove(track: Track) {
+    if (!track.local || busy || loading || !tracks.includes(track)) return;
+    setBusy(true);
+    try {
+      if (!track.temporary) await removeSong(track);
+      const n = tracks.indexOf(track);
+      if (selected.current === n) {
+        end();
+        selectSource(0);
+        void saveSelected(tracks[0]).catch(() => {});
+      } else if (selected.current > n) {
+        selected.current--;
+        select(selected.current);
+      }
+      tracks.splice(n, 1);
+      toast("已从音乐库移除");
+    } catch {
+      toast("移除失败，请重试");
+    } finally {
+      setBusy(false);
+    }
   }
   function end() {
     audio.pause();
@@ -252,6 +351,10 @@ export function useListening(toast: (msg: string) => void) {
     play,
     skip,
     add,
+    loading,
+    busy,
+    remove,
+    setLyrics,
     setCover,
     end,
     toast,

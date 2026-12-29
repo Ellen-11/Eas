@@ -23,6 +23,7 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
+  Trash2,
   X,
 } from "lucide-react";
 import { Avatar } from "./avatar";
@@ -381,7 +382,11 @@ export function ListenTogether({
     else if (lyrics) showLyrics(false);
     else close();
   }
-  const importLrc = () => lrc.current?.click();
+  const lyricTarget = useRef<Track | null>(null);
+  const importLrc = () => {
+    lyricTarget.current = current;
+    lrc.current?.click();
+  };
   return (
     <div
       className="shade listenStage"
@@ -475,7 +480,16 @@ export function ListenTogether({
               onClick={() => showLyrics(!lyrics)}
             >
               <strong>{current.name}</strong>
-              <span>{current.artist}</span>
+              <span>
+                {current.artist}
+                {current.temporary
+                  ? " · 仅本次可用"
+                  : current.temporaryLyrics
+                    ? " · 歌词未保存"
+                    : music.busy
+                      ? " · 正在保存…"
+                      : ""}
+              </span>
             </button>
             <button
               aria-label={saved ? "已存入共同回忆" : "存为回忆"}
@@ -580,10 +594,15 @@ export function ListenTogether({
                 </h3>
                 <button
                   className="importTrack"
+                  disabled={music.loading || music.busy}
                   onClick={() => files.current?.click()}
                 >
                   <Plus size={16} />
-                  导入歌曲
+                  {music.loading
+                    ? "读取中…"
+                    : music.busy
+                      ? "处理中…"
+                      : "导入歌曲"}
                 </button>
                 <button
                   aria-label="收起"
@@ -595,27 +614,54 @@ export function ListenTogether({
               </header>
               {sheet === "queue" ? (
                 music.tracks.map((item, n) => (
-                  <button
-                    key={n}
-                    className="queueTrack"
-                    aria-current={n === music.index}
-                    onClick={() => {
-                      music.play(n, true);
-                      setSheet(null);
-                    }}
-                  >
-                    <Cover src={item.cover?.src} />
-                    <span>
-                      <strong>{item.name}</strong>
-                      <span>{item.artist}</span>
-                    </span>
-                    {n === music.index &&
-                      (playing ? (
-                        <AudioLines size={20} />
-                      ) : (
-                        <Check size={19} />
-                      ))}
-                  </button>
+                  <div className="queueRow" key={item.coverKey}>
+                    <button
+                      className="queueTrack"
+                      aria-current={n === music.index}
+                      onClick={() => {
+                        music.play(n, true);
+                        setSheet(null);
+                      }}
+                    >
+                      <Cover src={item.cover?.src} />
+                      <span>
+                        <strong>{item.name}</strong>
+                        <span>
+                          {item.artist}
+                          {item.temporary
+                            ? " · 仅本次可用"
+                            : item.temporaryLyrics
+                              ? " · 歌词未保存"
+                              : ""}
+                        </span>
+                      </span>
+                      {n === music.index &&
+                        (playing ? (
+                          <AudioLines size={20} />
+                        ) : (
+                          <Check size={19} />
+                        ))}
+                    </button>
+                    {item.local && (
+                      <button
+                        className="removeTrack"
+                        aria-label={"移除歌曲 " + item.name}
+                        disabled={music.busy}
+                        onClick={() => {
+                          if (
+                            confirm(
+                              "从本机音乐库移除《" +
+                                item.name +
+                                "》及其封面和歌词？原文件不受影响。",
+                            )
+                          )
+                            void music.remove(item);
+                        }}
+                      >
+                        <Trash2 size={17} />
+                      </button>
+                    )}
+                  </div>
                 ))
               ) : (
                 <>
@@ -664,7 +710,13 @@ export function ListenTogether({
                   )}
                 </>
               )}
-              <p>唱片图片保存在本机。歌曲和歌词仅本次打开有效。</p>
+              <p>
+                {music.tracks.some((t) => t.temporary || t.temporaryLyrics)
+                  ? "部分内容未保存，请检查本机空间后重新导入"
+                  : music.busy
+                    ? "正在更新本机音乐库，请稍候"
+                    : "歌曲、歌词和唱片图片保存在本机"}
+              </p>
             </div>
           </div>
         )}
@@ -679,7 +731,7 @@ export function ListenTogether({
             const selected = Array.from(e.target.files || []);
             e.target.value = "";
             if (!selected.length) return;
-            music.add(selected);
+            void music.add(selected);
             showLyrics(false);
             setSheet(null);
           }}
@@ -720,13 +772,15 @@ export function ListenTogether({
             const f = e.target.files?.[0];
             e.target.value = "";
             if (!f) return;
+            const track = lyricTarget.current ?? current;
+            lyricTarget.current = null;
             if (f.size > 1024 * 1024)
               return toast("请选择小于 1 MB 的歌词文件");
             try {
               const rows = parseLyrics(await f.text());
               if (!rows.length) return toast("没有找到带时间标记的歌词");
-              current.lyrics = rows;
-              showLyrics(true);
+              void music.setLyrics(track, rows);
+              if (track === music.current) showLyrics(true);
               setSheet(null);
               update((n) => n + 1);
             } catch {
