@@ -579,6 +579,11 @@ export function observe(d: Book, m: Message) {
 // Models can suggest an interpretation; only verifiable user quotes become facts.
 export function consider(d: Book, m: Message, proposal: unknown) {
   const b = d.mind;
+  if (m.parts) {
+    const quote = typeof proposal === "string" ? proposal : (proposal as { quote?: unknown })?.quote;
+    if (typeof quote === "string" && quote.trim())
+      m = turnRecords(d, m).find((part) => part.text.includes(quote.trim())) ?? m;
+  }
   if (
     !b.autoLearn ||
     !m.me ||
@@ -690,13 +695,17 @@ function exclusions(d: Book, now: number) {
       if (n.source) blocked.add(n.source);
       inactive.add(n.t);
     }
-  for (const m of p.messages)
+  // A retired bubble excludes answers derived from that turn, but leaves its siblings usable.
+  const retiredTurns = new Set<number>();
+  for (const m of p.messages) {
+    if (Array.isArray(m.parts) && m.parts.some((t) => blocked.has(t))) retiredTurns.add(m.t);
     if (
-      (m.replyTo !== undefined && blocked.has(m.replyTo)) ||
+      (m.replyTo !== undefined && (blocked.has(m.replyTo) || retiredTurns.has(m.replyTo))) ||
       (m.care?.source !== undefined && blocked.has(m.care.source)) ||
       (m.care?.factId !== undefined && inactive.has(m.care.factId))
     )
       blocked.add(m.t);
+  }
   return blocked;
 }
 export function visible(d: Book, m: Message) {
@@ -710,6 +719,10 @@ export function usableRecords(d: Book, refs: number[]) {
   return d.people[0].messages.filter(
     (m) => selected.has(m.t) && !blocked.has(m.t),
   );
+}
+export function turnRecords(d: Book, m: Message) {
+  if (!Array.isArray(m.parts)) return [m];
+  return usableRecords(d, m.parts).filter((part) => part.me && part.t <= m.t);
 }
 function portrait(rows: Message[], mine: boolean) {
   const part = rows.filter(

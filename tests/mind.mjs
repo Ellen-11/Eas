@@ -188,3 +188,19 @@ console.log(
     "Linked replies, source deletion, fact checks and journal idempotence passed",
   );
 }
+
+{
+  const { d, p, say } = book();
+  const a = say("周末去湖边散步");
+  const b = say("你呢？");
+  b.parts = [a.t, b.t];
+  const answer = say("湖边真好", undefined, false);
+  answer.replyTo = b.t;
+  M.consider(d, b, { quote: a.text, layer: "long_term" });
+  assert.ok(p.notes.some((n) => n.source === a.t && n.text === a.text));
+  assert.deepEqual(M.turnRecords(d, b), [a, b]);
+  M.forgetSource(d, a);
+  assert.deepEqual(M.turnRecords(d, b), [b]);
+  assert.equal(M.visible(d, answer), false);
+  assert.equal(M.visible(d, b), true);
+}

@@ -202,6 +202,11 @@ function validate(s: Snapshot) {
         typeof m.text === "string" &&
         (!m.img || isPhoto(m.img)),
     );
+    if (m.parts !== undefined)
+      check(
+        m.me && Array.isArray(m.parts) && m.parts.at(-1) === m.t &&
+          m.parts.every(Number.isSafeInteger),
+      );
     if (m.transfer)
       check(
         Number.isSafeInteger(m.transfer.cents) &&

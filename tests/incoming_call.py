@@ -63,6 +63,8 @@ with sync_playwright() as w:
     expect(ring).to_be_visible()
     if os.getenv("ESE_SHOTS"):
         p.screenshot(path=os.environ["ESE_SHOTS"]+"/incoming.png",animations="disabled")
+    # The notification is created after an async service worker lookup.
+    p.wait_for_function("notices.length > 0")
     assert not requests and p.evaluate("mics===0 && notices.length===1")
     for width,height in [(320,568),(844,390),(390,844)]:
         p.set_viewport_size({"width":width,"height":height})

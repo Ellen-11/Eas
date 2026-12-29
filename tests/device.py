@@ -29,7 +29,7 @@ with sync_playwright() as w:
             assert r.headers["authorization"] == "Bearer test-input"
             assert b"whisper-1" in r.post_data_buffer and b"voice.webm" in r.post_data_buffer
             transcripts.append("ok")
-            route.fulfill(json={"text": "今天有点累"})
+            route.fulfill(json={"text": "今天有点累\n想聊聊"})
         else:
             assert r.url.endswith("/speech")
             assert r.headers["authorization"] == "Bearer test-output"
@@ -163,7 +163,8 @@ with sync_playwright() as w:
     }""")
     with p.expect_navigation(timeout=18000):
         upload.set_input_files(file)
-    expect(p.locator(".log")).to_contain_text("今天有点累")
+    expect(p.locator(".log .mine .bubble").last).to_have_text("想聊聊")
+    assert p.locator(".log .mine .bubble").all_text_contents()[-2:] == ["今天有点累", "想聊聊"]
     assert p.evaluate("""async()=>{
       const d=await new Promise(r=>{let q=indexedDB.open("keyval-store");q.onsuccess=()=>r(q.result)});
       const s=d.transaction("keyval").objectStore("keyval");

@@ -192,6 +192,10 @@ function headers(proto: Protocol, key: string, extra: Record<string, string>) {
     );
   return h;
 }
+export function bubbleLines(text: string) {
+  return text.split(/[\r\n\u2028\u2029]+/).map((line) => line.trim()).filter(Boolean);
+}
+
 // Only display messages from a structured answer, never the memory envelope.
 export function parseReply(raw: string, allowCouple = false) {
   let coupleTool;
@@ -223,13 +227,11 @@ export function parseReply(raw: string, allowCouple = false) {
     transfer = obj.transfer;
     returnTransfer = obj.returnTransfer === true;
   } else {
-    lines = text.split(/\n+/);
+    lines = [text];
   }
-  lines = lines.map((x) => x.trim()).filter(Boolean);
+  lines = lines.flatMap(bubbleLines);
   if (!lines.length && !coupleTool)
     throw new Failure(502, "模型没有返回有效消息");
-  if (lines.length > 4)
-    lines = [...lines.slice(0, 3), lines.slice(3).join("\n")];
   return { lines, memory, transfer, returnTransfer, sticker, coupleTool };
 }
 

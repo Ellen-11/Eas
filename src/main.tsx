@@ -11,7 +11,7 @@ import { availableReactions } from "./reactions";
 import { TransferCard, TransferDetail, TransferForm } from "./TransferCard";
 import { settle, transferText } from "./transfer";
 import { ModelPanel } from "./ModelPanel";
-import { cancelRoutes, hasBinding, baseUrl } from "./routing";
+import { bubbleLines, cancelRoutes, hasBinding, baseUrl } from "./routing";
 import { RecordShot } from "./RecordShot";
 import { MindPanel } from "./MindPanel";
 import {
@@ -190,6 +190,9 @@ function App() {
     input = useRef<HTMLTextAreaElement>(null),
     timer = useRef(0);
   const p = db.people[id];
+  const draftText = draft[id] || "";
+  const bubbleCount = bubbleLines(draftText).length;
+  const touchKeyboard = window.matchMedia("(pointer: coarse)").matches;
   const l = db.look;
   const music = useListening(toast);
   const sidebar = useSidebar();
@@ -307,7 +310,7 @@ function App() {
     resize.observe(log);
     return () => resize.disconnect();
   }, [emojis]);
-  function add(q: Person, m: Message) {
+  function append(q: Person, m: Message) {
     m.t = Math.max(m.t, (q.messages.at(-1)?.t || 0) + 1, q.last + 1);
     while (db.mind.hidden.includes(m.t)) m.t++;
     q.messages.push(m);
@@ -321,7 +324,9 @@ function App() {
     if (q.messages.length >= 100 && q.messages.at(-100)!.t > db.mind.through)
       maintain(db, m.t);
     q.last = m.t;
-
+  }
+  function add(q: Person, m: Message) {
+    append(q, m);
     save();
   }
   async function reply(q: Person, auto = false) {
@@ -352,7 +357,7 @@ function App() {
       if (cancelled()) return;
       const source = q.messages.at(-1);
       const reason = auto ? care(db) : undefined;
-      const { lines, memory, transfer, returnTransfer, reaction, spaceAction } = await answer(
+      const { lines: response, memory, transfer, returnTransfer, reaction, spaceAction } = await answer(
         q,
         auto,
         job.signal,
@@ -360,6 +365,8 @@ function App() {
         voice,
       );
       if (cancelled()) return;
+      // Local greetings, memory notices and demo replies can contain newlines too.
+      const lines = response.flatMap(bubbleLines);
       if (spaceAction) {
         const update = commitCoupleAction(spaceAction.snapshot, spaceAction.tool);
         if (update) toast(update);
@@ -380,8 +387,11 @@ function App() {
       if (transfer)
         add(q, { t: Date.now(), text: transferText(transfer), transfer, replyTo: source?.t });
       for (const [index, text] of lines.entries()) {
-        if (index)
-          await wait(voice ? 100 : db.delay + Math.min(text.length * 30, 1200));
+        if (index) {
+          const delay = voice ? 100 : db.delay + Math.min(text.length * 30, 1200);
+          // Keep the original four-bubble pacing budget even for longer replies.
+          await wait(delay * Math.min(1, 3 / (lines.length - 1)));
+        }
         if (cancelled()) return;
         add(q, {
           text,
@@ -431,11 +441,11 @@ function App() {
     }
   }
   function send(
-    s = draft[id] || "",
+    s = draftText,
     attachment?: Pick<Message, "img" | "transfer" | "reactionId">,
   ) {
-    const text = s.trim();
-    if (!text) return;
+    const parts = attachment ? [s.trim()].filter(Boolean) : bubbleLines(s);
+    if (!parts.length) return;
     if (!attachment && !call && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const plane = sendIcon.current?.querySelector("svg");
       plane?.getAnimations().forEach(a=>a.cancel());
@@ -453,10 +463,14 @@ function App() {
       toggle(false);
     }
     // Only a pending burst or an explicit retry may carry an unsent photo.
-    if (!pending.has(p) || attachment?.img || /^(请)?(忘掉|忘记|别再记着)/.test(text))
+    if (!pending.has(p) || attachment?.img || parts.some((line) => /^(请)?(忘掉|忘记|别再记着)/.test(line)))
       imageQueue.clear();
     if (errors.has(p)) gatewayQueue.clear();
-    add(p, { text, ...attachment, me: true, t: Date.now() });
+    // Each bubble has its own id, but one press saves and prompts only once.
+    const messages = parts.map((text): Message => ({ text, ...attachment, me: true, t: Date.now() }));
+    for (const m of messages) append(p, m);
+    if (messages.length > 1) messages.at(-1)!.parts = messages.map((m) => m.t);
+    save();
     reply(p);
   }
   async function sendPhoto(field: HTMLInputElement) {
@@ -677,6 +691,9 @@ function App() {
               }}
             />
           )}
+          {bubbleCount > 1 && (
+            <div className="bubbleCount" role="status">将分成 {bubbleCount} 个气泡发送</div>
+          )}
           <div className="entry">
             <div
               className="toolAnchor"
@@ -738,17 +755,20 @@ function App() {
               <textarea
                 ref={input}
                 style={{ fontFamily: db.font }}
-                rows={1}
+                rows={Math.min(4, draftText.split("\n").length)}
+                enterKeyHint={touchKeyboard ? "enter" : "send"}
+                title={touchKeyboard ? "换行分成多个气泡" : "Shift + Enter 换行分成多个气泡"}
                 placeholder="发消息…"
                 onFocus={() => {
                   expand(false);
                   toggle(false);
                 }}
-                value={draft[id] || ""}
+                value={draftText}
                 onChange={(e) => write({ ...draft, [id]: e.target.value })}
                 onKeyDown={(e) => {
                   if (
                     e.key === "Enter" &&
+                    (!touchKeyboard || e.ctrlKey || e.metaKey) &&
                     !e.shiftKey &&
                     !e.nativeEvent.isComposing
                   ) {

@@ -504,6 +504,12 @@ article:before {
   height: 15px;
   vertical-align: middle;
 }
+.bubbleCount {
+  margin-bottom: 4px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--muted);
+}
 .entry textarea {
   width: 100%;
   flex: 1;

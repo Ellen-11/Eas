@@ -216,3 +216,15 @@ console.log(
     "Concurrent key rotation, quota and extraction format checks passed",
   );
 }
+
+{
+  const { parseReply } = await import("../src/routing.ts");
+  const lines = ["一", "二", "三", "四", "五"];
+  assert.deepEqual(parseReply("一\r\n 二\r三\n\n四\u2028五 ").lines, lines);
+  const parsed = parseReply(JSON.stringify({
+    lines: ["一\n\n二", " \r\n", " 三", "四\n五 "], sticker: "hug", memory: "原话",
+  }));
+  assert.deepEqual(parsed.lines, lines);
+  assert.equal(parsed.sticker, "hug");
+  assert.equal(parsed.memory, "原话");
+}
