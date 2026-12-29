@@ -4,6 +4,17 @@ import { base, flags, migrateDefaultLook, paperClass, parseLook, styles, themes 
 const rose = themes.find((theme) => theme.name === "蔷薇手账");
 assert.deepEqual(migrateDefaultLook(rose), base);
 for (const theme of themes) assert.deepEqual(parseLook(theme), theme);
+const oldLook = { ...base };
+delete oldLook.scoreBackground;
+delete oldLook.scoreText;
+assert.deepEqual(parseLook(oldLook), base);
+const score = { ...base, scoreBackground: "#ffe7ed", scoreText: "#94465f" };
+assert.deepEqual(parseLook(score), score);
+assert.equal(styles(score)["--scoreBackground"], score.scoreBackground);
+assert.equal(styles(score)["--scoreText"], score.scoreText);
+assert.equal(styles(base)["--scoreBackground"], undefined);
+assert.throws(() => parseLook({ ...base, scoreBackground: "url(example)" }));
+assert.throws(() => parseLook({ ...base, scoreText: "#zz0000" }));
 assert.equal(paperClass(base.wall), "paper dolphin");
 assert.ok(flags(base).includes("dolphinSky"));
 assert.equal(styles(base)["--headImg"], undefined);

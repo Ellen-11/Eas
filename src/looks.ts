@@ -11,8 +11,11 @@ const bubbleDefaults = {
   bonQuiet: false,
   bonMotion: true,
 };
+// Empty overrides preserve the original translucent paper and blue ink.
+const scoreDefaults = { scoreBackground: "", scoreText: "" };
 const original = {
   ...bubbleDefaults,
+  ...scoreDefaults,
   name: "蔷薇手账",
   paper: "#fff4f4",
   accent: "#c56885",
@@ -181,7 +184,8 @@ export function parseLook(value: unknown): Look {
   const legacy = partnerDefaults(original);
   for (const [key, v] of Object.entries(base)) {
     const x = (value as Record<string, unknown>)[key];
-    if (x === undefined && Object.hasOwn(bubbleDefaults, key)) continue;
+    const scoreColor = Object.hasOwn(scoreDefaults, key);
+    if (x === undefined && (scoreColor || Object.hasOwn(bubbleDefaults, key))) continue;
     if (x === undefined && Object.hasOwn(legacy, key)) {
       // Partner fields follow the validated original fields in base.
       Object.assign(l, {
@@ -197,7 +201,7 @@ export function parseLook(value: unknown): Look {
       throw Error();
     if (typeof v === "string") {
       const s = String(x);
-      if (v.startsWith("#") && !/^#[\da-f]{6}$/i.test(s)) throw Error();
+      if ((v.startsWith("#") || (scoreColor && s)) && !/^#[\da-f]{6}$/i.test(s)) throw Error();
       if (
         artKeys.includes(key as Slot) &&
         s &&

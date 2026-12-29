@@ -24,6 +24,7 @@ import {
   customStyles,
 } from "./looks";
 import { FontPicker } from "./fonts";
+import { ScoreAppearance } from "./NoteCard";
 
 const slots: Record<Slot, string> = {
   wall: "聊天壁纸",
@@ -235,7 +236,11 @@ export function Studio() {
               {themes.map((t) => (
                 <button
                   key={t.name}
-                  onClick={() => apply(t)}
+                  onClick={() => apply({
+                    ...t,
+                    scoreBackground: l.scoreBackground,
+                    scoreText: l.scoreText,
+                  })}
                   aria-pressed={t.name === l.name}
                 >
                   <div
@@ -350,6 +355,7 @@ export function Studio() {
               {color("顶部栏", "header")}
               {color("输入栏", "bar")}
             </div>
+            <ScoreAppearance />
             {asset("wall")}
             {range("背景模糊", "blur", 0, 16)}
             {range("柔光遮罩", "tint", 0, 90)}

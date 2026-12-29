@@ -90,6 +90,10 @@ with sync_playwright() as w:
     assert transcripts and voices[0]["voice"]=="my-voice" and "我在听" in voices[0]["input"]
     click("挂断")
     print("Custom TTS and STT passed")
+    panel("AI 思考链")
+    click("背景颜色 #ffe7ed")
+    click("字体颜色 #94465f")
+    click("关闭")
     panel("数据备份")
     p.evaluate("""async()=>{
       const db=await new Promise(r=>{const req=indexedDB.open("keyval-store");req.onsuccess=()=>r(req.result)});
@@ -126,6 +130,12 @@ with sync_playwright() as w:
     expect(p.locator(".deviceNote")).to_contain_text("已保存到",timeout=18000)
     assert len(uploads)==2
     print("Private-only GitHub backup, device unlock and catch-up passed")
+    click("关闭")
+    panel("AI 思考链")
+    click("还原背景颜色")
+    click("还原字体颜色")
+    click("关闭")
+    panel("数据备份")
     click("本机文件")
     upload=field("选择备份文件")
     password=field("文件密码（留空导出明文）")
@@ -175,6 +185,8 @@ with sync_playwright() as w:
     expect(p.locator(".roleNote")).to_have_count(1)
     p.locator(".roleNote summary").click()
     expect(p.locator(".roleDescription")).to_contain_text("本机演示")
+    expect(p.locator(".roleNote")).to_have_css("background-color", "rgb(255, 231, 237)")
+    expect(p.locator(".roleDescription p").first).to_have_css("color", "rgb(148, 70, 95)")
     print("Archive export, wrong password, role card and full media restore passed")
     panel("消息通知")
     click("开启系统通知")
