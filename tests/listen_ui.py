@@ -68,27 +68,38 @@ with sync_playwright() as w:
         assert left[3]==right[3]==50
         assert sum(abs(a-b)>3 for a,b in zip(left[4],right[4])) >= 10, name
     check_shape("偏心")
-    # Sample the hand-off, full outline and fade without waiting for real time.
-    samples=p.locator(".heartGlow").evaluate("""glow=>{
-      const animation=glow.getAnimations()[0]
-      const previous=animation.currentTime
-      const samples=[0,.45,.58,.77,.96].map(fraction=>{
-        animation.currentTime=animation.effect.getTiming().duration*fraction
-        const css=getComputedStyle(glow)
-        return [Number(css.opacity),parseFloat(css.strokeDashoffset)]
-      })
-      animation.currentTime=previous
-      return samples
-    }""")
-    assert samples[0][0]==samples[-1][0]==0
-    assert samples[0][1]>samples[1][1]>samples[2][1]==0
-    assert .55<samples[2][0]<.8 and 0<samples[3][0]<samples[2][0]
+    def check_overlap():
+        # Seek both animations on one timeline, including a full cycle boundary.
+        samples=p.locator(".heartLink").evaluate("""svg=>{
+          const glow=svg.querySelector(".heartGlow"), light=svg.querySelector(".pulseLight")
+          const animations=[glow,light].map(el=>el.getAnimations()[0])
+          const times=animations.map(a=>a.currentTime)
+          const duration=animations[1].effect.getTiming().duration
+          const samples=[0,.64,.8,.99,1,1.08,1.32,1.55,1.64,1.8,2].map(f=>{
+            animations.forEach(a=>a.currentTime=duration*f)
+            return [glow,light].flatMap(el=>{
+              const css=getComputedStyle(el)
+              return [Number(css.opacity),parseFloat(css.strokeDashoffset)]
+            })
+          })
+          animations.forEach((a,i)=>a.currentTime=times[i])
+          return samples
+        }""")
+        start,arrival,drawing,full,peak,early,mid,late,next_tip,redraw,repeat=samples
+        assert start[0]==0 and arrival[2]>0 and abs(arrival[3]+39)<.05
+        assert 0<drawing[1]<50 and full[1]==peak[1]==0 and .55<peak[0]<.8
+        assert peak[0]>early[0]>mid[0]>late[0]>next_tip[0]
+        assert min(early[2],mid[2],late[2],next_tip[2])>.4
+        assert early[3]>mid[3]>late[3]>next_tip[3]
+        assert abs(next_tip[3]+39)<.05 and next_tip[0]<.01
+        assert abs(redraw[1]-drawing[1])<.01 and abs(repeat[0]-peak[0])<.01
     tap("心动连线")
     choices = p.locator(".heartStyles button")
     expect(choices).to_have_count(6)
     for i,name in enumerate(["偏心","云朵","绕指","落款","心叠心","丝带"]):
         choices.nth(i).tap()
         check_shape(name)
+        check_overlap()
         expect(choices.nth(i)).to_have_attribute("aria-pressed","true")
         expect(p.locator(".listenPlayer")).to_have_attribute("data-playing","true")
     tap("取消")

@@ -25,67 +25,61 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .pulseTrace {animation:pulseBreathe 3.2s ease-in-out infinite}
-  .pulseLight {animation:pulseSweep 3.2s linear infinite}
-  .heartGlow {animation:traceHeart 3.2s linear infinite}
+  .pulseTrace {animation:pulseBreathe 1.92s ease-in-out infinite}
+  .pulseLight {animation:pulseSweep 1.92s linear infinite}
+  .heartGlow {animation:traceHeart 1.92s linear 1.2288s infinite}
 }
 @keyframes pulseBreathe {
   0%,
   100% {
-    opacity: 0.25;
-  }
-  23%,
-  59% {
-    opacity: 0.72;
-  }
-  46% {
-    opacity: 0.93;
-  }
-  82% {
     opacity: 0.31;
   }
+  38% {
+    opacity: 0.72;
+  }
+  73% {
+    opacity: 0.93;
+  }
 }
-/* Both tips reach the heart at 38.5% of the cycle. */
+/* The tip travels 50 units by 64%, then the remaining 11 units clear the path. */
 @keyframes pulseSweep {
   0% {
     stroke-dashoffset: 11;
     opacity: 0;
   }
-  6%,
-  34% {
+  10%,
+  57% {
     opacity: 0.93;
   }
-  47%,
+  78.08%,
   100% {
     stroke-dashoffset: -50;
     opacity: 0;
   }
 }
 
-/* Draw each half once, then let the warm trail fade back to the thin outline. */
+/* Starts at the tip's arrival. 64% delay + 36% draw aligns the start of
+   the fade with the next pair of lights leaving the avatars. */
 @keyframes traceHeart {
-  0%,
-  38% {
+  0% {
     stroke-dashoffset: 50;
     opacity: 0;
   }
-  42% {
+  7% {
     opacity: 0.67;
   }
-  57%,
+  32%,
   100% {
     stroke-dashoffset: 0;
   }
-  60% {
+  36% {
     opacity: 0.67;
     animation-timing-function: ease-in-out;
   }
-  94%,
   100% {
     opacity: 0;
   }
 }
-
 
 </style>
 <defs><linearGradient id="pulse3" x1="0" x2="154" gradientUnits="userSpaceOnUse">
