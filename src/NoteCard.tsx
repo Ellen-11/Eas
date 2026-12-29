@@ -8,18 +8,14 @@ import "./noteCard.css";
 // Draw the clef and notes so WebViews don't need a music font or emoji fallback.
 function Staff() {
   return (
-    <svg className="scoreStaff" viewBox="0 0 100 42" aria-hidden="true">
-      <path
-        d="M0 9H100 M0 15H100 M0 21H100 M0 27H100 M0 33H100"
-        stroke="currentColor"
-        strokeOpacity=".32"
-        fill="none"
-      />
-      <path
-        fill="currentColor"
-        d="M13 1C5 6 13 20 14 33C15 41 7 40 9 38A2.6 2.6 0 1 0 5 36C5 42 17 44 15.4 33L11 10Q10 6 13 4C17 11 2 16 2 24C2 36 22 36 22 25C22 16 8 16 8 24Q8 28 12 29C7 24 15 19 18 24C24 34 4 36 4 25C4 18 22 10 13 1Z"
-      />
-      <g className="scoreNote">
+    <span className="scoreStaff" aria-hidden="true">
+      <svg viewBox="0 0 24 42" width="24">
+        <path
+          fill="currentColor"
+          d="M13 1C5 6 13 20 14 33C15 41 7 40 9 38A2.6 2.6 0 1 0 5 36C5 42 17 44 15.4 33L11 10Q10 6 13 4C17 11 2 16 2 24C2 36 22 36 22 25C22 16 8 16 8 24Q8 28 12 29C7 24 15 19 18 24C24 34 4 36 4 25C4 18 22 10 13 1Z"
+        />
+      </svg>
+      <svg className="scoreNote" viewBox="26 0 16 42" width="16">
         <ellipse
           cx="32"
           cy="27"
@@ -28,8 +24,8 @@ function Staff() {
           transform="rotate(-22 32 27)"
         />
         <path d="M34 27V14H35.4C36 18 42 19 38 24C39 20 36 20 35.4 19V27Z" />
-      </g>
-      <g className="scoreNote">
+      </svg>
+      <svg className="scoreNote" viewBox="42 0 20 42" width="20">
         <ellipse
           cx="47"
           cy="21"
@@ -45,8 +41,8 @@ function Staff() {
           transform="rotate(-22 57 19)"
         />
         <path d="M49 21V9L60.4 6.5V19H59V10L50.4 12V21Z" />
-      </g>
-      <g className="scoreNote">
+      </svg>
+      <svg className="scoreNote" viewBox="65 0 16 42" width="16">
         <ellipse
           cx="71"
           cy="30"
@@ -55,8 +51,8 @@ function Staff() {
           transform="rotate(-22 71 30)"
         />
         <path d="M73 30V17H74.4C75 21 81 22 77 27C78 23 75 23 74.4 22V30Z" />
-      </g>
-      <g className="scoreNote">
+      </svg>
+      <svg className="scoreNote" viewBox="83 0 16 42" width="16">
         <ellipse
           cx="89"
           cy="24"
@@ -65,8 +61,8 @@ function Staff() {
           transform="rotate(-22 89 24)"
         />
         <path d="M91 24V11H92.5V24Z" />
-      </g>
-    </svg>
+      </svg>
+    </span>
   );
 }
 

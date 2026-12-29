@@ -46,6 +46,12 @@ with sync_playwright() as w:
         click("发送")
 
     def check_staff(container):
+        width, gap = container.evaluate("""card => {
+            const staff = card.querySelector('.scoreStaff').getBoundingClientRect()
+            const title = card.querySelector('.scoreTitle').getBoundingClientRect()
+            return [staff.width, title.left - staff.right]
+        }""")
+        assert width > 100 and 0 < gap <= 6.5, (width, gap)
         notes = container.locator(".scoreStaff .scoreNote")
         expect(notes).to_have_count(4)
         assert notes.evaluate_all("""nodes => nodes.every(node => {
@@ -123,6 +129,7 @@ with sync_playwright() as w:
     p.reload()
     expect(card).to_have_count(2)
     expect(card.first.locator("summary")).to_have_text(duration)
+    check_staff(card.first)
     expect(card.first.locator(".roleDescription")).to_be_visible()
     assert p.locator(".log").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
     assert not errors, errors

@@ -30,7 +30,7 @@
 .scorePaper.scoreHead {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 6px;
   min-height: 46px;
   padding: 2px 14px;
   text-align: left;
@@ -55,10 +55,26 @@
   transform: rotate(-90deg);
 }
 .scoreStaff {
-  width: 100px;
+  /* Extend the lines and distribute the notes without stretching the glyphs. */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1 1 auto;
+  width: 160px;
+  max-width: 230px;
+  min-width: 0;
+  height: 42px;
+  color: #468ac4;
+  background: repeating-linear-gradient(
+      to bottom,
+      #468ac452 0 1px,
+      transparent 1px 6px
+    )
+    center / 100% 25px no-repeat;
+}
+.scoreStaff > svg {
   height: 42px;
   min-width: 0;
-  color: #468ac4;
 }
 .scoreStaff .scoreNote {
   fill: #529bda;
@@ -66,7 +82,7 @@
   transform-origin: center;
 }
 .scoreTitle {
-  margin-left: auto;
+  flex: none;
   white-space: nowrap;
 }
 .scorePaper .roleDescription {
@@ -105,13 +121,13 @@
   .scoreStaff .scoreNote {
     animation: scoreBounce 1.15s ease-in-out infinite;
   }
-  .scoreNote:nth-of-type(2) {
+  .scoreNote:nth-child(3) {
     animation-delay: -0.24s;
   }
-  .scoreNote:nth-of-type(3) {
+  .scoreNote:nth-child(4) {
     animation-delay: -0.48s;
   }
-  .scoreNote:nth-of-type(4) {
+  .scoreNote:nth-child(5) {
     animation-delay: -0.72s;
   }
   .roleNote[open] .roleDescription p {
