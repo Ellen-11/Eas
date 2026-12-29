@@ -1,0 +1,156 @@
+.reactionTray {
+  max-height: min(45dvh, 330px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-bottom: 9px;
+  font-size: 14px;
+  color: var(--deep);
+}
+.reactionNav,
+.reactionFoot,
+.reactionActions,
+.reactionActions label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.reactionNav {
+  gap: 15px;
+  border-bottom: 1px dashed var(--linecolor);
+}
+.reactionNav:has([aria-pressed]) {
+  justify-content: flex-start;
+}
+.reactionNav button,
+.reactionActions button,
+.reactionFoot button {
+  height: 36px;
+  gap: 3px;
+}
+.reactionNav [aria-pressed] {
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+}
+.reactionNav [aria-pressed="true"] {
+  font-weight: 600;
+  color: var(--deep);
+  border-color: var(--accent);
+}
+.reactionNav .reactionSwitch {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  gap: 5px;
+}
+.reactionSwitch i {
+  width: 32px;
+  height: 19px;
+  border-radius: 12px;
+  padding: 3px;
+  background: #b6aeaa;
+}
+.reactionSwitch i::before {
+  content: "";
+  display: block;
+  background: white;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+}
+.reactionSwitch[aria-checked="true"] i {
+  background: var(--accent);
+}
+.reactionSwitch[aria-checked="true"] i::before {
+  margin-left: auto;
+}
+.reactionGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px 0;
+  max-height: min(30dvh, 236px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.reactionGrid button {
+  flex-direction: column;
+  font-size: 12px;
+  line-height: 18px;
+  gap: 1px;
+  border-radius: 12px;
+  padding: 3px;
+}
+.reactionGrid button:is(:hover, :active) {
+  background: var(--pale);
+}
+.reactionGrid button[data-off="true"] {
+  opacity: 0.58;
+  filter: grayscale(1);
+}
+.reactionGrid span {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reactionArt {
+  display: block;
+  object-fit: contain;
+  width: min(100%, 8dvh, 72px);
+  aspect-ratio: 1;
+  height: auto;
+}
+.reactionFoot {
+  border-top: 1px dashed var(--linecolor);
+  padding-top: 4px;
+}
+.reactionTray small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.reactionFoot button {
+  font-size: 13px;
+  padding: 0 11px;
+  border-radius: 14px;
+  background: var(--pale);
+}
+.reactionEditor {
+  display: grid;
+  grid-template-columns: 30% minmax(0, 1fr);
+  align-items: center;
+  padding: 12px 2px 3px;
+  gap: 14px;
+}
+.reactionEditor .reactionArt {
+  width: 100%;
+  max-width: 114px;
+  justify-self: center;
+}
+.reactionEditor input:not([type="checkbox"]) {
+  width: 100%;
+  border: 1px solid var(--linecolor);
+  background: white;
+  border-radius: 12px;
+  padding: 8px;
+  font-size: 16px;
+  margin-bottom: 4px;
+}
+.reactionActions {
+  margin-top: 6px;
+  font-size: 13px;
+  min-height: 36px;
+}
+.reactionActions input {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+  margin: 0 5px 0 0;
+}
+.reactionActions button,
+.reactionTray [role="alert"] {
+  color: #b34147;
+}
+.msg .reactionArt {
+  width: clamp(100px, 30vw, 126px);
+  filter: drop-shadow(0 2px 2px #61342712);
+}

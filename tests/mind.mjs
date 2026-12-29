@@ -115,7 +115,7 @@ function book() {
   assert.equal(p.notes.filter((x) => x.status === "已遗忘").length, 2);
   assert.ok(!JSON.stringify(M.contextFor(d, "")).includes("蓝莓"));
   const manual = M.remember(d, M.fact("我叫阿南", "core"));
-  say("我叫阿北", now + 1000);
+  say("我叫阿北", manual.t + 1000);
   M.maintain(d, now + day);
   assert.ok(!M.active(manual));
   assert.ok(b.audit.find((a) => a.action === "核心反证审计"));

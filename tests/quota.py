@@ -9,7 +9,7 @@ with sync_playwright() as w:
     p.on('pageerror',lambda e: errors.append(str(e)))
     p.goto("http://127.0.0.1:3100/ESE.html")
     expect(p).to_have_title('ESE')
-    expect(p.locator('.who')).to_be_visible()
+    expect(p.locator('header.top')).to_be_visible()
     p.evaluate("""() => {
    const put=IDBObjectStore.prototype.put;
    IDBObjectStore.prototype.put=function(value,key) {

@@ -1,8 +1,10 @@
+import { CachePanel } from "./CachePanel";
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import {
   LibraryBig,
   Route,
   SlidersHorizontal,
+  Gauge,
   ChartNoAxesColumn,
   Waypoints,
   Plus,
@@ -47,6 +49,7 @@ const tabs = [
   ["轮询链", Route],
   ["功能分配", Waypoints],
   ["用量", ChartNoAxesColumn],
+  ["缓存监控", Gauge],
   ["参数", SlidersHorizontal],
 ] as const;
 const taskIds = Object.keys(tasks) as Task[];
@@ -846,6 +849,15 @@ export function ModelPanel({
     edit(undefined);
   }
   function commit() {
+    if (tab === 4 && db.mind.gateway) {
+      db.pool.cacheMode = pool.cacheMode;
+      db.pool.cacheTail = pool.cacheTail;
+      db.pool.cacheTTL = pool.cacheTTL;
+      db.pool.prices = pool.prices;
+      void save();
+      hint("缓存设置已更新，网关连接保持不变");
+      return;
+    }
     if (pool.enabled && !main) {
       hint("请在轮询链中启用至少一个日常聊天模型，或关闭轮询。");
       return;
@@ -1030,7 +1042,8 @@ export function ModelPanel({
         {tab === 1 && <LaneList pool={pool} update={update} />}
         {tab === 2 && <Assignment pool={pool} update={update} />}
         {tab === 3 && <Usage pool={pool} />}
-        {tab === 4 && (
+        {tab === 4 && <CachePanel pool={pool} update={update} />}
+        {tab === 5 && (
           <Params
             pool={pool}
             update={update}
@@ -1044,7 +1057,7 @@ export function ModelPanel({
         {issue && <small role="status">{issue}</small>}
         <button onClick={commit} className="primary">
           <Check size={16} />
-          保存设置
+          {tab === 4 && db.mind.gateway ? "仅保存缓存设置" : "保存设置"}
         </button>
       </div>
     </div>

@@ -1,0 +1,466 @@
+.stationery .callStage {
+  height: var(--vh, 100dvh);
+  bottom: auto;
+  backdrop-filter: blur(16px);
+  background: #29183199;
+}
+.voiceCall {
+  --blue: white;
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fffafa;
+  background: #4a314a;
+  outline: none;
+  text-shadow: 0 1px 6px #3f163c55;
+}
+@media (min-width: 600px) and (min-height: 560px) {
+  .voiceCall {
+    width: 460px;
+    height: min(92%, 880px);
+    border-radius: 30px;
+    box-shadow: 0 20px 80px #2b0d3563;
+  }
+}
+/* Keep the sunset quadrant of the ESE album centred behind the portrait. */
+.voiceCall::before,
+.voiceCall::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -8px;
+}
+.voiceCall::before {
+  background: var(--ese-album) 83.5% 99.95% / auto 201% no-repeat;
+  filter: blur(2px) saturate(0.83);
+}
+.voiceCall::after {
+  background: linear-gradient(
+    180deg,
+    #271e49ad,
+    #65456a61 23%,
+    #82405846 42%,
+    #48264757 58%,
+    #241831c2 79%,
+    #1f172cf2
+  );
+}
+.callLayout {
+  position: absolute;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  display: grid;
+  grid-template-rows: clamp(48px, 8cqh, 76px) 40% minmax(0, 1fr) auto auto;
+  justify-items: center;
+  align-items: center;
+  padding: 0 7% clamp(16px, 4.4cqh, 42px);
+  text-align: center;
+}
+.voiceCall button {
+  text-shadow: inherit;
+  touch-action: manipulation;
+  transition: scale 0.18s;
+}
+.voiceCall button:active {
+  scale: 0.95;
+}
+.voiceCall button:focus-visible {
+  outline-color: white;
+  outline-offset: 3px;
+}
+.callTitle {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+}
+.callTitle button {
+  position: absolute;
+  right: -12px;
+  height: 44px;
+  width: 44px;
+}
+.callTitle p {
+  position: absolute;
+  top: calc(100% + 16px);
+  padding: 16px 19px;
+  font-size: 13px;
+  line-height: 1.85;
+  letter-spacing: normal;
+  background: #281932ee;
+  border: 1px solid #fff4;
+  border-radius: 18px;
+  text-align: left;
+  max-height: 64cqh;
+  overflow: auto;
+}
+.callIdentity {
+  min-width: 0;
+  max-width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: clamp(9px, 1.7cqh, 17px);
+  padding-top: 3cqh;
+}
+.callPortrait {
+  position: relative;
+  width: min(34cqw, 16cqh, 150px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px #fffbf9ed,
+    0 0 0 8px #ffffff30,
+    0 0 0 9px #fffbf9a6,
+    0 10px 46px #4b22494d;
+  margin-bottom: 14px;
+}
+.callPortrait .plainAvatar,
+.callPortrait .face {
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 50%;
+}
+.callPortrait::before {
+  content: "";
+  position: absolute;
+  inset: -18px;
+  border: 1px solid #fff6;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.bows .callPortrait::after {
+  content: "";
+  position: absolute;
+  right: -7%;
+  bottom: -6%;
+  width: 44%;
+  aspect-ratio: 1.5;
+  background: url(./bow.webp) center/contain no-repeat;
+  rotate: -18deg;
+  filter: drop-shadow(0 2px 3px #59184142);
+  pointer-events: none;
+}
+.callPortrait i {
+  position: absolute;
+  width: 5px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 0 9px 2px #fff9;
+  left: -6%;
+  top: 16%;
+}
+.callIdentity strong {
+  font-size: clamp(22px, 3.4cqh, 30px);
+  letter-spacing: 0.08em;
+  font-weight: 600;
+  line-height: 1.28;
+  overflow: hidden;
+  white-space: nowrap;
+  max-width: 80cqw;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 12px #60254680;
+}
+.callClock,
+.callWave {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.callClock time {
+  color: white;
+  font:
+    500 17px/1.2 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+}
+.callWave {
+  gap: 3px;
+  opacity: 0.85;
+}
+.callWave:last-child {
+  transform: scaleX(-1);
+}
+.callWave i {
+  width: 2px;
+  border-radius: 3px;
+  background: currentColor;
+}
+.callCaption {
+  min-height: 0;
+  max-height: 100%;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 0 3cqh;
+  width: 100%;
+}
+.callCaption div {
+  margin: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  font-size: 16px;
+  line-height: 1.85;
+  letter-spacing: 0.04em;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  text-shadow:
+    0 1px 5px #260f31c9,
+    0 0 16px #260f31bf;
+}
+.callActions {
+  display: grid;
+  width: min(100%, 340px);
+  grid-template-columns: repeat(3, 1fr);
+  align-items: end;
+  margin: 1cqh 0 clamp(18px, 4.4cqh, 46px);
+}
+.callActions button {
+  flex-direction: column;
+  gap: 11px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+.callActions span,
+.callText {
+  display: grid;
+  place-items: center;
+  background: #ffeff526;
+  border: 1px solid #fff5;
+  backdrop-filter: blur(18px);
+  box-shadow:
+    inset 0 1px 2px #ffffff14,
+    0 5px 15px #18092417;
+}
+.callActions span {
+  width: clamp(50px, 15.8cqw, 66px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.callActions svg {
+  width: 26px;
+  height: 26px;
+  stroke-width: 1.7;
+}
+.callActions .callEnd span {
+  width: clamp(62px, 18.5cqw, 78px);
+  background: linear-gradient(155deg, #ff8992, #f54668 90%);
+  border-color: #ffb4beaa;
+  box-shadow:
+    0 6px 20px #9a112d59,
+    inset 0 1px 2px #fff4;
+}
+.callEnd svg {
+  width: 29px;
+  height: 29px;
+  transform: rotate(135deg);
+}
+.callActions button:last-child[aria-pressed="true"] span {
+  color: #c74c73;
+  background: #fffafa;
+  box-shadow: 0 0 0 6px #ffffff27;
+}
+.callText {
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 5px 6px 5px 18px;
+  border-color: #ffffff40;
+  background: #ffeff51a;
+  border-radius: 32px;
+}
+.callText:focus-within {
+  border-color: #ffffffa6;
+}
+.callText input {
+  width: 100%;
+  color: white;
+  font-size: 16px;
+  height: 38px;
+}
+.callText input::placeholder {
+  color: #fff9f9b8;
+  font-size: 14px;
+}
+.callText button {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #fffafa;
+  color: #9b5269;
+}
+.callText button:disabled {
+  background: #ffffff26;
+  opacity: 1;
+  color: #fff9;
+}
+.callCaption small {
+  display: block;
+  color: #fff;
+  font-size: 12px;
+  margin-top: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .voiceCall {
+    animation: callAppear 0.28s ease-out;
+  }
+  .callIdentity[data-active="true"] .callWave i {
+    animation: callBar 0.75s ease-in-out infinite alternate;
+  }
+  .callIdentity[data-active="true"] .callPortrait::before {
+    animation: callHalo 1.65s ease-out infinite;
+  }
+  .callCaption div {
+    animation: callAppear 0.22s ease-out;
+  }
+}
+@keyframes callAppear {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes callBar {
+  from {
+    scale: 1 0.45;
+  }
+  to {
+    scale: 1 1.45;
+  }
+}
+@keyframes callHalo {
+  from {
+    scale: 0.93;
+    opacity: 1;
+  }
+  to {
+    scale: 1.2;
+    opacity: 0;
+  }
+}
+@container (height < 620px) {
+  .callLayout {
+    grid-template-rows: 44px 41% minmax(0, 1fr) auto auto;
+    padding-bottom: 12px;
+  }
+  .callIdentity {
+    gap: 6px;
+  }
+  .callPortrait {
+    margin-bottom: 8px;
+  }
+  .callActions {
+    margin: 0 0 14px;
+  }
+  .callActions button {
+    gap: 6px;
+  }
+  .callActions span {
+    width: 48px;
+  }
+  .callActions .callEnd span {
+    width: 56px;
+  }
+  .callCaption {
+    padding: 5px 0;
+  }
+  .callCaption div {
+    font-size: 14px;
+  }
+  .callText {
+    padding-block: 3px;
+  }
+}
+@container (aspect-ratio > 1.3) {
+  .voiceCall::before {
+    background-size: 205% auto;
+    background-position: 99.9% 85%;
+  }
+}
+@container (height < 460px) {
+  .callLayout {
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    padding: 6px 5% 8px;
+  }
+  .callTitle {
+    position: absolute;
+    top: 20px;
+    right: 22px;
+    width: 20px;
+    font-size: 0;
+    gap: 0;
+  }
+  .callTitle > svg {
+    display: none;
+  }
+  .callTitle p {
+    width: min(80cqw, 360px);
+    right: 0;
+    top: 22px;
+  }
+  .callPortrait {
+    width: 32px;
+    margin-bottom: 0;
+    box-shadow: 0 0 0 1px #fff9;
+  }
+  .callPortrait i,
+  .callPortrait::before,
+  .bows .callPortrait::after {
+    display: none;
+  }
+  .callIdentity {
+    align-self: start;
+    display: flex;
+    align-items: center;
+    padding: 0;
+    gap: 10px;
+  }
+  .callIdentity strong {
+    font-size: 17px;
+    max-width: 38cqw;
+  }
+  .callWave {
+    display: none;
+  }
+  .callClock time {
+    font-size: 14px;
+  }
+  .callCaption {
+    grid-row: 1;
+    grid-column: 1;
+    padding: 34px 0 4px;
+  }
+  .callIdentity {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .callActions {
+    margin: 4px 0 10px;
+  }
+  .callActions button {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .callActions span,
+  .callActions .callEnd span {
+    width: 44px;
+  }
+  .callActions svg {
+    width: 21px;
+    height: 21px;
+  }
+  .callText {
+    max-width: 450px;
+  }
+}

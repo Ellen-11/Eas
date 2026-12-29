@@ -1,3 +1,6 @@
+import { ReactionTray } from "./ReactionTray";
+import { ReactionArt } from "./Kitten";
+import { availableReactions } from "./reactions";
 import { TransferCard, TransferDetail, TransferForm } from "./TransferCard";
 import { settle, transferText, type Transfer } from "./transfer";
 import { ModelPanel } from "./ModelPanel";
@@ -56,6 +59,8 @@ import {
   Camera,
   Trash2,
   PhoneOff,
+  Info,
+  MicOff,
   Volume2,
   VolumeX,
   Pin,
@@ -89,6 +94,7 @@ import "./style.css";
 import "./profile.css";
 import "./journal.css";
 import "./motion.css";
+import "./voice.css";
 import { ListenTogether, MiniPlayer } from "./ListenTogether";
 import { styles, flags, customStyles } from "./looks";
 import { Studio } from "./studio";
@@ -146,7 +152,7 @@ const pending = new Map<Person, AbortController>(),
 let call: Person | undefined;
 let callSession = 0;
 let voiceRequest: AbortController | undefined;
-let speak = (s: string) => {};
+let speak = (lines: string[]) => {};
 function App() {
   const initialTime = useRef(db.people[0].messages.at(-1)?.t ?? 0);
   const sendIcon = useRef<HTMLButtonElement>(null);
@@ -170,6 +176,7 @@ function App() {
   const l = db.look;
   const music = useListening(toast);
   const inPlayer = panel === "一起听歌";
+  const inCall = panel === "语音通话";
   useEffect(() => {
     const vv = window.visualViewport;
     const resize = () => {
@@ -224,6 +231,13 @@ function App() {
     l.bonLeft,
     l.bonRight,
   ]);
+  useEffect(() => {
+    const log = scroll.current;
+    if (!emojis || !log) return;
+    const resize = new ResizeObserver(() => { log.scrollTop = log.scrollHeight; });
+    resize.observe(log);
+    return () => resize.disconnect();
+  }, [emojis]);
   function add(q: Person, m: Message) {
     m.t = Math.max(m.t, (q.messages.at(-1)?.t || 0) + 1, q.last + 1);
     while (db.mind.hidden.includes(m.t)) m.t++;
@@ -268,7 +282,7 @@ function App() {
       if (cancelled()) return;
       const source = q.messages.at(-1);
       const reason = auto ? care(db) : undefined;
-      const { lines, memory, transfer, returnTransfer } = await answer(
+      const { lines, memory, transfer, returnTransfer, reaction } = await answer(
         q,
         auto,
         job.signal,
@@ -306,7 +320,17 @@ function App() {
           },
         });
       }
-      if (voice) speak(lines.join("。"));
+      if (reaction && !voice) {
+        await wait(Math.min(800, db.delay));
+        if (!cancelled() && !call && availableReactions(db.reactions).includes(reaction))
+          add(q, {
+            text: "[表情包] " + reaction.name,
+            reactionId: reaction.id,
+            t: Date.now(),
+            replyTo: !auto ? source?.t : undefined,
+          });
+      }
+      if (voice) speak(lines);
     } catch (e) {
       if (!cancelled())
         errors.set(q, {
@@ -370,6 +394,7 @@ function App() {
     reverse: boolean,
     j?: number,
   ) {
+    const reaction = m.reactionId && db.reactions.items.find(r => r.id === m.reactionId);
     const mine = reverse !== !!m.me;
     return (
       <div key={m.t}>
@@ -405,6 +430,8 @@ function App() {
                 open("转账详情");
               }}
             />
+          ) : reaction ? (
+            <ReactionArt item={reaction} label={m.text} />
           ) : m.img ? (
             <button
               aria-label="查看图片"
@@ -448,7 +475,7 @@ function App() {
     <main className={"chatting stationery " + flags(l)} style={styles(l)}>
       <style>{customStyles(l.css)}</style>
       <article
-        inert={inPlayer}
+        inert={inPlayer || inCall}
         onPointerDown={(event) => {
           if (extras && !(event.target as Element).closest(".toolAnchor"))
             expand(false);
@@ -461,19 +488,6 @@ function App() {
         />
         <div className="pet" aria-hidden="true" />
         <header className="top">
-          <Avatar owner={0} size={46} onProfile={visit} />
-          <button
-            title="角色资料与主动消息"
-            className="who"
-            onClick={() => open("角色资料")}
-          >
-            <strong>{p.name}</strong>
-            <small>
-              <i />
-              {pending.has(p) ? "对方正在输入…" : "在线"}
-              <span className="demo">{!db.endpoint ? " · 演示" : ""}</span>
-            </small>
-          </button>
           <span className="spacer" />
           <Button
             title="语音通话"
@@ -514,20 +528,9 @@ function App() {
         <div className="compose">
           <div className="lace" />
           {emojis && (
-            <div className="emoji">
-              {Array.from(
-                "😀🥰😍😘😋😎😭🥺😤🤣🙃😳😴🤔🫣🤗💙💕🌊🌙🌷🌸🐱🐶🎧🍰✨👍",
-              ).map((x) => (
-                <button
-                  key={x}
-                  onClick={() =>
-                    write({ ...draft, [id]: (draft[id] || "") + x })
-                  }
-                >
-                  {x}
-                </button>
-              ))}
-            </div>
+            <ReactionTray insert={(x) =>
+              write({ ...draft, [id]: (draft[id] || "") + x })
+            } />
           )}
           <div className="entry">
             <div
@@ -668,7 +671,10 @@ function App() {
           chat={() => { open(""); requestAnimationFrame(() => input.current?.focus()); }}
         />
       )}
-      {panel && !inPlayer && (
+      {inCall && (
+        <Voice p={p} dictation={false} submit={send} close={() => open("")} />
+      )}
+      {panel && !inPlayer && !inCall && (
         <div
           className="shade"
           onMouseDown={(e) => {
@@ -887,18 +893,16 @@ function App() {
                 <Memories p={p} couple={panel === "情侣空间"} add={saveMemo} />
               )}
               {panel === "空间" && <Feed view={view} />}
-              {["语音通话", "语音输入"].includes(panel) && (
+              {panel === "语音输入" && (
                 <Voice
                   p={p}
-                  dictation={panel === "语音输入"}
+                  dictation
                   submit={(s) => {
-                    if (panel === "语音输入") {
-                      write({
-                        ...draft,
-                        [id]: [draft[id], s].filter(Boolean).join(" "),
-                      });
-                      open("");
-                    } else send(s);
+                    write({
+                      ...draft,
+                      [id]: [draft[id], s].filter(Boolean).join(" "),
+                    });
+                    open("");
                   }}
                   close={() => open("")}
                 />
@@ -1536,10 +1540,17 @@ function Voice({
     [text, type] = state(""),
     [mute, silence] = state(false);
   const rec = useRef<any>(null);
+  const [caption, setCaption] = state("");
+  const [help, showHelp] = state(false);
+  const [speaking, setSpeaking] = state(false);
+  const dialog = useRef<HTMLDivElement>(null);
+  const sentInCall = useRef(false);
+  const utterance = useRef<SpeechSynthesisUtterance | null>(null);
   useEffect(() => {
     if (!dictation) {
       call = p;
       callSession++;
+      dialog.current?.focus({ preventScroll: true });
     }
     const start = Date.now();
     const elapsed = () => Math.max(0, Math.floor((Date.now() - start) / 1000));
@@ -1553,17 +1564,42 @@ function Voice({
         save();
       }
       if (rec.current) {
-        rec.current.onresult = null;
+        rec.current.onresult = rec.current.onerror = rec.current.onend = null;
         rec.current.abort();
       }
+      utterance.current = null;
       window.speechSynthesis?.cancel();
       speak = () => {};
     };
   }, []);
-  speak = (s) => {
-    if (!mute && window.speechSynthesis) {
-      const u = new SpeechSynthesisUtterance(s);
+  function stopSpeaking() {
+    utterance.current = null;
+    setSpeaking(false);
+    window.speechSynthesis?.cancel();
+  }
+  function sendTurn(value: string) {
+    if (!value.trim()) return;
+    if (!dictation) {
+      stopSpeaking();
+      sentInCall.current = true;
+      setCaption("");
+      hint("");
+      showHelp(false);
+    }
+    submit(value);
+  }
+  speak = (lines) => {
+    setCaption(lines.join("\n"));
+    if (!mute && !listening && window.speechSynthesis) {
+      const u = new SpeechSynthesisUtterance(lines.join("。"));
       u.lang = "zh-CN";
+      utterance.current = u;
+      u.onstart = () => {
+        if (utterance.current === u) setSpeaking(true);
+      };
+      u.onend = u.onerror = () => {
+        if (utterance.current === u) setSpeaking(false);
+      };
       speechSynthesis.speak(u);
     }
   };
@@ -1572,16 +1608,21 @@ function Voice({
       rec.current.stop();
       return;
     }
-    window.speechSynthesis?.cancel();
-    const r = (rec.current = new Rec());
-    r.lang = "zh-CN";
-    r.onresult = (e: any) => {
-      submit(e.results[0][0].transcript);
-    };
-    r.onend = () => listen(false);
-    r.onerror = (e: any) =>
-      hint("识别失败（" + e.error + "），请检查权限或使用文字输入。");
+    stopSpeaking();
+    showHelp(false);
     try {
+      const r = (rec.current = new Rec());
+      r.lang = "zh-CN";
+      r.onresult = (e: any) => sendTurn(e.results[0][0].transcript);
+      r.onend = () => listen(false);
+      r.onerror = (e: any) =>
+        hint(
+          e.error === "no-speech"
+            ? "没有听清，请再说一次"
+            : e.error === "not-allowed"
+              ? "没有麦克风权限，可以用文字继续"
+              : "语音识别失败，请重试或使用文字输入",
+        );
       r.start();
       listen(true);
       hint("");
@@ -1589,41 +1630,164 @@ function Voice({
       hint("无法启动麦克风");
     }
   }
+  if (!dictation) {
+    const waiting = voiceRequest && pending.get(p) === voiceRequest;
+    const error = errors.get(p);
+    const status =
+      tip ||
+      (listening
+        ? "正在听你说…"
+        : waiting
+          ? "正在思考…"
+          : error && sentInCall.current
+            ? error.message
+            : caption);
+    const clockText =
+      (seconds >= 3600
+        ? String(Math.floor(seconds / 3600)).padStart(2, "0") + ":"
+        : "") + duration(seconds % 3600);
+    const wave = (
+      <span className="callWave" aria-hidden="true">
+        {[3, 7, 12, 6, 17, 10, 5, 9, 4].map((h, i) => (
+          <i key={i} style={{ height: h, animationDelay: -i * 0.19 + "s" }} />
+        ))}
+      </span>
+    );
+    return (
+      <div className="shade callStage">
+        <div
+          className="voiceCall"
+          role="dialog"
+          aria-label="语音通话"
+          aria-modal="true"
+          ref={dialog}
+          tabIndex={-1}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && help) showHelp(false);
+          }}
+        >
+          <div className="callLayout" onClick={() => showHelp(false)}>
+            <div className="callTitle">
+              <Phone size={16} />
+              语音通话
+              <button
+                type="button"
+                aria-label="通话说明"
+                aria-expanded={help}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  showHelp(!help);
+                }}
+              >
+                {help ? <X size={22} /> : <Info size={21} />}
+              </button>
+              {help && (
+                <p role="note">
+                  点「说话」说一句，停顿或点「结束」后，识别结果会自动发送。语音识别可能使用浏览器厂商的网络服务。
+                  <br />
+                  「朗读」控制对方回复的声音。文字和语音识别结果会进入聊天记录，挂断后保留通话时长。
+                </p>
+              )}
+            </div>
+            <div className="callIdentity" data-active={listening || speaking}>
+              <div className="callPortrait">
+                <Avatar owner={0} plain size={128} />
+                <i aria-hidden="true" />
+              </div>
+              <strong>{p.name}</strong>
+              <div className="callClock">
+                {wave}
+                <time>{clockText}</time>
+                {wave}
+              </div>
+            </div>
+            <div className="callCaption" role="status">
+              <div key={status || "idle"}>
+                {status ||
+                  (Rec
+                    ? "轻点麦克风，说句话吧"
+                    : "当前浏览器不支持语音识别，可用文字通话")}
+                {listening && <small>语音识别可能联网，识别后自动发送</small>}
+              </div>
+            </div>
+            <div className="callActions">
+              <button
+                type="button"
+                aria-label="切换朗读"
+                aria-pressed={!mute && !!window.speechSynthesis}
+                disabled={!window.speechSynthesis}
+                onClick={() => {
+                  stopSpeaking();
+                  silence(!mute);
+                }}
+              >
+                <span>
+                  {mute || !window.speechSynthesis ? <VolumeX /> : <Volume2 />}
+                </span>
+                {!window.speechSynthesis
+                  ? "不支持朗读"
+                  : mute
+                    ? "已静音"
+                    : "朗读"}
+              </button>
+              <button type="button" className="callEnd" onClick={close}>
+                <span>
+                  <Phone fill="currentColor" />
+                </span>
+                挂断
+              </button>
+              <button
+                type="button"
+                disabled={!Rec}
+                aria-pressed={listening}
+                aria-description="识别后自动发送，语音识别可能使用网络服务"
+                onClick={start}
+              >
+                <span>{Rec ? <Mic /> : <MicOff />}</span>
+                {listening ? "结束" : "说话"}
+              </button>
+            </div>
+            <form
+              className="callText"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!text.trim() || listening) return;
+                sendTurn(text);
+                type("");
+              }}
+            >
+              <input
+                aria-label="通话文字"
+                placeholder="文字输入…"
+                autoComplete="off"
+                value={text}
+                onChange={(e) => type(e.target.value)}
+              />
+              <button
+                type="submit"
+                disabled={!text.trim() || listening}
+                aria-label="发送文字"
+                title="发送文字"
+              >
+                <Send size={18} />
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="form player">
       <Avatar owner={0} plain size={90} />
       <strong>{p.name}</strong>
-      {!dictation && (
-        <>
-          <time>{duration(seconds)}</time>
-          <div>
-            {pending.has(p)
-              ? "正在思考…"
-              : errors.get(p)?.message || p.messages.at(-1)?.text}
-          </div>
-        </>
-      )}
       <p>
         {tip ||
           (!Rec
             ? "浏览器不支持语音识别，请使用文字输入。"
-            : "点麦克风说一句，识别后" +
-              (dictation ? "填入输入框。" : "自动发送。") +
-              "语音识别可能使用浏览器厂商的网络服务。")}
-        {!window.speechSynthesis && !dictation && "此设备不支持朗读。"}
+            : "点麦克风说一句，识别后填入输入框。语音识别可能使用浏览器厂商的网络服务。")}
       </p>
       <div className="row">
-        {!dictation && (
-          <Button
-            title="切换朗读"
-            click={() => {
-              window.speechSynthesis?.cancel();
-              silence(!mute);
-            }}
-          >
-            {mute ? <VolumeX /> : <Volume2 />}
-          </Button>
-        )}
         {Rec && (
           <button className="primary" onClick={start}>
             <Mic />

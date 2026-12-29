@@ -196,10 +196,9 @@ span.listenCover {
 .duet {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   flex-direction: column;
   gap: clamp(5px, 0.9cqh, 9px);
-  padding-bottom: clamp(13px, 2cqh, 18px);
 }
 .duetFaces .face {
   max-width: max(46px, 7cqh);
@@ -699,6 +698,7 @@ span.listenCover {
   .duet {
     grid-column: 1;
     grid-row: 2;
+    padding-bottom: 8px;
   }
   .heartLink {
     width: min(23cqw, 136px);

@@ -32,7 +32,9 @@ with sync_playwright() as w:
     p.wait_for_timeout(500)
     expect(p.locator(".identity")).to_have_count(0)
     assert not choices
-    his = p.locator(".top .avatarButton")
+    expect(p.locator("header.top .avatarButton, header.top .who")).to_have_count(0)
+    expect(p.locator("header.top button")).to_have_count(2)
+    his = p.locator(".log .msg:not(.mine) .avatarButton").first
     def open_profile(locator, name):
         before = len(choices)
         locator.tap()
@@ -41,8 +43,6 @@ with sync_playwright() as w:
         expect(p.locator(".profileRow",has_text="QQ 空间")).to_be_visible()
         assert len(choices)==before
     open_profile(his,"林屿")
-    do("返回")
-    open_profile(p.locator(".log .msg:not(.mine) .avatarButton").first,"林屿")
     p.locator(".profileRow",has_text="QQ 空间").click()
     expect(p.locator(".post")).to_contain_text("海风")
     do("关闭资料")
@@ -94,7 +94,7 @@ with sync_playwright() as w:
     d.goto(url+"ESE.html")
     desktop_choices=[]
     d.on("filechooser",lambda f:desktop_choices.append(f))
-    for selector,name in [(".top","林屿"),(".log .msg:not(.mine)","林屿"),(".msg.mine","小满")]:
+    for selector,name in [(".log .msg:not(.mine)","林屿"),(".msg.mine","小满")]:
         d.locator(selector+" .avatarButton").first.dblclick()
         expect(d.locator(".identity h2")).to_have_text(name)
         d.get_by_label("返回",exact=True).click()

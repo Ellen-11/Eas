@@ -710,7 +710,9 @@ export function usableRecords(d: Book, refs: number[]) {
   );
 }
 function portrait(rows: Message[], mine: boolean) {
-  const part = rows.filter((m) => !!m.me === mine && !m.img && !m.song);
+  const part = rows.filter(
+    (m) => !!m.me === mine && !m.img && !m.song && !m.reactionId,
+  );
   if (!part.length) return "";
   const tags = [
     [/喜欢|爱吃|爱听/, "喜好"],
@@ -1054,8 +1056,18 @@ export function contextFor(
     0,
     Math.floor((now - (recent.at(auto ? -1 : -2)?.t || now)) / 60000),
   );
+  const lore = b.lore.filter(
+    (x) =>
+      x.enabled &&
+      (!x.source || !blocked.has(x.source)) &&
+      (!x.keys.trim() ||
+        x.keys
+          .split(/[,，、\s]+/)
+          .some((k) => k && (query.includes(k) || (k === "莫利" && b.molly)))),
+  );
   return {
     picked,
+    lore,
     recent: recent.slice(-24),
     data: {
       角色: profile(d, "ai"),
@@ -1070,19 +1082,7 @@ export function contextFor(
         .filter((x) => !blocked.has(x.t))
         .slice(0, 6)
         .map((c) => c.text),
-      世界书: b.lore
-        .filter(
-          (x) =>
-            x.enabled &&
-            (!x.source || !blocked.has(x.source)) &&
-            (!x.keys.trim() ||
-              x.keys
-                .split(/[,，、\s]+/)
-                .some(
-                  (k) => k && (query.includes(k) || (k === "莫利" && b.molly)),
-                )),
-        )
-        .map((x) => [x.title, x.text]),
+      世界书: lore.map((x) => [x.title, x.text]),
       当地时间: dateLabel(now),
       距离上次交流分钟: elapsed,
       生活: life(b),

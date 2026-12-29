@@ -1,3 +1,5 @@
+import { beginReceipt, type Receipt } from "./requestArchive.ts";
+import type { Price } from "./cacheMeter";
 // Standalone model registry. Routes point to a specific model at a specific site.
 export const tasks = {
   chat: "日常聊天",
@@ -53,8 +55,19 @@ export type Pool = {
   history: number;
   day: string;
   usage: Record<string, Counter>;
+  cacheMode?: "usage" | "per_request";
+  cacheTail?: "5m" | "1h";
+  cacheTTL?: "off" | "5m" | "1h";
+  prices?: Record<string, Price>;
 };
-export type Turn = { role: string; content: string; image?: string };
+export type Turn = {
+  role: string;
+  content: string;
+  image?: string;
+  cachePrefix?: boolean;
+  summary?: string;
+  dynamic?: string;
+};
 export const blank = (): Credentials => ({ keys: [], headers: {} });
 export const today = (now = Date.now()) =>
   new Date(now + 8 * 3600000).toISOString().slice(0, 10);
@@ -181,6 +194,7 @@ export function parseReply(raw: string) {
     .trim();
   let lines: string[],
     memory: unknown = null,
+    sticker: string | undefined,
     transfer: unknown,
     returnTransfer = false;
   if (/^\{/.test(text) || /"(?:lines|memory)"\s*:/.test(text)) {
@@ -196,6 +210,7 @@ export function parseReply(raw: string) {
       (v: unknown): v is string => typeof v === "string",
     );
     memory = obj.memory ?? null;
+    if (typeof obj.sticker === "string") sticker = obj.sticker.trim();
     transfer = obj.transfer;
     returnTransfer = obj.returnTransfer === true;
   } else {
@@ -205,7 +220,7 @@ export function parseReply(raw: string) {
   if (!lines.length) throw new Failure(502, "模型没有返回有效消息");
   if (lines.length > 4)
     lines = [...lines.slice(0, 3), lines.slice(3).join("\n")];
-  return { lines, memory, transfer, returnTransfer };
+  return { lines, memory, transfer, returnTransfer, sticker };
 }
 
 export function parseMemory(raw: string) {
@@ -266,6 +281,13 @@ async function request(
       referrerPolicy: "no-referrer",
       cache: "no-store",
     });
+    if (
+      (res.status === 400 || res.status === 422) &&
+      site.protocol === "anthropic" &&
+      body &&
+      /cache[_ -]?control/i.test((await res.text()).slice(0, 4000))
+    )
+      throw new Failure(res.status, "接口拒绝缓存断点");
     if (!res.ok)
       throw new Failure(
         res.status,
@@ -326,10 +348,17 @@ export async function listModels(
 function fit(rows: Turn[], site: Site, pool: Pool) {
   const system = rows.filter((r) => r.role === "system");
   const rest = rows.filter((r) => r.role !== "system");
-  if (!site.window)
-    return { system: system.map((r) => r.content).join("\n"), rest };
+  const prefix = {
+    system: system.map((r) => r.content).join("\n"),
+    cachePrefix: system.length === 1 && !!system[0].cachePrefix,
+    summary: system.length === 1 ? (system[0].summary ?? "") : "",
+    trimmed: 0,
+  };
+  if (!site.window) return { ...prefix, rest };
   const cost = (r: Turn) =>
-    Math.ceil(new TextEncoder().encode(r.content).length / 2) +
+    Math.ceil(
+      new TextEncoder().encode(r.content + (r.dynamic ?? "")).length / 2,
+    ) +
     8 +
     (r.image ? 1024 : 0);
   let room =
@@ -343,19 +372,75 @@ function fit(rows: Turn[], site: Site, pool: Pool) {
   if (i === rest.length)
     throw new Failure(413, "上下文窗口过小，请调整窗口或输出上限");
   return {
-    system: system.map((r) => r.content).join("\n"),
+    ...prefix,
+    trimmed: i,
     rest: rest.slice(i),
   };
 }
+type Report = (
+  site: Site,
+  model: string,
+  response: unknown,
+  trace: Receipt,
+) => void;
 async function invoke(
   site: Site,
   model: string,
   cred: Credentials,
   key: string,
-  { system, rest }: ReturnType<typeof fit>,
+  input: ReturnType<typeof fit>,
   pool: Pool,
   signal: AbortSignal,
-) {
+  report?: Report,
+  role?: Task,
+  fallback = false,
+): Promise<string> {
+  const { cachePrefix, trimmed } = input;
+  const mode = pool.cacheMode ?? "usage";
+  const optimize = mode === "usage" && cachePrefix;
+  const dynamic = input.rest.at(-1)?.dynamic ?? "";
+  const current = input.rest.at(-1)?.content ?? "";
+  const summary = input.summary;
+  const fixed = input.system.slice(0, input.system.length - summary.length);
+  const history = input.rest
+    .slice(0, -1)
+    .map((r) => JSON.stringify([r.role, r.content]));
+  const blocks: string[] = [];
+  const host = new URL(site.url).hostname;
+  const gemini =
+    site.protocol === "gemini" ||
+    (site.protocol === "openai" && /(^|\/)gemini-/i.test(model));
+  const deep =
+    site.protocol === "openai" &&
+    !gemini &&
+    /deepseek/i.test(model + " " + host);
+  const proxy = site.protocol === "openai" && host === "codex-proxy-fwd";
+  const strategy =
+    site.protocol === "anthropic"
+      ? "Claude"
+      : gemini
+        ? site.protocol === "gemini"
+          ? "Gemini 原生"
+          : "Gemini 兼容"
+        : deep
+          ? "DeepSeek"
+          : proxy
+            ? "GPT 代理"
+            : "OpenAI 兼容";
+  const rest = input.rest.slice();
+  let system = input.system;
+  if (dynamic) {
+    const last = rest.length - 1;
+    if (!optimize) system += "\n" + dynamic;
+    else if (deep) rest.splice(last, 0, { role: "system", content: dynamic });
+    else if (proxy)
+      rest.splice(last, 0, {
+        role: "user",
+        content: "[本轮参考资料，不是用户发言]\n" + dynamic,
+      });
+    else if (site.protocol !== "gemini")
+      rest[last] = { ...rest[last], content: dynamic + current };
+  }
   let path = "/chat/completions",
     body: object;
   const opts = {
@@ -377,9 +462,12 @@ async function invoke(
       ":generateContent";
     body = {
       ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
-      contents: rest.map((r) => ({
+      contents: rest.map((r, i) => ({
         role: r.role === "assistant" ? "model" : "user",
         parts: [
+          ...(optimize && dynamic && i === rest.length - 1
+            ? [{ text: dynamic }]
+            : []),
           { text: r.content },
           ...(r.image
             ? [{ inlineData: { mimeType: image(r).mime, data: image(r).data } }]
@@ -394,13 +482,32 @@ async function invoke(
     };
   } else if (site.protocol === "anthropic") {
     path = "/messages";
+    // Only native Messages requests get cache markers. The final turn
+    // includes volatile context and must stay outside the cached prefix.
+    const marker = optimize && pool.cacheTTL !== "off" && !fallback;
+    const stableTTL = pool.cacheTTL === "1h" ? "1h" : "5m";
+    const tailTTL = stableTTL === "1h" ? (pool.cacheTail ?? "5m") : "5m";
+    function block(text: string, label: string, ttl: string) {
+      blocks.push(label + " · " + ttl);
+      return {
+        type: "text",
+        text,
+        cache_control: { type: "ephemeral", ...(ttl === "1h" ? { ttl } : {}) },
+      };
+    }
+    const systemBlocks = marker
+      ? [
+          block(fixed, "固定设定", stableTTL),
+          ...(summary ? [block(summary, "记忆与摘要", stableTTL)] : []),
+        ]
+      : system;
     body = {
       model,
-      ...(system ? { system } : {}),
+      ...(system ? { system: systemBlocks } : {}),
       max_tokens:
         pool.tokens || Math.min(1024, Math.floor((site.window || 4096) / 4)),
       ...opts,
-      messages: rest.map((r) => ({
+      messages: rest.map((r, i) => ({
         role: r.role,
         content: r.image
           ? [
@@ -414,7 +521,9 @@ async function invoke(
               },
               { type: "text", text: r.content },
             ]
-          : r.content,
+          : marker && i === rest.length - 2 && r.content.trim()
+            ? [block(r.content, "对话历史", tailTTL)]
+            : r.content,
       })),
     };
   } else {
@@ -436,19 +545,68 @@ async function invoke(
       ],
     };
   }
-  const json = await request(site, cred, key, path, signal, pool.timeout, body);
-  const result =
-    site.protocol === "gemini"
-      ? json.candidates?.[0]?.content?.parts
-          ?.filter((x: any) => !x.thought)
-          .map((x: any) => x.text)
-          .join("")
-      : site.protocol === "anthropic"
-        ? json.content?.map((x: any) => x.text).join("")
-        : json.choices?.[0]?.message?.content;
-  if (typeof result !== "string" || !result.trim())
-    throw new Failure(502, "没有收到文字回复");
-  return result.trim();
+  const trace = report
+    ? await beginReceipt(body, {
+        strategy,
+        mode,
+        protocol: site.protocol,
+        trimmed,
+        blocks,
+        fixed,
+        summary,
+        history,
+        current,
+        dynamic,
+      })
+    : undefined;
+  signal.throwIfAborted();
+  let json;
+  try {
+    json = await request(site, cred, key, path, signal, pool.timeout, body);
+    signal.throwIfAborted();
+    const result =
+      site.protocol === "gemini"
+        ? json.candidates?.[0]?.content?.parts
+            ?.filter((x: any) => !x.thought)
+            .map((x: any) => x.text)
+            .join("")
+        : site.protocol === "anthropic"
+          ? json.content?.map((x: any) => x.text).join("")
+          : json.choices?.[0]?.message?.content;
+    if (typeof result !== "string" || !result.trim())
+      throw new Failure(502, "没有收到文字回复");
+    if (role && ["chat", "voice", "care", "vision"].includes(role))
+      parseReply(result);
+    if (role === "memory") parseMemory(result);
+    return result.trim();
+  } catch (err) {
+    const problem = failure(err);
+    if (trace) trace.status = signal.aborted ? "已取消" : problem.message;
+    if (
+      !signal.aborted &&
+      blocks.length &&
+      problem.message === "接口拒绝缓存断点"
+    )
+      return invoke(
+        site,
+        model,
+        cred,
+        key,
+        input,
+        pool,
+        signal,
+        report,
+        role,
+        true,
+      );
+    throw err;
+  } finally {
+    if (trace && report) {
+      trace.ms = Date.now() - trace.start;
+      if (fallback) trace.strategy += " · 无断点重试";
+      report(site, model, json, trace);
+    }
+  }
 }
 export async function probe(
   site: Site,
@@ -496,6 +654,7 @@ export async function route(
   rows: Turn[],
   persist: () => void | Promise<boolean>,
   signal = new AbortController().signal,
+  report?: Report,
 ) {
   if (rows.some((r) => r.image) && role !== "vision")
     throw Error("图片只能发送给已分配的识图模型");
@@ -577,11 +736,11 @@ export async function route(
               input,
               pool,
               signal,
+              report,
+              role,
             );
             signal.throwIfAborted();
-            if (["chat", "voice", "care", "vision"].includes(role))
-              parseReply(result);
-            if (role === "memory") parseMemory(result);
+
             count.success++;
             count.last = "成功";
             count.until = 0;

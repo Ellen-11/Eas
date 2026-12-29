@@ -34,12 +34,13 @@ with sync_playwright() as w:
  close()
  p.locator('.song').click()
  p.wait_for_timeout(1450)
- ctime=p.locator('.player small').inner_text()
+ expect(p.locator('.duetTime time')).not_to_have_text('00:00')
+ ctime=p.locator('.duetTime time').inner_text()
  print('player',ctime)
  assert not ctime.startswith('00:00')
  a('播放或暂停');close()
- a('语音通话');fill('文字输入…','你好');c('确定')
- expect(t('在呢，小满')).to_be_visible()
+ a('语音通话');fill('文字输入…','你好');a('发送文字')
+ expect(p.locator('.callCaption')).to_contain_text('在呢，小满')
  a('挂断')
  a('更多');p.locator('.menu',has_text='API 与模型设置').click()
  a('添加站点');fill('例如 · 我的主站','测试接口');fill('https://api.example.com/v1','https://mock.test/v1')
@@ -50,7 +51,10 @@ with sync_playwright() as w:
  expect(t('又一条测试')).to_be_visible()
  send('记得吗')
  expect(p.locator('.bubble',has_text='又一条测试')).to_have_count(2)
- assert '测试记忆' in requests[-1]['messages'][0]['content']
+ # Unverified suggestions stay in live context, outside the stable prefix.
+ assert '测试记忆' not in requests[-1]['messages'][0]['content']
+ assert '测试记忆' in requests[-1]['messages'][-2]['content']
+ assert requests[-1]['messages'][-1]=={'role':'user','content':'记得吗'}
  print('model calls',len(requests),requests[0]['model']);assert len(requests)==2 and requests[0]['model']=='deepseek-chat'
  p.reload()
  a('更多');c('情侣空间');assert p.locator('[type=date]').input_value()=='2025-10-30'

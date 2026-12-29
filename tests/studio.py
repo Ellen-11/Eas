@@ -62,7 +62,9 @@ with sync_playwright() as w:
  await new Promise(r=>{let t=d.transaction('keyval','readwrite'),s=t.objectStore('keyval'),q=s.get('tide-duet')
  q.onsuccess=()=>{let v=q.result;let second=structuredClone(v.people[0]);second.name='迁移测试';second.messages=[{me:true,text:'历史记录',t:Date.now()}];v.people.push(second);delete v.look;s.put(v,'tide-v1');s.delete('tide-duet')};t.oncomplete=r})}""")
  p.reload()
- expect(p.locator('.who')).to_contain_text('迁移测试')
+ a('更多')
+ expect(p.locator('.peoplePair')).to_contain_text('迁移测试')
+ a('关闭')
  expect(p.locator('.bubble')).to_have_text('历史记录')
  assert not errors,errors
  print('Studio and migration passed')

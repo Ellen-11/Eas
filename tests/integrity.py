@@ -66,7 +66,7 @@ with sync_playwright() as w:
         p.on("pageerror", lambda error: errors.append(str(error)))
         p.route("https://mock.example/**", mock)
         p.goto(URL)
-        expect(p.locator(".who")).to_be_visible()
+        expect(p.locator("header.top")).to_be_visible()
         return p
 
     p = page()
@@ -110,7 +110,7 @@ with sync_playwright() as w:
     p.clock.pause_at(start + timedelta(seconds=30))
     button(p, "语音通话")
     p.get_by_placeholder("文字输入…").fill("挂断前发言")
-    button(p,"确定")
+    button(p,"发送文字")
     button(p,"挂断")
     p.clock.fast_forward(2000)
     expect(p.locator(".typing")).to_have_count(0)
