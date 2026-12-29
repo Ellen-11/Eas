@@ -1,0 +1,215 @@
+.stationery .remitCard {
+  display: block;
+  width: min(235px, 76%);
+  text-align: left;
+  overflow: hidden;
+  color: #fff;
+  background: linear-gradient(118deg, #df7661, #d96670);
+  box-shadow: 0 3px 9px #ac595424;
+  border: 1px solid #fff9;
+  border-radius: 5px 17px 17px;
+  font-size: 13px;
+}
+.stationery .mine .remitCard {
+  border-radius: 17px 5px 17px 17px;
+}
+.stationery .remitCard[data-status="received"] {
+  background: linear-gradient(115deg, #bb7569, #b96372);
+}
+.stationery .remitCard[data-status="returned"] {
+  background: linear-gradient(115deg, #957678, #806573);
+}
+.remitBody,
+.remitFoot,
+.remitFoot > span,
+.remitTo,
+.remitActions,
+.remitPresets,
+.remitAmount span {
+  display: flex;
+  align-items: center;
+}
+.remitBody {
+  position: relative;
+  gap: 12px;
+  padding: 14px;
+  overflow: hidden;
+}
+.remitBody::before,
+.remitBody::after {
+  content: "";
+  position: absolute;
+  border: 1px dashed #ffffff47;
+  border-radius: 50%;
+  width: 106px;
+  height: 106px;
+  right: -60px;
+  top: -52px;
+}
+.remitBody::after {
+  right: -49px;
+  top: -45px;
+}
+.remitBody > span:last-child {
+  min-width: 0;
+}
+.remitBody > span:last-child > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.remitBody strong,
+.remitDetail strong {
+  display: block;
+  font:
+    600 22px/1.3 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 2px;
+}
+.remitSeal {
+  border: 1.5px solid;
+  display: grid;
+  place-items: center;
+  position: relative;
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  flex: none;
+}
+.remitSeal svg:last-child {
+  position: absolute;
+  bottom: -2px;
+  right: -3px;
+}
+.remitFoot {
+  color: #935158;
+  background: #fff9f4;
+  justify-content: space-between;
+  padding: 7px 11px 7px 14px;
+  font-size: 12px;
+}
+.remitFoot > span {
+  gap: 3px;
+}
+.stationery .modal.remitModal {
+  width: min(360px, 94vw);
+  max-height: calc(var(--vh, 100dvh) - 20px);
+}
+.remitForm,
+.remitDetail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  color: var(--ink);
+  font-size: 14px;
+}
+.remitTo {
+  background: var(--pale);
+  border: 1px solid var(--linecolor);
+  border-radius: 16px;
+  padding: 12px;
+  gap: 12px;
+}
+.remitTo > div {
+  flex: 1;
+  min-width: 0;
+}
+.remitTo strong {
+  display: block;
+  font-size: 16px;
+}
+.remitTo svg,
+.remitDetail b {
+  color: var(--accent);
+}
+.remitForm label {
+  display: block;
+  font-weight: 500;
+}
+.remitAmount span {
+  gap: 8px;
+  margin-top: 5px;
+  font-size: 27px;
+  border-bottom: 1px solid var(--linecolor);
+}
+.stationery .modal .remitAmount input {
+  width: 100%;
+  font:
+    600 32px/1.4 system-ui,
+    sans-serif;
+  padding: 4px 0;
+  border: none;
+  background: none;
+}
+.remitAmount span:focus-within {
+  border-color: var(--accent);
+}
+.remitForm [role="alert"] {
+  color: #ae3d49;
+  font-size: 12px;
+}
+.remitPresets,
+.remitActions {
+  gap: 7px;
+}
+.remitPresets button {
+  min-height: 34px;
+  flex: 1;
+  border-radius: 11px;
+  background: var(--pale);
+  color: var(--deep);
+  font-size: 13px;
+  border: 1px solid transparent;
+}
+.remitPresets button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.stationery .modal .remitNote input {
+  display: block;
+  margin-top: 7px;
+  width: 100%;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--linecolor);
+  font-size: 16px;
+}
+.remitForm .primary,
+.remitActions button {
+  min-height: 44px;
+  flex: 1;
+  border-radius: 14px;
+}
+.remitForm > small,
+.remitDetail {
+  text-align: center;
+  line-height: 1.65;
+}
+.remitDetail {
+  justify-items: center;
+  gap: 9px;
+  margin-bottom: 14px;
+}
+.remitDetail strong {
+  font-size: 30px;
+}
+.remitActions {
+  width: 100%;
+  margin-block: 6px;
+}
+
+@media (max-width: 740px) {
+  .stationery .modal.remitModal {
+    width: 100%;
+  }
+}
+@media (max-width: 340px) {
+  .remitBody {
+    padding-inline: 10px;
+    gap: 8px;
+  }
+  .remitBody strong {
+    font-size: 20px;
+  }
+}

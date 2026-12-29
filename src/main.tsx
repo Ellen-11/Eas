@@ -1,3 +1,5 @@
+import { TransferCard, TransferDetail, TransferForm } from "./TransferCard";
+import { settle, transferText, type Transfer } from "./transfer";
 import { ModelPanel } from "./ModelPanel";
 import { cancelRoutes, hasBinding, baseUrl } from "./routing";
 import { RecordShot } from "./RecordShot";
@@ -22,6 +24,7 @@ import { restoreFonts } from "./fonts";
 import { useState as state, useRef, useEffect, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  ArrowLeftRight,
   ScanLine,
   ThumbsUp,
   FileText,
@@ -265,7 +268,7 @@ function App() {
       if (cancelled()) return;
       const source = q.messages.at(-1);
       const reason = auto ? care(db) : undefined;
-      const { lines, memory } = await answer(
+      const { lines, memory, transfer, returnTransfer } = await answer(
         q,
         auto,
         job.signal,
@@ -278,6 +281,16 @@ function App() {
         void separateMemory(source, job.signal).catch(() => {
           if (!job.signal.aborted) toast("独立记忆提取失败，聊天已保留");
         });
+      // Settle only the current burst after a successful, uncancelled reply.
+      if (!auto && !voice) {
+        for (let i = q.messages.length - 1; i >= 0 && q.messages[i].me; i--) {
+          const m = q.messages[i];
+          if (m.transfer)
+            settle(m, m === source && returnTransfer ? "returned" : "received");
+        }
+      }
+      if (transfer)
+        add(q, { t: Date.now(), text: transferText(transfer), transfer, replyTo: source?.t });
       for (const [index, text] of lines.entries()) {
         if (index)
           await wait(voice ? 100 : db.delay + Math.min(text.length * 30, 1200));
@@ -311,10 +324,10 @@ function App() {
       }
     }
   }
-  function send(s = draft[id] || "", img?: string) {
+  function send(s = draft[id] || "", img?: string, transfer?: Transfer) {
     const text = s.trim();
     if (!text) return;
-    if (!img && !call && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!transfer && !img && !call && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const plane = sendIcon.current?.querySelector("svg");
       plane?.getAnimations().forEach(a=>a.cancel());
       plane?.animate([
@@ -326,7 +339,7 @@ function App() {
         {transform:"translate(0,0)",opacity:1}
       ],{duration:375,easing:"ease-out"});
     }
-    if (!img && !call) {
+    if (!transfer && !img && !call) {
       write((d) => ({ ...d, [id]: "" }));
       toggle(false);
     }
@@ -334,7 +347,7 @@ function App() {
     if (!pending.has(p) || img || /^(请)?(忘掉|忘记|别再记着)/.test(text))
       imageQueue.clear();
     if (errors.has(p)) gatewayQueue.clear();
-    add(p, { text, img, me: true, t: Date.now() });
+    add(p, { text, img, transfer, me: true, t: Date.now() });
     reply(p);
   }
   function saveMemo(text: string, shared: boolean, source?: number) {
@@ -383,7 +396,16 @@ function App() {
           }
         >
           <Avatar owner={m.me ? -1 : id} size={43} onProfile={visit} />
-          {m.img ? (
+          {m.transfer ? (
+            <TransferCard
+              value={m.transfer}
+              mine={mine}
+              show={reverse ? undefined : () => {
+                choose(m);
+                open("转账详情");
+              }}
+            />
+          ) : m.img ? (
             <button
               aria-label="查看图片"
               className="photo"
@@ -579,6 +601,10 @@ function App() {
                     <Headphones />
                     一起听歌
                   </button>
+                  <button onClick={() => { expand(false); open("转账"); }}>
+                    <ArrowLeftRight />
+                    转账
+                  </button>
                   <button onClick={() => screenshot()}>
                     <ScanLine />
                     他的视角
@@ -653,7 +679,9 @@ function App() {
           <div
             className={
               "modal " +
-              (panel === "设置"
+              (panel === "转账" || panel === "转账详情"
+                ? "remitModal"
+                : panel === "设置"
                 ? "modelModal"
                 : panel === "他的视角"
                   ? "shotModal"
@@ -775,9 +803,31 @@ function App() {
                   }}
                 />
               )}
-              {panel === "这条消息" && chosen && (
+              {panel === "转账" && (
+                <TransferForm send={(transfer) => {
+                  open("");
+                  send(transferText(transfer), undefined, transfer);
+                }} />
+              )}
+              {(panel === "这条消息" || panel === "转账详情") && chosen && (
                 <>
-                  <p>{chosen.text}</p>
+                  {chosen.transfer ? (
+                    <TransferDetail
+                      message={chosen}
+                      busy={pending.has(p)}
+                      decide={(status) => {
+                        if (chosen.me && (status !== "returned" || pending.has(p))) return;
+                        if (!p.messages.includes(chosen) || !settle(chosen, status)) return;
+                        if (chosen.me) {
+                          gatewayQueue.delete(chosen.t);
+                          if (chosen === p.messages.at(-1) && !errors.get(p)?.auto) errors.delete(p);
+                        }
+                        save();
+                        open("");
+                        toast(status === "received" ? "已收款" : "已退回");
+                      }}
+                    />
+                  ) : <p>{chosen.text}</p>}
                   {chosen.care && <p>主动联系的缘由 · {chosen.care.label}</p>}
                   <button className="menu" onClick={() => screenshot(chosen)}>
                     <ScanLine />

@@ -180,7 +180,9 @@ export function parseReply(raw: string) {
     .replace(/^`{3}(?:json)?\s*|\s*`{3}$/gi, "")
     .trim();
   let lines: string[],
-    memory: unknown = null;
+    memory: unknown = null,
+    transfer: unknown,
+    returnTransfer = false;
   if (/^\{/.test(text) || /"(?:lines|memory)"\s*:/.test(text)) {
     let obj;
     try {
@@ -194,6 +196,8 @@ export function parseReply(raw: string) {
       (v: unknown): v is string => typeof v === "string",
     );
     memory = obj.memory ?? null;
+    transfer = obj.transfer;
+    returnTransfer = obj.returnTransfer === true;
   } else {
     lines = text.split(/\n+/);
   }
@@ -201,7 +205,7 @@ export function parseReply(raw: string) {
   if (!lines.length) throw new Failure(502, "模型没有返回有效消息");
   if (lines.length > 4)
     lines = [...lines.slice(0, 3), lines.slice(3).join("\n")];
-  return { lines, memory };
+  return { lines, memory, transfer, returnTransfer };
 }
 
 export function parseMemory(raw: string) {
