@@ -184,6 +184,7 @@ const palettes = {
 function ScoreColor({ field }: { field: keyof typeof palettes }) {
   const paper = field === "scoreBackground";
   const label = paper ? "背景颜色" : "字体颜色";
+  const groupLabel = paper ? label : "字体与音符颜色";
   const value = db.look[field];
   const [draft, setDraft] = useState<string>();
   const selected = value.toLowerCase();
@@ -194,9 +195,9 @@ function ScoreColor({ field }: { field: keyof typeof palettes }) {
     void save();
   }
   return (
-    <div className="scoreColor" role="group" aria-label={label}>
+    <div className="scoreColor" role="group" aria-label={groupLabel}>
       <div className="scoreColorHead">
-        <span>{label}</span>
+        <span>{groupLabel}</span>
         <input
           type="text"
           aria-label={label + "色号"}
