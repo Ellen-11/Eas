@@ -666,7 +666,6 @@ function App() {
           profile={visit}
           close={() => open("")}
           chat={() => { open(""); requestAnimationFrame(() => input.current?.focus()); }}
-          remember={(text) => saveMemo(text, true)}
         />
       )}
       {panel && !inPlayer && (

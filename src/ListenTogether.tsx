@@ -28,7 +28,6 @@ import {
 } from "lucide-react";
 import { Avatar } from "./avatar";
 import type { Person } from "./store";
-import { active } from "./mind";
 import { duration, parseLyrics, type Listening, type Track } from "./listening";
 import { DiscEditor } from "./DiscEditor";
 import { hearts, type HeartStyle } from "./hearts";
@@ -325,7 +324,6 @@ type PlayerProps = {
   profile: (n: number) => void;
   close: () => void;
   chat: () => void;
-  remember: (text: string) => void;
 };
 export function ListenTogether({
   music,
@@ -333,7 +331,6 @@ export function ListenTogether({
   profile,
   close,
   chat,
-  remember,
 }: PlayerProps) {
   const { audio, playing, current, toast } = music;
   const [sheet, setSheet] = useState<"queue" | "more" | null>(null);
@@ -358,10 +355,6 @@ export function ListenTogether({
   const Mode = modeIcons[music.mode];
   const total = Number.isFinite(audio.duration) ? audio.duration : 0;
   const pos = audio.currentTime;
-  const memory = "和" + person.name + "一起听了《" + current.name + "》";
-  const saved = person.notes.some(
-    (n) => n.shared && active(n) && n.text === memory,
-  );
   useEffect(() => {
     // Only repaint the open player, never the full chat on each timeupdate.
     const refresh = () => update((n) => n + 1);
@@ -491,16 +484,9 @@ export function ListenTogether({
                       : ""}
               </span>
             </button>
-            <button
-              aria-label={saved ? "已存入共同回忆" : "存为回忆"}
-              title="存为回忆"
-              aria-pressed={saved}
-              onClick={() =>
-                saved ? toast("已存入共同回忆") : remember(memory)
-              }
-            >
-              <Heart size={26} fill={saved ? "currentColor" : "none"} />
-            </button>
+            <span className="listenHeart" aria-hidden="true">
+              <Heart size={26} fill="currentColor" />
+            </span>
             <button aria-label="边听边聊" onClick={chat}>
               <MessageCircle size={25} />
             </button>

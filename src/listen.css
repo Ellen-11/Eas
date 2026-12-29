@@ -314,7 +314,11 @@ span.listenCover {
   color: var(--milk);
   letter-spacing: 0.3px;
 }
-.listenInfo button[aria-pressed="true"] {
+.listenHeart {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
   color: var(--rose);
 }
 .listenProgress,
