@@ -5,7 +5,9 @@ with sync_playwright() as w:
  p.set_default_timeout(5000)
  p.on('pageerror',lambda e:print(e))
  p.goto('http://127.0.0.1:3100/')
- p.wait_for_function("async()=>(await navigator.serviceWorker.getRegistration())?.active?.state==='activated'",timeout=15000)
+ p.wait_for_function("navigator.serviceWorker.controller?.state==='activated'",timeout=15000)
+ # Confirm the running page is controlled and the navigation is cached before going offline.
+ assert p.evaluate("async () => !!(await caches.match(location.href))")
  p.context.set_offline(True)
  p.reload()
  expect(p.locator(".song")).to_be_visible()

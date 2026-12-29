@@ -25,7 +25,11 @@ const prefix='tide:'+self.registration.scope
 const version=prefix+${JSON.stringify(version)}
 const files=${JSON.stringify(["./", "./index.html", "./manifest.webmanifest", "./icon.png", "./small.png", "./icon.svg", ...assets])}
 self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(c=>c.addAll(files))))
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(prefix+'./assets/')&&k!==version).map(k=>caches.delete(k))))))
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+ const keys=await caches.keys()
+ await Promise.all(keys.filter(k=>k.startsWith(prefix+'./assets/')&&k!==version).map(k=>caches.delete(k)))
+ await self.clients.claim()
+})()))
 self.addEventListener('notificationclick',e=>{
  e.notification.close()
  e.waitUntil((async()=>{
