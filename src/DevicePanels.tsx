@@ -1,3 +1,4 @@
+import { mobile } from "./platform";
 import { CallPreferences } from "./IncomingCall";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -37,7 +38,7 @@ export function DeviceLinks({ open }: { open: (target: string) => void }) {
   );
 }
 function issue(e: unknown) {
-  return e instanceof Error ? e.message : "操作失败，请检查浏览器设置";
+  return e instanceof Error ? e.message : "操作失败，请检查设备设置";
 }
 function Check({
   title,
@@ -85,7 +86,7 @@ export function NoticePanel({ open }: { open: (name: string) => void }) {
           onClick={() =>
             notifyCare(true)
               .then(() => say("已请求发送测试通知"))
-              .catch(() => say("无法弹出通知，请检查权限并使用网站安装版"))
+              .catch(() => say("请检查系统通知权限、横幅和免打扰设置"))
           }
         >
           发送测试通知
@@ -97,7 +98,7 @@ export function NoticePanel({ open }: { open: (name: string) => void }) {
           {minutes ? "空闲 " + minutes + " 分钟后主动联系" : "主动消息尚未开启"}
         </strong>
         <p>
-          开启通知后，网页在后台仍运行时也会检查主动消息，可能产生模型费用。系统挂起或关闭后无法定时唤醒。免打扰设置继续生效。
+          开启通知后，应用在后台仍运行时也会检查主动消息，可能产生模型费用。系统挂起或关闭后无法定时唤醒。免打扰设置继续生效。
         </p>
         <button className="soft" onClick={() => open("角色人设")}>
           设置主动消息间隔
@@ -107,8 +108,8 @@ export function NoticePanel({ open }: { open: (name: string) => void }) {
         </button>
       </div>
       <p>
-        请使用 HTTPS。iPhone 或 iPad
-        请先添加到主屏幕，再从图标打开并授权。是否显示横幅由系统决定。
+        {mobile ? "请在系统设置中允许 ESE 发送通知并显示横幅。" :
+          "请使用 HTTPS。iPhone 或 iPad 请先添加到主屏幕，再从图标打开并授权。是否显示横幅由系统决定。"}
       </p>
     </div>
   );
@@ -120,6 +121,10 @@ export function SpeechPanel({ tryCall }: { tryCall: () => void }) {
   const stop = useRef<() => void>(() => {});
   const [preview, playing] = useState(false);
   useEffect(() => {
+    if (mobile) {
+      void mobile.then(m => m.voices()).then(list).catch(() => say("系统音色列表不可用，可以尝试默认音色"));
+      return () => stop.current();
+    }
     const synth = window.speechSynthesis;
     const refresh = () => list(synth?.getVoices() ?? []);
     refresh();
@@ -264,7 +269,7 @@ export function SpeechPanel({ tryCall }: { tryCall: () => void }) {
           value={s.stt ? "api" : "os"}
           onChange={(e) => change({ stt: e.target.value === "api" })}
         >
-          <option value="os">浏览器识别</option>
+          <option value="os">{mobile ? "系统语音识别" : "浏览器识别"}</option>
           <option value="api">自定义转写接口</option>
         </select>
       </label>
@@ -295,12 +300,12 @@ export function SpeechPanel({ tryCall }: { tryCall: () => void }) {
           <p>
             {canRecord()
               ? "通话中点「说话」录音，点「结束」或满 60 秒后上传音频至 /audio/transcriptions。转写文字自动发送，不保留录音。"
-              : "当前环境无法录音，请使用支持麦克风的 HTTPS 浏览器。"}
+              : "当前环境无法录音，请检查麦克风权限或改用系统语音识别。"}
           </p>
         </>
       ) : (
         <p>
-          浏览器可能使用厂商的网络服务。通话中停顿后自动发送识别文字，普通语音输入只填入草稿。
+          语音识别可能使用设备厂商的网络服务。通话中停顿后自动发送识别文字，普通语音输入只填入草稿。
         </p>
       )}
       <p>
@@ -362,10 +367,14 @@ export function BackupPanel({ cancel }: { cancel: () => void }) {
     )
       return "";
     const file = await createBackup(password);
+    const name = "ESE-" + new Date().toISOString().replace(/[:.]/g, "-") + ".ese";
+    if (mobile) {
+      await (await mobile).saveBackup(file, name);
+      return "备份已保存到所选位置";
+    }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(file);
-    a.download =
-      "ESE-" + new Date().toISOString().replace(/[:.]/g, "-") + ".ese";
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     return "已生成备份，请确认文件已保存";
@@ -460,7 +469,7 @@ export function BackupPanel({ cancel }: { cancel: () => void }) {
             type="file"
             aria-label="选择备份文件"
             hidden
-            accept=".ese"
+            accept={mobile ? undefined : ".ese"}
             ref={picker}
             onChange={(e) => {
               const file = e.target.files?.[0];

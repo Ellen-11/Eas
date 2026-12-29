@@ -1,0 +1,7 @@
+# Offline bundle produced by npm run build
+/ESE-Motion.html linguist-generated=true
+# Third-party bubble themes, see src/bonbon/NOTICE.md
+/src/bonbon/** linguist-vendored=true
+
+/android/gradlew text eol=lf
+/android/gradlew.bat text eol=crlf

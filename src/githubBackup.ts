@@ -93,7 +93,7 @@ export async function configure(p: Plan) {
   channel?.postMessage("changed");
   plan = { ...p };
   nextTry = 0;
-  await tick();
+  await checkBackupDue();
 }
 export async function disableBackup() {
   reset();
@@ -193,7 +193,7 @@ async function run(p: Plan, scheduled: boolean) {
 export function uploadNow(p: Plan) {
   return run({ ...p }, false);
 }
-async function tick() {
+export async function checkBackupDue() {
   if (!initialized) await loadPlan();
   if (plan.hours && !busy && Date.now() >= nextTry) {
     last = lastSuccess(plan.repo);
@@ -201,7 +201,7 @@ async function tick() {
   }
 }
 export function startBackupTimer() {
-  const wake = () => void tick();
+  const wake = () => void checkBackupDue();
   wake();
   const timer = setInterval(wake, 60000);
   window.addEventListener("online", wake);

@@ -1,3 +1,4 @@
+import { mobile } from "./platform";
 import { baseUrl } from "./routing";
 
 const defaults = {
@@ -91,7 +92,8 @@ export function readAloud(
     ctrl.abort();
     if (audio) audio.pause();
     if (url) URL.revokeObjectURL(url);
-    if (!config.tts) window.speechSynthesis?.cancel();
+    if (!config.tts && mobile) void mobile.then(m => m.silenceVoice()).catch(() => {});
+    else if (!config.tts) window.speechSynthesis?.cancel();
     onActive(false);
   }
   function fail(e: unknown) {
@@ -100,6 +102,17 @@ export function readAloud(
     onError(speechError(e));
   }
   async function play() {
+    if (!config.tts && mobile) {
+      const device = await mobile;
+      if (ctrl.signal.aborted) return;
+      onActive(true);
+      await device.speak(text, config, ctrl.signal);
+      if (!ctrl.signal.aborted) {
+        ctrl.abort();
+        onActive(false);
+      }
+      return;
+    }
     if (!config.tts) {
       if (!window.speechSynthesis) throw Error("此设备不支持系统朗读");
       const u = new SpeechSynthesisUtterance(text);

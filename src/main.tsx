@@ -1,7 +1,8 @@
+import { mobile } from "./platform";
 import { IncomingCall, scheduleCall } from "./IncomingCall";
 import { DeviceLinks, BackupPanel, SpeechPanel, NoticePanel } from "./DevicePanels";
-import { startBackupTimer } from "./githubBackup";
-import { notices, notifyCare } from "./notifications";
+import { startBackupTimer, checkBackupDue } from "./githubBackup";
+import { notices, notifyCare, refreshPermission } from "./notifications";
 import { speech, canRecord, recordTurn, readAloud } from "./speech";
 import { cancelCoupleActivity, commitCoupleAction } from "./coupleActivity";
 import { CoupleFeed } from "./CoupleFeed";
@@ -169,6 +170,17 @@ let voiceRequest: AbortController | undefined;
 let speak = (lines: string[]) => {};
 function App() {
   useEffect(startBackupTimer, []);
+  useEffect(() => {
+    if (!mobile) return;
+    const subscription = mobile.then(device => {
+      void device.cleanExports().catch(() => {});
+      return device.onResume(() => {
+        void refreshPermission();
+        void checkBackupDue();
+      });
+    });
+    return () => { void subscription.then(listener => listener.remove()); };
+  }, []);
   const initialTime = useRef(db.people[0].messages.at(-1)?.t ?? 0);
   const sendIcon = useRef<HTMLButtonElement>(null);
   const album = useRef<HTMLInputElement>(null);
@@ -209,6 +221,23 @@ function App() {
     if (!name) setSideTarget("");
     setPanel(name);
   }
+  const androidBack = useEffectEvent(() => {
+    if (zoom) view("");
+    else if (profile !== null && !sideProfile) visit(null);
+    else if (sidePage) backToMenu();
+    else if (ringing || inCall) void mobile?.then(device => device.minimize());
+    else if (panel) open("");
+    else if (sidebar.drawer) sidebar.show(false);
+    else if (emojis || extras) {
+      toggle(false);
+      expand(false);
+    } else void mobile?.then(device => device.minimize());
+  });
+  useEffect(() => {
+    if (!mobile) return;
+    const listener = mobile.then(device => device.onBack(() => androidBack()));
+    return () => { void listener.then(handle => handle.remove()); };
+  }, []);
   function backToMenu() {
     if (sideProfile) visit(null);
     open("");
@@ -1756,8 +1785,8 @@ function Voice({
   const Rec =
     (window as any).SpeechRecognition ||
     (window as any).webkitSpeechRecognition;
-  const supported = speech.stt ? canRecord() : !!Rec;
-  const canSpeak = speech.tts || !!window.speechSynthesis;
+  const supported = speech.stt ? canRecord() : !!mobile || !!Rec;
+  const canSpeak = speech.tts || !!mobile || !!window.speechSynthesis;
   const [transcribing, convert] = state(false);
   const [seconds, tick] = state(0),
     [listening, listen] = state(false),
@@ -1845,6 +1874,47 @@ function Voice({
       });
       return;
     }
+    if (mobile) {
+      const ctrl = new AbortController();
+      let started = false;
+      const stop = () => {
+        if (!started) ctrl.abort();
+        else void mobile?.then(m => m.stopListening()).catch(() => {});
+      };
+      const timer = window.setTimeout(() => {
+        ctrl.abort();
+        stop();
+        listen(false);
+        hint("识别超时，请再试一次");
+      }, 60000);
+      rec.current = {
+        stop() {
+          stop();
+          if (!started) {
+            clearTimeout(timer);
+            listen(false);
+          }
+        },
+        abort() {
+          clearTimeout(timer);
+          ctrl.abort();
+          stop();
+        },
+      };
+      listen(true);
+      hint("");
+      void mobile.then(device =>
+        device.recognize(speech.language, ctrl.signal, () => { started = true; })
+      ).then(value => {
+        if (value && !ctrl.signal.aborted) sendTurn(value);
+      }).catch(e => {
+        if (!ctrl.signal.aborted) hint(e instanceof Error ? e.message : "无法识别语音，请重试");
+      }).finally(() => {
+        clearTimeout(timer);
+        if (!ctrl.signal.aborted) listen(false);
+      });
+      return;
+    }
     try {
       const r = (rec.current = new Rec());
       r.lang = speech.language;
@@ -1918,7 +1988,7 @@ function Voice({
               </button>
               {help && (
                 <p role="note">
-                  {speech.stt ? "点「说话」录音，点「结束」或满 60 秒后上传到转写接口，识别结果会自动发送。" : "点「说话」说一句，停顿或点「结束」后，识别结果会自动发送。语音识别可能使用浏览器厂商的网络服务。"}
+                  {speech.stt ? "点「说话」录音，点「结束」或满 60 秒后上传到转写接口，识别结果会自动发送。" : "点「说话」说一句，停顿或点「结束」后，识别结果会自动发送。语音识别可能使用设备厂商的网络服务。"}
                   <br />
                   「更多 → 语音设置」可更换音色。文字和语音识别结果会进入聊天记录，挂断后保留通话时长。
                 </p>
@@ -2020,7 +2090,7 @@ function Voice({
         {tip ||
           (transcribing ? "正在转写…" : !supported
             ? "浏览器不支持语音识别，请使用文字输入。"
-            : speech.stt ? "点说话录音，结束后上传到转写接口并填入草稿。" : "点麦克风说一句，识别后填入输入框。语音识别可能使用浏览器厂商的网络服务。")}
+            : speech.stt ? "点说话录音，结束后上传到转写接口并填入草稿。" : "点麦克风说一句，识别后填入输入框。语音识别可能使用设备厂商的网络服务。")}
       </p>
       <div className="row">
         {supported && (
@@ -2054,6 +2124,7 @@ function Voice({
   );
 }
 init()
+  .then(refreshPermission)
   .then(restoreFonts)
   .then(() =>
     createRoot(document.getElementById("root")!).render(
@@ -2064,7 +2135,7 @@ init()
   );
 
 if (
-  import.meta.env.PROD &&
+  !mobile && import.meta.env.PROD &&
   "serviceWorker" in navigator &&
   document.querySelector("link[rel=manifest]")
 ) {
