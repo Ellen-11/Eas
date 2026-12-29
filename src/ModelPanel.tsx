@@ -1,4 +1,5 @@
 import { CachePanel } from "./CachePanel";
+import { useBackStep, useBackTabs } from "./androidBack";
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import {
   LibraryBig,
@@ -472,6 +473,7 @@ function LaneList({
           <div className="modLine">
             <button
               aria-label="拖动排序"
+              data-drag=""
               className="dragGrip"
               onPointerDown={(e) => {
                 drag.current = i;
@@ -801,10 +803,11 @@ export function ModelPanel({
 }) {
   const [pool, set] = useState(() => structuredClone(db.pool)),
     [delay, setDelay] = useState(db.delay);
-  const [tab, pick] = useState(0),
+  const [tab, pick] = useBackTabs<number>(0),
     [editing, edit] = useState<Site>(),
     [issue, hint] = useState("");
   const [creds] = useState(() => new Map(vault));
+  useBackStep(!!editing, () => edit(undefined));
   const main = chainFor(pool, "chat")[0];
   function update(part: Partial<Pool>) {
     set({ ...pool, ...part });

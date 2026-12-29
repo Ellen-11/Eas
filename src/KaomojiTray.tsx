@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useBackStep } from "./androidBack";
 import { Plus, Trash2 } from "lucide-react";
 import { db, save } from "./store";
 import type { Kaomoji } from "./reactions";
@@ -10,6 +11,10 @@ export function KaomojiTray({ insert }: { insert: (text: string) => void }) {
   const [text, setText] = useState("");
   const [mood, setMood] = useState("");
   const [error, setError] = useState("");
+  useBackStep(!!editing || manage, () => {
+    if (editing) setEditing(undefined);
+    else setManage(false);
+  }, "tray");
 
   function edit(item: Kaomoji) {
     setEditing(item);

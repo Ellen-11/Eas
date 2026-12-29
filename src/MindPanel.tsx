@@ -1,4 +1,5 @@
 import { useState as state, type ReactNode } from "react";
+import { useBackStep, useBackTabs } from "./androidBack";
 import {
   BookHeart,
   Heart,
@@ -251,6 +252,12 @@ function Persona({ tab }: { tab: number }) {
   });
   const [current, select] = state<Lore>();
   const [creating, create] = state(false);
+  function closeLore() {
+    create(false);
+    select(undefined);
+    edit({ title: "", keys: "", text: "", auto: false, enabled: true });
+  }
+  useBackStep(!!current || creating, closeLore);
   function switchRole(r: Role) {
     change(r);
     set(structuredClone(profile(db, r)));
@@ -365,36 +372,14 @@ function Persona({ tab }: { tab: number }) {
                   };
                   if (current) Object.assign(current, data);
                   else b.lore.unshift(data);
-                  edit({
-                    title: "",
-                    keys: "",
-                    text: "",
-                    auto: false,
-                    enabled: true,
-                  });
-                  select(undefined);
-                  create(false);
+                  closeLore();
                   save();
                 }}
               >
                 {current ? "保存条目" : "添加条目"}
               </button>
               {(current || creating) && (
-                <button
-                  onClick={() => {
-                    create(false);
-                    select(undefined);
-                    edit({
-                      title: "",
-                      keys: "",
-                      text: "",
-                      auto: false,
-                      enabled: true,
-                    });
-                  }}
-                >
-                  取消
-                </button>
+                <button onClick={closeLore}>取消</button>
               )}
             </div>
           </div>
@@ -606,6 +591,12 @@ function Facts({
     [original, select] = state<Fact>(),
     [message, notify] = state("");
   const layerList = Object.keys(layers) as Layer[];
+  function cancelEdit() {
+    edit(undefined);
+    select(undefined);
+    notify("");
+  }
+  useBackStep(!!editing, cancelEdit);
   const rows = p.notes
     .filter((n) =>
       tab === 0
@@ -690,15 +681,7 @@ function Facts({
         >
           保存记忆
         </button>
-        <button
-          onClick={() => {
-            edit(undefined);
-            select(undefined);
-            notify("");
-          }}
-        >
-          取消
-        </button>
+        <button onClick={cancelEdit}>取消</button>
         {message && <small>{message}</small>}
       </>
     );
@@ -1041,6 +1024,12 @@ function Journal({
     [msg, notice] = state(""),
     [busy, loading] = state(false);
   const now = when === ymd() ? Date.now() : Date.parse(when + "T12:00:00");
+  function closeEntry() {
+    if (busy) return;
+    pick(undefined);
+    notice("");
+  }
+  useBackStep(!!activeEntry, closeEntry);
   function preview(entry: Entry) {
     pick(entry);
     edit(entry.text);
@@ -1127,13 +1116,7 @@ function Journal({
           <strong>
             {activeEntry.period} · {activeEntry.kind}
           </strong>
-          <button
-            disabled={busy}
-            onClick={() => {
-              pick(undefined);
-              notice("");
-            }}
-          >
+          <button disabled={busy} onClick={closeEntry}>
             返回目录
           </button>
         </div>
@@ -1271,14 +1254,9 @@ export function MindPanel({
   p: Person;
   open: (s: string) => void;
 }) {
-  const initialPage = Math.max(
-    0,
-    pages.findIndex((page) => page.tabs.includes(initialTab)),
-  );
-  const [page, choose] = state(initialPage),
-    [tab, select] = state(
-      Math.max(0, pages[initialPage].tabs.indexOf(initialTab)),
-    );
+  const [section, choose] = useBackTabs(initialTab || pages[0].tabs[0]);
+  const page = Math.max(0, pages.findIndex((p) => p.tabs.includes(section)));
+  const tab = Math.max(0, pages[page].tabs.indexOf(section));
   const b = db.mind;
   return (
     <div className="mindPanel">
@@ -1289,17 +1267,14 @@ export function MindPanel({
               <button
                 key={name}
                 aria-pressed={page === i}
-                onClick={() => {
-                  choose(i);
-                  select(0);
-                }}
+                onClick={() => choose(pages[i].tabs[0])}
               >
                 <Icon size={19} />
                 {name}
               </button>
             ))}
           </div>
-          <Tabs options={pages[page].tabs} index={tab} pick={select} />
+          <Tabs options={pages[page].tabs} index={tab} pick={(i) => choose(pages[page].tabs[i])} />
         </div>
       )}
       <section className="mindBody form" key={page + "-" + tab}>

@@ -1,4 +1,5 @@
 import { paperClass } from "./looks";
+import { useBackStep } from "./androidBack";
 import {
   useState,
   useEffect,
@@ -103,6 +104,15 @@ export function RecordShot({ p, start, renderLine }: Props) {
   const [error, issue] = useState("");
   const [png, setPNG] = useState<Blob>();
   const [url, setURL] = useState("");
+  useBackStep(!!png || edit || voice, () => {
+    if (busy) return;
+    if (png) setPNG(undefined);
+    else if (edit) setEdit(false);
+    else {
+      reset();
+      switchTab(false);
+    }
+  });
   const canvas = useRef<HTMLDivElement>(null),
     scroll = useRef<HTMLDivElement>(null);
   const rows: Item[] = voice ? calls : chats;

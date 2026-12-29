@@ -80,6 +80,7 @@ export function DiscEditor({
       <div className="discPreview">
         <div
           className="wax"
+          data-drag=""
           data-full={full}
           tabIndex={0}
           aria-label="拖动或使用方向键调整图片"

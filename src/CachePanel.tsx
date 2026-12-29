@@ -1,5 +1,6 @@
 import { LocalLayers, PreviewToggle, ReceiptInfo } from "./CacheDetails";
 import { useEffect, useState } from "react";
+import { useBackTabs } from "./androidBack";
 import { db } from "./store";
 import { today, type Pool } from "./routing";
 import {
@@ -29,7 +30,7 @@ export function CachePanel({
   pool: Pool;
   update: (part: Partial<Pool>) => void;
 }) {
-  const [page, show] = useState(0);
+  const [page, show] = useBackTabs<number>(0);
   const [, updatePreviews] = useState(0);
   const [day, setDay] = useState(() => today());
   const [week, setWeek] = useState(false);

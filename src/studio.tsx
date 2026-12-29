@@ -1,4 +1,5 @@
 import { Avatar } from "./avatar";
+import { useBackTabs } from "./androidBack";
 import { Bubble, BubbleGallery } from "./bubbles";
 import { useState } from "react";
 import {
@@ -56,7 +57,7 @@ function download(data: string, name: string) {
 }
 export function Studio() {
   const l = db.look;
-  const [tab, change] = useState("主题"),
+  const [tab, change] = useBackTabs<string>("主题"),
     [slot, choose] = useState<Slot>("wall"),
     [name, setName] = useState(""),
     [msg, notify] = useState("");

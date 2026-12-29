@@ -1,4 +1,5 @@
 import { mobile } from "./platform";
+import { stepBack, useAndroidBack, useBackStep } from "./androidBack";
 import { IncomingCall, scheduleCall } from "./IncomingCall";
 import { DeviceLinks, BackupPanel, SpeechPanel, NoticePanel } from "./DevicePanels";
 import { startBackupTimer, checkBackupDue } from "./githubBackup";
@@ -32,7 +33,7 @@ import {
 import { Avatar, AvatarPicker, AvatarField } from "./avatar";
 import { Bubble } from "./bubbles";
 import { restoreFonts } from "./fonts";
-import { useState as state, useRef, useEffect, useEffectEvent, type ReactNode } from "react";
+import { Activity, useState as state, useRef, useEffect, useEffectEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowLeftRight,
@@ -188,7 +189,7 @@ function App() {
     refresh = () => update((n) => n + 1);
   subscribe(refresh);
   const id = 0;
-  const [panel, setPanel] = state(""),
+  const [panels, setPanels] = state<string[]>([]),
     [sideTarget, setSideTarget] = state(""),
     [profile, visit] = state<number | null>(null),
     [mindTab, setMindTab] = state(""),
@@ -209,6 +210,7 @@ function App() {
   const l = db.look;
   const music = useListening(toast);
   const sidebar = useSidebar();
+  const panel = panels.at(-1) ?? "";
   const menuOwner = panel === "角色中心" ? 0 : -1;
   const inPlayer = panel === "一起听歌";
   const ringing = panel === "语音来电" || panel === "体验来电";
@@ -219,25 +221,41 @@ function App() {
   const sidePage = sideProfile || (!!sideTarget && !!panel && !inPlayer && !inCall);
   function open(name: string) {
     if (!name) setSideTarget("");
-    setPanel(name);
+    setPanels(name ? [name] : []);
   }
-  const androidBack = useEffectEvent(() => {
-    if (zoom) view("");
-    else if (profile !== null && !sideProfile) visit(null);
-    else if (sidePage) backToMenu();
-    else if (ringing || inCall) void mobile?.then(device => device.minimize());
-    else if (panel) open("");
-    else if (sidebar.drawer) sidebar.show(false);
-    else if (emojis || extras) {
-      toggle(false);
+  function openChild(name: string) {
+    if (mobile) setPanels([...panels, name]);
+    else open(name);
+  }
+  function dismissTools(event: { target: EventTarget }) {
+    if (extras && !(event.target as Element).closest(".toolAnchor"))
       expand(false);
-    } else void mobile?.then(device => device.minimize());
+  }
+  useAndroidBack(() => {
+    if (zoom) return view("");
+    if (profile !== null) {
+      if (stepBack("profile")) return;
+      if (sideProfile) backToMenu();
+      else visit(null);
+      return;
+    }
+    if (ringing || inCall) {
+      stepBack("call");
+      return;
+    }
+    if (panel) {
+      if (stepBack("panel")) return;
+      if (panels.length > 1) setPanels(panels.slice(0, -1));
+      else if (sideTarget) backToMenu();
+      else open("");
+      return;
+    }
+    if (sidebar.drawer) {
+      if (!stepBack("drawer")) sidebar.show(false);
+    } else if (extras) expand(false);
+    else if (emojis && !stepBack("tray")) toggle(false);
+    // An idle chat is the root. Back never backgrounds the app or ends a call.
   });
-  useEffect(() => {
-    if (!mobile) return;
-    const listener = mobile.then(device => device.onBack(() => androidBack()));
-    return () => { void listener.then(handle => handle.remove()); };
-  }, []);
   function backToMenu() {
     if (sideProfile) visit(null);
     open("");
@@ -531,10 +549,11 @@ function App() {
     save();
     toast(shared ? "已加入共同回忆" : "已加入长期记忆");
   }
-  function screenshot(start?: Message) {
+  function screenshot(start?: Message, nested = false) {
     setShotStart(start);
     expand(false);
-    open("他的视角");
+    if (nested) openChild("他的视角");
+    else open("他的视角");
   }
   function navigate(target: string) {
     expand(false);
@@ -663,7 +682,7 @@ function App() {
           profile={(owner) => {
             sidebar.setDrawer(false);
             expand(false);
-            setPanel("");
+            setPanels([]);
             setSideTarget(owner === -1 ? "我的资料" : "角色资料");
             visit(owner);
           }}
@@ -672,10 +691,8 @@ function App() {
       <article
         inert={inPlayer || inCall || ringing || sidebar.drawer || sidePage}
         style={sidePage ? { display: "none" } : undefined}
-        onPointerDown={(event) => {
-          if (extras && !(event.target as Element).closest(".toolAnchor"))
-            expand(false);
-        }}
+        onPointerDown={mobile ? undefined : dismissTools}
+        onClickCapture={mobile ? dismissTools : undefined}
       >
         <div className={paperClass(l.wall)} />
         <div className="pet" aria-hidden="true" />
@@ -898,7 +915,8 @@ function App() {
         <Voice p={p} dictation={false} submit={send} close={() => open("")}
           onConnected={incoming ? () => void reply(p, true) : undefined} />
       )}
-      {panel && !inPlayer && !inCall && !ringing && (
+      {!inPlayer && !inCall && !ringing && panels.map((panel, index) => (
+        <Activity key={panel + sideTarget} mode={index === panels.length - 1 ? "visible" : "hidden"}>
         <div
           className={sidePage ? "sideHost" : "shade"}
           onMouseDown={(e) => {
@@ -920,7 +938,6 @@ function App() {
                       ? "mindModal"
                       : "")
             }
-            key={panel + sideTarget}
             role={sidePage ? "region" : "dialog"}
             aria-label={sidePage ? sideTarget : undefined}
           >
@@ -1017,7 +1034,7 @@ function App() {
                       });
                       open("");
                       requestAnimationFrame(() => input.current?.focus());
-                    } else open(target);
+                    } else openChild(target);
                   }}
                 />
               )}
@@ -1030,7 +1047,7 @@ function App() {
               )}
               {panel === "聊天记录" && (
                 <Records
-                  screenshot={() => screenshot()}
+                  screenshot={() => screenshot(undefined, true)}
                   p={p}
                   jump={(i) => {
                     open("");
@@ -1075,7 +1092,7 @@ function App() {
                   ) : <p>{chosen.text}</p>}
                   {!chosen.me && db.noteMode !== "hidden" && <MessageNote message={chosen} />}
                   {chosen.care && <p>主动联系的缘由 · {chosen.care.label}</p>}
-                  <button className="menu" onClick={() => screenshot(chosen)}>
+                  <button className="menu" onClick={() => screenshot(chosen, true)}>
                     <ScanLine />
                     从这里截取他的视角
                   </button>
@@ -1121,14 +1138,14 @@ function App() {
               )}
               {panel === "数据备份" && <BackupPanel cancel={stopReplies} />}
               {panel === "AI 思考链" && <NoteSettings />}
-              {panel === "消息通知" && <NoticePanel open={navigate} />}
+              {panel === "消息通知" && <NoticePanel open={openChild} />}
               {panel === "语音设置" && <SpeechPanel tryCall={() => invite(true)} />}
               {panel === "美化中心" && <Studio />}
               {panel === "设置" && (
                 <ModelPanel
                   close={() => open("")}
                   beforeSave={stopReplies}
-                  legacy={() => open("旧版网关连接")}
+                  legacy={() => openChild("旧版网关连接")}
                 />
               )}
               {panel === "旧版网关连接" && (
@@ -1161,7 +1178,8 @@ function App() {
             </section>
           </div>
         </div>
-      )}
+        </Activity>
+      ))}
       {profile !== null && (
         <ProfilePage
           key={profile}
@@ -1796,6 +1814,7 @@ function Voice({
   const rec = useRef<any>(null);
   const [caption, setCaption] = state("");
   const [help, showHelp] = state(false);
+  useBackStep(help, () => showHelp(false), "call");
   const [speaking, setSpeaking] = state(false);
   const dialog = useRef<HTMLDivElement>(null);
   const sentInCall = useRef(false);
@@ -2192,6 +2211,7 @@ function ProfilePage({
   const count = db.posts.filter((m) => m.id === owner).length;
   const list = useRef<HTMLDivElement>(null);
   const back = () => (page === "个人资料" ? close() : setPage("个人资料"));
+  useBackStep(page !== "个人资料", back, "profile");
   useEffect(() => {
     list.current?.scrollTo(0, 0);
   }, [page]);

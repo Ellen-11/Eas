@@ -1,4 +1,5 @@
 import { mobile } from "./platform";
+import { useBackStep } from "./androidBack";
 import { CallPreferences } from "./IncomingCall";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -408,6 +409,12 @@ export function BackupPanel({ cancel }: { cancel: () => void }) {
     return "已恢复，正在刷新";
   }
   const blocked = busy || gh.busy;
+  useBackStep(cloud, () => {
+    if (!busy) {
+      switchTab(false);
+      say("");
+    }
+  });
   return (
     <div className="form device">
       <div className="deviceSwitch">

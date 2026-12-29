@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useBackStep } from "./androidBack";
 import {
   BookHeart,
   BookOpen,
@@ -146,6 +147,7 @@ export function Sidebar({
   profile,
 }: SidebarProps) {
   const [draft, setDraft] = useState<typeof db.sidePaper>();
+  useBackStep(!!draft && drawer, () => setDraft(undefined), "drawer");
   const [reading, setReading] = useState(false);
   const [error, setError] = useState("");
   const paper = draft ?? db.sidePaper;

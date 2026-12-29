@@ -1,4 +1,5 @@
 import { KaomojiTray } from "./KaomojiTray";
+import { useBackStep } from "./androidBack";
 import { useRef, useState } from "react";
 import { ChevronLeft, ImagePlus, Trash2 } from "lucide-react";
 import { uid } from "./routing";
@@ -44,6 +45,14 @@ export function ReactionTray({
   const activeLibrary = stickers ? library : db.kaomoji;
   const items = library.items.filter((r) => !r.removed);
   const adding = !!selected && !items.includes(selected);
+  useBackStep(stickers, () => {
+    if (selected) edit();
+    else if (manage) setManage(false);
+    else if (!busy) {
+      showStickers(false);
+      report("");
+    }
+  }, "tray");
   function edit(item?: Reaction) {
     select(item);
     rename(item?.name ?? "");

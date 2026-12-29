@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useBackStep } from "./androidBack";
 import {
   AudioLines,
   Check,
@@ -375,6 +376,7 @@ export function ListenTogether({
     else if (lyrics) showLyrics(false);
     else close();
   }
+  useBackStep(!!editing || !!previewHeart || !!sheet || lyrics, dismiss);
   const lyricTarget = useRef<Track | null>(null);
   const importLrc = () => {
     lyricTarget.current = current;

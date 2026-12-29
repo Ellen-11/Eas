@@ -13,7 +13,6 @@ const Documents = registerPlugin<{
 }>("BackupDocument");
 export const onBack = (handler: () => void) =>
   App.addListener("backButton", handler);
-export const minimize = () => App.minimizeApp();
 
 const channelId = "ese-care";
 export async function allowNotifications(request = false) {
