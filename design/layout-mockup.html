@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>ESE 排版优化示意稿</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --accent: #337cc6;
+    --deep: #234b74;
+    --ink: #1f3b59;
+    --muted: #68829d;
+    --line: rgba(51, 124, 198, .14);
+  }
+  html, body { height: 100%; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: var(--ink);
+    overflow: hidden;
+    background: #e8f4fe;
+  }
+  svg.ic { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+  .icon-btn { width: 34px; height: 34px; border-radius: 10px; color: #436888; }
+  .icon-btn:hover { background: rgba(51,124,198,.1); color: #1b6ec2; }
+  .sp { flex: 1; }
+  .face { width: 44px; height: 44px; border-radius: 50%; background-image: url("../src/faces.webp"); background-size: 300% 300%; background-position: 0% 0%; box-shadow: 0 0 0 2px #fff; flex: none; }
+  .face.me { background-position: 50% 100%; }
+
+  /* App shell: left sidebar + main stage */
+  .app { display: flex; height: 100vh; height: 100dvh; position: relative; overflow: hidden; background: linear-gradient(155deg, #fff, #eef8ff 65%, #d9eefc); }
+
+  /* Left sidebar (wide screen: pinned column; narrow screen: drawer from left) */
+  .side {
+    position: relative; width: 280px; flex: none; height: 100%; z-index: 40;
+    display: flex; flex-direction: column;
+    background: linear-gradient(170deg, rgba(255,255,255,.95) 0%, rgba(240,248,255,.96) 58%, rgba(224,240,253,.97) 100%);
+    border-right: 1px solid var(--line);
+    transition: margin-left .28s cubic-bezier(.2,.75,.26,1), transform .28s cubic-bezier(.2,.75,.26,1);
+    overflow: hidden;
+  }
+  .app.side-closed .side { margin-left: -280px; }
+  .side-banner {
+    position: relative; height: 132px; flex: none;
+    background: url("../src/side-sea.webp") right bottom / cover no-repeat, #eef8ff;
+    border-bottom: 1px solid var(--line);
+    display: flex; align-items: flex-start; gap: 14px; padding: 26px 24px;
+  }
+  .pair-person { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: #1f4266; }
+  .side-heart { color: #4d92d6; margin-top: 16px; font-size: 15px; }
+  .side-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: rgba(51,124,198,.07); margin: 12px 14px 4px; padding: 3px; border-radius: 11px; }
+  .side-tabs button { font-size: 12.5px; padding: 7px 0; border-radius: 8px; color: var(--muted); }
+  .side-tabs button.on { background: #fff; color: var(--deep); font-weight: 600; box-shadow: 0 1px 4px rgba(30,80,120,.08); }
+  .side-scroll { flex: 1; overflow-y: auto; padding: 4px 14px; scrollbar-width: none; }
+  .grp-title { font-size: 11.5px; color: #7890a9; font-weight: 600; margin: 14px 8px 7px; letter-spacing: .06em; }
+  .s-row { width: 100%; justify-content: flex-start; height: 38px; padding: 0 12px; border-radius: 10px; font-size: 13.5px; color: #315474; margin-bottom: 2px; gap: 10px; text-align: left; }
+  .s-row:hover { background: rgba(51,124,198,.06); }
+  .s-row.active { background: rgba(51,124,198,.13); color: #1b5b9c; font-weight: 600; }
+  .s-ico { width: 17px; color: #5283b3; font-size: 14px; text-align: center; }
+  .s-row .chev { margin-left: auto; color: #8ea9c4; font-size: 14px; }
+  .s-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 4px; }
+  .s-tile { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 10.5px; color: #416686; padding: 8px 0; border-radius: 10px; background: rgba(255,255,255,.7); border: 1px solid rgba(51,124,198,.08); }
+  .s-tile b { color: var(--accent); font-weight: 400; font-size: 16px; }
+  .side-foot { border-top: 1px solid var(--line); padding: 10px 8px; display: grid; grid-template-columns: repeat(4,1fr); }
+  .side-foot button { flex-direction: column; gap: 3px; font-size: 10.5px; color: #5e7b98; padding: 4px 0; }
+  .side-foot b { font-weight: 400; font-size: 16px; }
+
+  /* Main chat stage */
+  .chat-wrap { flex: 1; min-width: 0; height: 100%; position: relative; transition: transform .28s cubic-bezier(.2,.75,.26,1); }
+  .chat { height: 100%; position: relative; overflow: hidden; background: linear-gradient(180deg, #eef7ff 0%, #f5faff 45%, #e6f3fe 100%); }
+  .chat-bg { position: absolute; inset: 0; pointer-events: none; }
+  .chat-bg::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 165px;
+    background: url("../src/dolphin.webp") center bottom / 100% auto no-repeat;
+    opacity: .6; -webkit-mask-image: linear-gradient(transparent, black 68%); mask-image: linear-gradient(transparent, black 68%);
+  }
+  .topbar {
+    position: relative; z-index: 5; height: 66px;
+    display: flex; align-items: center; gap: 10px; padding: 0 20px;
+    background: rgba(255,255,255,.78); border-bottom: 1px solid rgba(51,124,198,.10);
+    backdrop-filter: blur(14px);
+  }
+  .avatar-wrap { position: relative; }
+  .avatar-wrap .face { width: 38px; height: 38px; display: block; }
+  .dot-online { position: absolute; right: 0; bottom: 0; width: 10px; height: 10px; border-radius: 50%; background: #42c98a; border: 2px solid #fff; }
+  .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .who strong { font-size: 16px; font-weight: 650; color: #193a5c; }
+  .who small { font-size: 11.5px; color: #6d89a5; white-space: nowrap; }
+  .mood-tag { font-size: 10.5px; color: #2d7cc4; background: rgba(51,124,198,.09); padding: 3px 8px; border-radius: 999px; }
+
+  .log { position: relative; z-index: 1; height: calc(100% - 66px - 78px); padding: 20px 28px 10px; overflow-y: auto; }
+  .log-inner { max-width: 720px; margin: 0 auto; }
+  .date-pill { width: fit-content; margin: 0 auto 18px; font-size: 11px; color: #7b93ab; background: rgba(255,255,255,.7); padding: 3px 11px; border-radius: 999px; }
+  .m-group { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 22px; }
+  .m-group.mine { flex-direction: row-reverse; }
+  .m-group > .face { width: 34px; height: 34px; }
+  .b-col { display: flex; flex-direction: column; gap: 6px; max-width: min(76%, 480px); }
+  .mine .b-col { align-items: flex-end; }
+  .b { font-size: 14.5px; line-height: 1.62; padding: 9px 14px; width: fit-content; }
+  .ai-b { background: #fff; color: #203c58; border: 1px solid rgba(51,124,198,.11); border-radius: 17px 17px 17px 5px; box-shadow: 0 1px 3px rgba(25,70,110,.045); }
+  .b-col .ai-b + .ai-b { border-radius: 15px 17px 17px 17px; }
+  .user-b { background: #d4ecff; color: #173f63; border: 1px solid rgba(51,124,198,.16); border-radius: 17px 17px 5px 17px; }
+  .pic-card { width: 290px; height: 156px; border-radius: 6px 17px 17px 17px; border: 2.5px solid #fff; box-shadow: 0 2px 8px rgba(25,70,110,.08); background: url("../src/sea.webp") center 62% / cover; }
+  .song-card { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid rgba(51,124,198,.11); border-radius: 5px 17px 17px 17px; padding: 9px 12px; width: 258px; }
+  .cover { width: 40px; height: 40px; border-radius: 9px; background: linear-gradient(145deg,#ffb6c9,#7ec8f8); display: grid; place-items: center; color: #fff; font-size: 15px; }
+  .song-meta { display: flex; flex-direction: column; gap: 3px; }
+  .song-meta strong { font-size: 13px; font-weight: 600; color: #21405f; }
+  .song-meta small { font-size: 11px; color: #8297ad; }
+  .play-btn { margin-left: auto; width: 30px; height: 30px; border-radius: 50%; background: #e8f4ff; color: #2b82d6; font-size: 12px; }
+
+  .composer-wrap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 8px 20px 16px; }
+  .composer { max-width: 720px; margin: 0 auto; display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,.94); border: 1px solid rgba(51,124,198,.14); border-radius: 17px; padding: 6px 7px 6px 6px; box-shadow: 0 4px 16px rgba(33,85,130,.07); }
+  .composer .ph { flex: 1; font-size: 14px; color: #91a5b9; padding: 8px 6px; }
+  .send-btn { width: 38px; height: 38px; border-radius: 12px; background: linear-gradient(135deg, #48a5f8, #2582e0); color: #fff; font-size: 15px; }
+
+  /* Subpage: opens in main stage, entering from the right (original direction) */
+  .subpage {
+    position: fixed; left: 280px; top: 0; bottom: 0;
+    width: min(470px, calc(100vw - 360px)); z-index: 30;
+    background: linear-gradient(150deg, #f9fcff 0%, #edf6ff 100%);
+    transform: translateX(-112%); visibility: hidden;
+    transition: transform .32s cubic-bezier(.2,.75,.26,1), visibility 0s linear .32s;
+    display: flex; flex-direction: column;
+    border-radius: 0 22px 22px 0;
+    border-left: 1px solid rgba(51,124,198,.12);
+    border-right: 1px solid rgba(51,124,198,.14);
+    box-shadow: 12px 0 36px rgba(32,80,120,.13);
+  }
+  .subpage.open { transform: translateX(0); visibility: visible; transition: transform .3s cubic-bezier(.2,.75,.26,1); }
+  .sub-head {
+    min-height: 66px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 18px;
+    background: linear-gradient(115deg, rgba(255,255,255,.92), rgba(232,245,255,.9));
+    border-bottom: 1px solid var(--line);
+  }
+  .sub-head h3 { font-size: 17px; font-weight: 650; color: #1e4062; margin-left: 4px; }
+  .sub-body { flex: 1; overflow-y: auto; padding: 22px 24px; }
+  .sub-inner { max-width: 680px; margin: 0 auto; }
+  .card { background: rgba(255,255,255,.92); border: 1px solid rgba(51,124,198,.11); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 13px; color: #4b7094; font-weight: 600; }
+  .badge { font-size: 11px; background: #e3f1ff; color: #2c74b8; border-radius: 6px; padding: 2px 8px; font-weight: 600; }
+  .card p { font-size: 14px; line-height: 1.65; color: #264767; }
+  .muted { font-size: 12.5px; color: #6f8ba7; line-height: 1.6; }
+  .field { margin-bottom: 13px; }
+  .field label { display: block; font-size: 12.5px; color: #4c6f92; margin-bottom: 6px; }
+  .input-box { background: #fff; border: 1px solid rgba(51,124,198,.16); border-radius: 10px; padding: 10px 12px; color: #8ca3bb; font-size: 13.5px; }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .pill-row span { font-size: 12px; padding: 5px 12px; border-radius: 999px; background: rgba(51,124,198,.07); color: #5d7e9d; }
+  .pill-row .on { background: var(--accent); color: #fff; }
+  .btn-primary { background: var(--accent); color: #fff; padding: 9px 16px; border-radius: 10px; font-size: 13px; }
+  .banner-tip { background: linear-gradient(135deg, #e0f0ff, #fff); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; }
+  .banner-tip strong { font-size: 16px; color: #20486e; display: block; margin-bottom: 4px; }
+
+  .drawer-backdrop { position: fixed; inset: 0; z-index: 25; background: rgba(30,68,105,.08); opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .app.drawer-open .drawer-backdrop { opacity: 1; pointer-events: auto; }
+
+  @media (max-width: 959px) {
+    .app { display: block; }
+    .side {
+      position: fixed; left: 0; top: 0; bottom: 0; width: min(310px, 86vw);
+      transform: translateX(-106%); border-radius: 0 24px 24px 0;
+      box-shadow: 12px 0 36px rgba(28,76,120,.16);
+      margin-left: 0 !important;
+    }
+    .app.drawer-open .side { transform: translateX(0); }
+    /* Original motion: chat shifts right & scales down when left drawer opens */
+    .app.drawer-open .chat-wrap { transform: translateX(min(310px, 86vw)) scale(.94); transform-origin: left center; }
+    .topbar { height: 62px; padding: 0 10px; gap: 3px; }
+    .topbar .icon-btn { width: 32px; height: 34px; }
+    .topbar .avatar-wrap, .topbar .who, .mood-tag { display: none; }
+    .mobile-who { flex: 1; display: flex !important; align-items: center; gap: 8px; padding-left: 5px; }
+    .mobile-who .face { width: 30px; height: 30px; }
+    .mobile-who .who strong { font-size: 15px; }
+    .mobile-who .who small { font-size: 10.5px; }
+    .hide-sm { display: none !important; }
+    .log { height: calc(100% - 62px - 74px); padding: 16px 14px 6px; }
+    .m-group { gap: 9px; margin-bottom: 20px; }
+    .m-group > .face { width: 32px; height: 32px; }
+    .b { font-size: 14px; padding: 8.5px 12.5px; }
+    .b-col { max-width: calc(100% - 44px); }
+    .pic-card { width: 232px; height: 130px; }
+    .composer-wrap { padding: 4px 10px 11px; }
+    .subpage {
+      left: 0; width: min(380px, 94vw); z-index: 50;
+      transform: translateX(-105%);
+      border-radius: 0 22px 22px 0;
+    }
+    .sub-head { min-height: 62px; padding: 0 12px; }
+    .sub-head h3 { flex: 1; text-align: center; margin-left: 0; font-size: 16px; }
+    .sub-body { padding: 16px 14px; }
+  }
+  @media (min-width: 960px) {
+    .mobile-who { display: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <!-- Left sidebar -->
+  <aside class="side" id="sidebar">
+    <div class="side-banner">
+      <div class="pair-person"><div class="face"></div><span>林屿</span></div>
+      <div class="side-heart">♥</div>
+      <div class="pair-person"><div class="face me"></div><span>小满</span></div>
+    </div>
+    <div class="side-tabs">
+      <button class="on" data-nav="当前聊天">当前聊天</button>
+      <button data-nav="聊天记录">聊天记录</button>
+    </div>
+    <div class="side-scroll">
+      <div class="grp-title">我们的空间</div>
+      <div class="s-grid">
+        <button class="s-tile" data-nav="情侣空间"><b>♡</b><span>情侣空间</span></button>
+        <button class="s-tile" data-nav="QQ 空间"><b>☆</b><span>QQ 空间</span></button>
+        <button class="s-tile" data-nav="共同回忆"><b>▣</b><span>共同回忆</span></button>
+        <button class="s-tile" data-nav="一起听歌"><b>♫</b><span>一起听歌</span></button>
+      </div>
+      <div class="grp-title">角色与记忆</div>
+      <button class="s-row" data-nav="角色人设"><span class="s-ico">♙</span>角色人设<span class="chev">›</span></button>
+      <button class="s-row" data-nav="人格与记忆"><span class="s-ico">▦</span>人格与记忆<span class="chev">›</span></button>
+      <button class="s-row" data-nav="长期记忆"><span class="s-ico">▤</span>长期记忆<span class="chev">›</span></button>
+      <button class="s-row" data-nav="世界书"><span class="s-ico">▥</span>世界书<span class="chev">›</span></button>
+      <button class="s-row" data-nav="日记本"><span class="s-ico">✎</span>日记本<span class="chev">›</span></button>
+      <button class="s-row" data-nav="成长与历史"><span class="s-ico">⌗</span>成长与历史<span class="chev">›</span></button>
+      <button class="s-row" data-nav="生活与情绪"><span class="s-ico">☀</span>生活与情绪<span class="chev">›</span></button>
+    </div>
+    <div class="side-foot">
+      <button data-nav="换背景"><b>▧</b>换背景</button>
+      <button data-nav="我的人设"><b>✎</b>我的人设</button>
+      <button data-nav="美化中心"><b>◐</b>美化中心</button>
+      <button data-nav="设置"><b>⚙</b>设置</button>
+    </div>
+  </aside>
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+
+  <!-- Main stage -->
+  <div class="chat-wrap">
+    <section class="chat">
+      <div class="chat-bg"></div>
+      <header class="topbar">
+        <button class="icon-btn" id="sideToggle" title="收起/展开侧边栏" aria-label="收起或展开侧边栏">
+          <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+        </button>
+        <div class="avatar-wrap desktop-id"><span class="face"></span><i class="dot-online"></i></div>
+        <div class="who desktop-id"><strong>林屿</strong><small>在线 · 今天也想和你一起看海</small></div>
+        <div class="mobile-who">
+          <span class="face"></span>
+          <div class="who"><strong>林屿</strong><small>在线 · 想和你看海</small></div>
+        </div>
+        <span class="mood-tag">心情 · 晴</span>
+        <div class="sp"></div>
+        <button class="icon-btn hide-sm" title="一起听歌">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        </button>
+        <button class="icon-btn" title="语音通话">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        </button>
+        <button class="icon-btn" title="更多">
+          <svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+        </button>
+      </header>
+
+      <div class="log"><div class="log-inner">
+        <div class="date-pill">今天 04:24</div>
+        <div class="m-group"><span class="face"></span><div class="b-col">
+          <div class="b ai-b">刚刚骑车路过海边</div>
+          <div class="b ai-b">给你看看今天的海 🌊</div>
+          <div class="pic-card"></div>
+        </div></div>
+        <div class="m-group mine"><span class="face me"></span><div class="b-col">
+          <div class="b user-b">好漂亮！还有一只小猫诶</div>
+        </div></div>
+        <div class="m-group"><span class="face"></span><div class="b-col">
+          <div class="b ai-b">它也在等日落吧</div>
+          <div class="b ai-b">要不要一起听首歌？</div>
+          <div class="song-card"><div class="cover">♫</div><div class="song-meta"><strong>海风来信</strong><small>ESE 音乐 · 纯音乐</small></div><div class="play-btn">▶</div></div>
+        </div></div>
+      </div></div>
+
+      <div class="composer-wrap"><div class="composer">
+        <button class="icon-btn" title="更多工具">＋</button>
+        <div class="ph">发消息给林屿…</div>
+        <button class="icon-btn" title="表情">☺</button>
+        <button class="icon-btn hide-sm" title="相册">▧</button>
+        <button class="send-btn" title="发送">➤</button>
+      </div></div>
+    </section>
+
+  </div>
+</div>
+
+    <!-- Subpage: enters from right in original direction -->
+    <section class="subpage" id="subpage" aria-label="子功能页面">
+      <header class="sub-head">
+        <button class="icon-btn" id="backToMenuBtn" title="收起抽屉，回到侧边栏" aria-label="收起抽屉">
+          <svg class="ic" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <h3 id="subTitle">长期记忆</h3>
+        <div class="sp"></div>
+        <button class="icon-btn" id="closeSubBtn" title="收起抽屉" aria-label="收起抽屉">
+          <svg class="ic" viewBox="0 0 24 24"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+        </button>
+      </header>
+      <div class="sub-body"><div class="sub-inner" id="subBody"></div></div>
+    </section>
+
+<script>
+  const app = document.getElementById('app');
+  const subpage = document.getElementById('subpage');
+  const subTitle = document.getElementById('subTitle');
+  const subBody = document.getElementById('subBody');
+  const isWide = () => window.innerWidth >= 960;
+
+  function closeDrawer() { app.classList.remove('drawer-open'); }
+
+  // Sidebar toggle: wide = pin/unpin on left; narrow = drawer slides out to the right from left edge
+  document.getElementById('sideToggle').addEventListener('click', () => {
+    if (isWide()) app.classList.toggle('side-closed');
+    else app.classList.toggle('drawer-open');
+  });
+  document.getElementById('drawerBackdrop').addEventListener('click', () => { closeSub(); closeDrawer(); });
+
+  const views = {
+    '长期记忆': `
+      <div class="pill-row"><span class="on">全部 36</span><span>核心</span><span>长期</span><span>近期</span><span>碎片</span></div>
+      <div class="card"><div class="card-head"><span><span class="badge">核心</span> 2 天前</span><span>原话可回溯</span></div><p>她最喜欢桃子味的汽水，夏天路过便利店总会买一瓶。</p></div>
+      <div class="card"><div class="card-head"><span><span class="badge">约定</span> 今天 04:20</span><span>来自聊天</span></div><p>说好下次天气好的时候，一起骑车去海边看日落。</p></div>
+      <div class="card"><div class="card-head"><span><span class="badge" style="background:#eef0f7;color:#5e7394">近期</span> 5 天前</span><span>重要度 7</span></div><p>她最近在学法语，每天睡前背二十分钟单词。</p></div>`,
+    '世界书': `
+      <div class="card"><div class="card-head"><span>共 0 条设定</span><button class="btn-primary">上传文件</button></div><p class="muted">可多选酒馆 JSON、TXT 或 MD。匹配的设定会随聊天发给模型。</p></div>
+      <div class="card">
+        <div class="field"><label>条目名称</label><div class="input-box"></div></div>
+        <div class="field"><label>触发词</label><div class="input-box">留空常驻，多个词用逗号隔开</div></div>
+        <div class="field"><label>设定内容</label><div class="input-box" style="height:90px"></div></div>
+        <button class="btn-primary" style="opacity:.55">添加条目</button>
+      </div>`,
+    '角色人设': `
+      <div class="banner-tip"><strong>林屿 · 基础设定</strong><div class="muted">在这里调整他的称呼、性格、表达习惯与主动消息间隔。</div></div>
+      <div class="card"><div class="field"><label>角色称呼</label><div class="input-box">林屿</div></div><div class="field"><label>性格与表达习惯</label><div class="input-box" style="height:96px">温柔、爱分享日常，喜欢在傍晚去海边骑车……</div></div><button class="btn-primary">保存人设</button></div>`,
+    '日记本': `
+      <div class="pill-row"><span class="on">全部</span><span>日记</span><span>周记</span><span>月记</span><span>梦境</span></div>
+      <div class="card"><div class="card-head"><span>12 月 28 日 · 晴</span><span class="badge">日记</span></div><p>今天骑车去了海边，把好看的云拍给了她。她说下次想一起去看日落，我记下来了。</p></div>
+      <div class="card"><div class="card-head"><span>12 月 27 日 · 多云</span><span class="badge">日记</span></div><p>她今天背了很久的法语单词，说有点累。晚上想给她放一首轻一点的歌。</p></div>`
+  };
+  function renderSub(title) {
+    subTitle.textContent = title === '设置' ? 'API 与模型设置' : title;
+    subBody.innerHTML = views[title] || `<div class="banner-tip"><strong>${title}</strong><div class="muted">子功能作为独立抽屉从左侧弹出，左侧导航保持打开，聊天区不受影响。</div></div><div class="card"><p class="muted">点右上角「×」或左侧「‹」把抽屉收回左边；左侧栏仍然开着，可直接切换下一个功能。</p></div>`;
+  }
+  function openSub(title) {
+    // Left sidebar stays open; independent child drawer slides out from the left.
+    renderSub(title);
+    document.querySelectorAll('.s-row').forEach(el => el.classList.toggle('active', el.dataset.nav === title));
+    subpage.classList.add('open');
+  }
+  function closeSub() { subpage.classList.remove('open'); }
+  function backToMenu() { closeSub(); }
+
+  document.querySelectorAll('[data-nav]').forEach(el => {
+    el.addEventListener('click', () => {
+      const target = el.dataset.nav;
+      if (target === '当前聊天') { closeSub(); closeDrawer(); }
+      else openSub(target);
+    });
+  });
+  document.getElementById('closeSubBtn').addEventListener('click', closeSub);
+  document.getElementById('backToMenuBtn').addEventListener('click', backToMenu);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (subpage.classList.contains('open')) backToMenu();
+      else closeDrawer();
+    }
+  });
+</script>
+</body>
+</html>
