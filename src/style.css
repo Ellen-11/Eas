@@ -971,3 +971,142 @@ article:before {
   min-width: 0;
   text-overflow: ellipsis;
 }
+
+/* 乐谱思考卡 */
+.score {
+  width: fit-content;
+  min-width: min(250px, calc(100vw - 120px));
+  max-width: min(72%, 430px);
+  margin: -6px 0 15px 53px;
+  border-radius: 6px 18px 18px 18px;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 22px,
+      #7fb3dd1f 22px 23px
+    ),
+    linear-gradient(160deg, #ffffffe0, #edf7ffcf);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 2px 8px #21588112;
+  overflow: hidden;
+  animation: enter 0.22s ease-out;
+}
+.scoreHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 14px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: #4a7ba6;
+  text-align: left;
+}
+button.scoreHead {
+  cursor: pointer;
+}
+.scoreHead > svg {
+  flex: none;
+  color: #7ea9cd;
+  transition: transform 0.2s ease;
+}
+.score:not(.open) .scoreHead > svg {
+  transform: rotate(-90deg);
+}
+.staff {
+  position: relative;
+  flex: none;
+  width: 98px;
+  height: 26px;
+  background: repeating-linear-gradient(
+    to bottom,
+    #7fb3dd59 0 1px,
+    transparent 1px 6.2px
+  );
+  background-size: 100% 25.8px;
+  background-repeat: no-repeat;
+}
+.clef {
+  position: absolute;
+  left: 1px;
+  top: -10px;
+  font-size: 33px;
+  line-height: 1;
+  color: #4a8ac2;
+  font-family: "Segoe UI Symbol", "Noto Music", serif;
+}
+.note {
+  position: absolute;
+  font-size: 13px;
+  line-height: 1;
+  color: #5f9fd6;
+  animation: noteBounce 1.15s ease-in-out infinite;
+}
+.note:nth-child(2) {
+  top: 9px;
+}
+.note:nth-child(3) {
+  top: 3px;
+}
+.note:nth-child(4) {
+  top: 11px;
+}
+.note:nth-child(5) {
+  top: 5px;
+}
+@keyframes noteBounce {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translateY(-6px) scale(1.12);
+    opacity: 1;
+  }
+}
+.scoreTitle {
+  margin-left: auto;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.score.waiting .scoreTitle {
+  animation: scorePulse 1.6s ease-in-out infinite;
+}
+@keyframes scorePulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.scoreBody {
+  padding: 0 16px 12px;
+  max-height: 42vh;
+  overflow: auto;
+}
+.scoreBody p {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #68879f;
+  animation: scoreLine 0.32s ease-out both;
+}
+.scoreBody p:last-child {
+  margin-bottom: 0;
+}
+@keyframes scoreLine {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+@media (max-width: 760px) {
+  .score {
+    margin-left: 48px;
+    max-width: calc(100% - 56px);
+  }
+}

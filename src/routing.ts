@@ -414,7 +414,7 @@ async function invoke(
   role?: Task,
   fallback = false,
   withoutTools = false,
-): Promise<string> {
+): Promise<{ text: string; reasoning?: string }> {
   const { cachePrefix, trimmed } = input;
   const mode = pool.cacheMode ?? "usage";
   const optimize = mode === "usage" && cachePrefix;
@@ -593,15 +593,32 @@ async function invoke(
             .map((x: any) => x.text)
             .join("")
         : site.protocol === "anthropic"
-          ? json.content?.map((x: any) => x.text).join("")
+          ? json.content
+              ?.filter((x: any) => x.type === "text")
+              .map((x: any) => x.text)
+              .join("")
           : json.choices?.[0]?.message?.content;
+    const reasoning: string | undefined =
+      site.protocol === "gemini"
+        ? json.candidates?.[0]?.content?.parts
+            ?.filter((x: any) => x.thought)
+            .map((x: any) => x.text)
+            .join("") || undefined
+        : site.protocol === "anthropic"
+          ? json.content
+              ?.filter((x: any) => x.type === "thinking")
+              .map((x: any) => x.thinking)
+              .join("\n") || undefined
+          : json.choices?.[0]?.message?.reasoning_content ||
+            json.choices?.[0]?.message?.reasoning ||
+            undefined;
     if (native) result = withCoupleCall(site.protocol, json, result);
     if (typeof result !== "string" || !result.trim())
       throw new Failure(502, "没有收到文字回复");
     if (role && ["chat", "voice", "care", "vision"].includes(role))
       parseReply(result, input.allowCouple);
     if (role === "memory") parseMemory(result);
-    return result.trim();
+    return { text: result.trim(), ...(reasoning?.trim() ? { reasoning: reasoning.trim() } : {}) };
   } catch (err) {
     const problem = failure(err);
     if (trace) trace.status = signal.aborted ? "已取消" : problem.message;

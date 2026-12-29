@@ -57,6 +57,7 @@ export type Message = {
   notice?: string;
   replyTo?: number;
   platform?: string;
+  reasoning?: { text: string; ms: number };
   care?: { label: string; source?: number; factId?: number };
 };
 export type VoiceRecord = { t: number; seconds: number; fromMe: boolean };
@@ -368,6 +369,7 @@ function demonstration(p: Person, s: string, auto: boolean) {
 async function gatewayComplete(
   messages: { role: string; content: string }[],
   signal: AbortSignal,
+  onReasoning?: (text: string) => void,
 ): Promise<string> {
   const url = new URL(baseUrl(db.endpoint));
   if (db.mind.gateway && url.pathname === "/") url.pathname = "/v1";
@@ -412,6 +414,11 @@ async function gatewayComplete(
     signal.throwIfAborted();
     const raw = json.choices?.[0]?.message?.content?.trim();
     if (!raw) throw Error("没有收到文字回复");
+    const thought =
+      json.choices?.[0]?.message?.reasoning_content ||
+      json.choices?.[0]?.message?.reasoning;
+    if (typeof thought === "string" && thought.trim())
+      onReasoning?.(thought.trim());
     parseReply(raw);
     return raw;
   } catch (err) {
@@ -432,9 +439,14 @@ async function gatewayComplete(
     void save();
   }
 }
-export function generate(task: Task, rows: Turn[], signal?: AbortSignal) {
+export async function generate(
+  task: Task,
+  rows: Turn[],
+  signal?: AbortSignal,
+  onReasoning?: (text: string) => void,
+) {
   if (db.mind.gateway || !db.pool.enabled) throw Error("请先启用独立模型库");
-  return route(
+  const result = await route(
     db.pool,
     task,
     rows,
@@ -453,6 +465,8 @@ export function generate(task: Task, rows: Turn[], signal?: AbortSignal) {
       );
     },
   );
+  if (result.reasoning) onReasoning?.(result.reasoning);
+  return result.text;
 }
 export async function composeFromRecords(
   task: "summary" | "growth" | "space",
@@ -521,6 +535,7 @@ export async function answer(
 ): Promise<{
   lines: string[];
   memory: unknown;
+  reasoning?: string;
   transfer?: Transfer;
   returnTransfer?: boolean;
   reaction?: Reaction;
@@ -553,6 +568,7 @@ export async function answer(
     return { lines: demonstration(p, s, auto), memory: null, reaction };
   }
   let raw: string;
+  let reasoning: string | undefined;
   let snapshot: Snapshot | undefined;
   if (b.gateway) {
     // Never replay local memories, demo messages, synthetic turns or private journals as gateway evidence.
@@ -562,7 +578,11 @@ export async function answer(
     const text = batch.map((m) => m.text).join("\n");
     gatewayQueue.clear();
     try {
-      raw = await gatewayComplete([{ role: "user", content: text }], signal);
+      raw = await gatewayComplete(
+        [{ role: "user", content: text }],
+        signal,
+        (t) => (reasoning = t),
+      );
     } catch (err) {
       if (!signal.aborted) for (const m of batch) gatewayQueue.add(m.t);
       throw err;
@@ -679,6 +699,7 @@ export async function answer(
       photo ? "vision" : auto ? "care" : inCall ? "voice" : "chat",
       messages,
       signal,
+      (t) => (reasoning = t),
     );
     signal.throwIfAborted();
     if (!auto) imageQueue.clear();
@@ -692,6 +713,7 @@ export async function answer(
   const { lines, memory, transfer, returnTransfer, sticker, coupleTool } = parseReply(raw, !!snapshot);
   return {
     lines,
+    ...(reasoning ? { reasoning } : {}),
     spaceAction: snapshot && coupleTool ? { snapshot, tool: coupleTool } : undefined,
     reaction: reactions.find((r) => r.name === sticker),
     returnTransfer: allowTransfer && !!source?.transfer && returnTransfer,
