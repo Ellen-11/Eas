@@ -1,8 +1,10 @@
+import { cancelCoupleActivity, commitCoupleAction } from "./coupleActivity";
+import { CoupleFeed } from "./CoupleFeed";
 import { ReactionTray } from "./ReactionTray";
 import { ReactionArt } from "./Kitten";
 import { availableReactions } from "./reactions";
 import { TransferCard, TransferDetail, TransferForm } from "./TransferCard";
-import { settle, transferText, type Transfer } from "./transfer";
+import { settle, transferText } from "./transfer";
 import { ModelPanel } from "./ModelPanel";
 import { cancelRoutes, hasBinding, baseUrl } from "./routing";
 import { RecordShot } from "./RecordShot";
@@ -44,7 +46,6 @@ import {
   Plus,
   Search,
   Phone,
-  Headphones,
   Heart,
   Ellipsis,
   Image as Pic,
@@ -54,6 +55,10 @@ import {
   ChevronLeft,
   X,
   BookHeart,
+  BookOpen,
+  Sprout,
+  NotebookPen,
+  Sun,
   Play,
   MessageSquare,
   Camera,
@@ -96,8 +101,9 @@ import "./journal.css";
 import "./motion.css";
 import "./voice.css";
 import { ListenTogether, MiniPlayer } from "./ListenTogether";
-import { styles, flags, customStyles } from "./looks";
+import { styles, flags, customStyles, paperClass } from "./looks";
 import { Studio } from "./studio";
+import { Sidebar, sharedLinks, useSidebar } from "./Sidebar";
 import { cardFor, ownerOf, cardId, tagsOf, type CardData } from "./cards";
 
 function Button({
@@ -156,12 +162,15 @@ let speak = (lines: string[]) => {};
 function App() {
   const initialTime = useRef(db.people[0].messages.at(-1)?.t ?? 0);
   const sendIcon = useRef<HTMLButtonElement>(null);
+  const album = useRef<HTMLInputElement>(null);
   const [, update] = state(0),
     refresh = () => update((n) => n + 1);
   subscribe(refresh);
   const id = 0;
-  const [panel, open] = state(""),
+  const [panel, setPanel] = state(""),
+    [sideTarget, setSideTarget] = state(""),
     [profile, visit] = state<number | null>(null),
+    [mindTab, setMindTab] = state(""),
     [extras, expand] = state(false),
     [draft, write] = state<Record<number, string>>({}),
     [emojis, toggle] = state(false),
@@ -175,8 +184,29 @@ function App() {
   const p = db.people[id];
   const l = db.look;
   const music = useListening(toast);
+  const sidebar = useSidebar();
+  const menuOwner = panel === "角色中心" ? 0 : -1;
   const inPlayer = panel === "一起听歌";
   const inCall = panel === "语音通话";
+  const sideProfile = !!sideTarget && !panel && profile !== null;
+  const sidePage = sideProfile || (!!sideTarget && !!panel && !inPlayer && !inCall);
+  function open(name: string) {
+    if (!name) setSideTarget("");
+    setPanel(name);
+  }
+  function backToMenu() {
+    if (sideProfile) visit(null);
+    open("");
+    if (!sidebar.wide || !sidebar.visible) sidebar.show(true);
+  }
+  useEffect(() => {
+    if (!sidePage || zoom || (profile !== null && !sideProfile)) return;
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing) backToMenu();
+    }
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [sidePage, zoom, profile, sidebar.wide, sidebar.visible]);
   useEffect(() => {
     const vv = window.visualViewport;
     const resize = () => {
@@ -282,7 +312,7 @@ function App() {
       if (cancelled()) return;
       const source = q.messages.at(-1);
       const reason = auto ? care(db) : undefined;
-      const { lines, memory, transfer, returnTransfer, reaction } = await answer(
+      const { lines, memory, transfer, returnTransfer, reaction, spaceAction } = await answer(
         q,
         auto,
         job.signal,
@@ -290,6 +320,10 @@ function App() {
         voice,
       );
       if (cancelled()) return;
+      if (spaceAction) {
+        const update = commitCoupleAction(spaceAction.snapshot, spaceAction.tool);
+        if (update) toast(update);
+      }
       if (memory && source && !auto) consider(db, source, memory);
       if (source && !auto)
         void separateMemory(source, job.signal).catch(() => {
@@ -348,10 +382,13 @@ function App() {
       }
     }
   }
-  function send(s = draft[id] || "", img?: string, transfer?: Transfer) {
+  function send(
+    s = draft[id] || "",
+    attachment?: Pick<Message, "img" | "transfer" | "reactionId">,
+  ) {
     const text = s.trim();
     if (!text) return;
-    if (!transfer && !img && !call && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!attachment && !call && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const plane = sendIcon.current?.querySelector("svg");
       plane?.getAnimations().forEach(a=>a.cancel());
       plane?.animate([
@@ -363,16 +400,27 @@ function App() {
         {transform:"translate(0,0)",opacity:1}
       ],{duration:375,easing:"ease-out"});
     }
-    if (!transfer && !img && !call) {
+    if (!attachment && !call) {
       write((d) => ({ ...d, [id]: "" }));
       toggle(false);
     }
     // Only a pending burst or an explicit retry may carry an unsent photo.
-    if (!pending.has(p) || img || /^(请)?(忘掉|忘记|别再记着)/.test(text))
+    if (!pending.has(p) || attachment?.img || /^(请)?(忘掉|忘记|别再记着)/.test(text))
       imageQueue.clear();
     if (errors.has(p)) gatewayQueue.clear();
-    add(p, { text, img, transfer, me: true, t: Date.now() });
+    add(p, { text, ...attachment, me: true, t: Date.now() });
     reply(p);
+  }
+  async function sendPhoto(field: HTMLInputElement) {
+    const file = field.files?.[0];
+    field.value = "";
+    if (!file) return;
+    expand(false);
+    try {
+      send("[图片]", { img: await photo(file) });
+    } catch {
+      toast("无法读取图片");
+    }
   }
   function saveMemo(text: string, shared: boolean, source?: number) {
     if (!text.trim()) return;
@@ -387,6 +435,25 @@ function App() {
     setShotStart(start);
     expand(false);
     open("他的视角");
+  }
+  function navigate(target: string) {
+    expand(false);
+    toggle(false);
+    if (target === "当前聊天") {
+      open("");
+      if (sidebar.drawer) sidebar.show(false);
+      requestAnimationFrame(() => {
+        const log = scroll.current;
+        if (log) log.scrollTop = log.scrollHeight;
+      });
+      return;
+    }
+    sidebar.setDrawer(false);
+    if (target === "他的视角") return screenshot();
+    if (["世界书", "成长与历史", "生活与情绪", "日记本", "人格与记忆"].includes(target)) {
+      setMindTab(target === "人格与记忆" ? "" : target);
+      open("人格与记忆");
+    } else open(target);
   }
   function chatLine(
     m: Message,
@@ -474,20 +541,41 @@ function App() {
   return (
     <main className={"chatting stationery " + flags(l)} style={styles(l)}>
       <style>{customStyles(l.css)}</style>
+      {sidebar.visible && (
+        <Sidebar
+          drawer={sidebar.drawer}
+          inactive={(!!panel && !sidePage) || (profile !== null && !sideProfile) || !!zoom}
+          current={sideTarget || "当前聊天"}
+          close={() => sidebar.show(false)}
+          navigate={(target) => {
+            if (sideProfile) visit(null);
+            setSideTarget(target);
+            navigate(target);
+          }}
+          profile={(owner) => {
+            sidebar.setDrawer(false);
+            expand(false);
+            setPanel("");
+            setSideTarget(owner === -1 ? "我的资料" : "角色资料");
+            visit(owner);
+          }}
+        />
+      )}
       <article
-        inert={inPlayer || inCall}
+        inert={inPlayer || inCall || sidebar.drawer || sidePage}
+        style={sidePage ? { display: "none" } : undefined}
         onPointerDown={(event) => {
           if (extras && !(event.target as Element).closest(".toolAnchor"))
             expand(false);
         }}
       >
-        <div
-          className={
-            "paper " + (l.wall === "sea" ? "sea" : l.wall ? "custom" : "")
-          }
-        />
+        <div className={paperClass(l.wall)} />
         <div className="pet" aria-hidden="true" />
         <header className="top">
+          <Button title="角色中心" click={() => open("角色中心")}>
+            <UserRound />
+          </Button>
+          {sidebar.button}
           <span className="spacer" />
           <Button
             title="语音通话"
@@ -528,9 +616,13 @@ function App() {
         <div className="compose">
           <div className="lace" />
           {emojis && (
-            <ReactionTray insert={(x) =>
-              write({ ...draft, [id]: (draft[id] || "") + x })
-            } />
+            <ReactionTray
+              insert={(x) => write({ ...draft, [id]: (draft[id] || "") + x })}
+              sendSticker={(item) => {
+                toggle(false);
+                send("[表情包] " + item.name, { reactionId: item.id });
+              }}
+            />
           )}
           <div className="entry">
             <div
@@ -564,54 +656,29 @@ function App() {
                   role="group"
                   aria-label="聊天工具"
                 >
-                  {["相册", "拍照"].map((t, i) => (
-                    <label key={t} className="upload">
-                      {i ? <Camera /> : <Pic />}
-                      {t}
-                      <input
-                        hidden
-                        type="file"
-                        accept="image/*"
-                        capture={i ? "environment" : undefined}
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          if (f)
-                            try {
-                              send("[图片]", await photo(f));
-                              expand(false);
-                            } catch {
-                              toast("无法读取图片");
-                            }
-                        }}
-                      />
-                    </label>
+                  <label className="upload">
+                    <Camera />
+                    拍照
+                    <input
+                      hidden
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={(e) => sendPhoto(e.currentTarget)}
+                    />
+                  </label>
+                  {([
+                    ["语音输入", Mic],
+                    ...sharedLinks,
+                  ] as const).map(([title, Icon]) => (
+                    <button
+                      key={title}
+                      onClick={() => navigate(title)}
+                    >
+                      <Icon />
+                      {title}
+                    </button>
                   ))}
-                  <button
-                    onClick={() => {
-                      expand(false);
-                      open("语音输入");
-                    }}
-                  >
-                    <Mic />
-                    语音输入
-                  </button>
-                  <button
-                    onClick={() => {
-                      expand(false);
-                      open("一起听歌");
-                    }}
-                  >
-                    <Headphones />
-                    一起听歌
-                  </button>
-                  <button onClick={() => { expand(false); open("转账"); }}>
-                    <ArrowLeftRight />
-                    转账
-                  </button>
-                  <button onClick={() => screenshot()}>
-                    <ScanLine />
-                    他的视角
-                  </button>
                 </div>
             </div>
             <div className="writeField">
@@ -637,6 +704,33 @@ function App() {
                   }
                 }}
               />
+              <Button
+                title="转账"
+                click={() => {
+                  expand(false);
+                  toggle(false);
+                  open("转账");
+                }}
+              >
+                <ArrowLeftRight />
+              </Button>
+              <input
+                ref={album}
+                hidden
+                type="file"
+                accept="image/*"
+                onChange={(e) => sendPhoto(e.currentTarget)}
+              />
+              <Button
+                title="相册"
+                click={() => {
+                  expand(false);
+                  toggle(false);
+                  album.current?.click();
+                }}
+              >
+                <Pic />
+              </Button>
               <Button
                 title="表情"
                 click={() => {
@@ -676,9 +770,9 @@ function App() {
       )}
       {panel && !inPlayer && !inCall && (
         <div
-          className="shade"
+          className={sidePage ? "sideHost" : "shade"}
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) open("");
+            if (!sidePage && e.target === e.currentTarget) open("");
           }}
         >
           <div
@@ -696,13 +790,16 @@ function App() {
                       ? "mindModal"
                       : "")
             }
-            key={panel}
-            role="dialog"
+            key={panel + sideTarget}
+            role={sidePage ? "region" : "dialog"}
+            aria-label={sidePage ? sideTarget : undefined}
           >
             <header>
+              {sidePage && (!sidebar.wide || !sidebar.visible) && (
+                <Button title="返回侧边栏" click={backToMenu}><ChevronLeft /></Button>
+              )}
               <h3>
-                {panel === "空间"
-                  ? "QQ 空间"
+                {sidePage && panel === "人格与记忆" && mindTab ? mindTab
                   : panel === "设置"
                     ? "API 与模型设置"
                     : panel === "更多"
@@ -715,58 +812,70 @@ function App() {
               </Button>
             </header>
             <section className="inside">
-              {panel === "更多" && (
+              {(panel === "角色中心" || panel === "更多") && (
                 <>
-                  <div className="peoplePair">
-                    {[0, -1].map((i) => (
-                      <div className="profileEntry" key={i}>
-                        <Avatar owner={i} plain />
-                        <button onClick={() => visit(i)}>
-                          <strong>{ownerOf(i).name}</strong>
-                          <small>{i === 0 ? "角色资料" : "我的资料"}</small>
-                        </button>
-                      </div>
-                    ))}
+                  <div className="profileEntry">
+                    <Avatar owner={menuOwner} plain />
+                    <button onClick={() => visit(menuOwner)}>
+                      <span className="grow">
+                        <strong>{ownerOf(menuOwner).name}</strong>
+                        <small>{menuOwner === 0 ? "角色资料" : "我的资料"}</small>
+                      </span>
+                      <ChevronRight size={17} />
+                    </button>
                   </div>
                   <div className="options">
-                    {[
-                      ["美化中心", <Palette />],
-                      ["他的视角", <ScanLine />],
-                      ["情侣空间", <Heart />],
-                      ["一起听歌", <Headphones />],
-                      ["空间", <Star />],
-                      ["角色人设", <UserRound />],
-                      ["我的人设", <Pencil />],
-                      ["人格与记忆", <BookHeart />],
-                      ["记忆与回忆", <Pin />],
-                      ["聊天记录", <Search />],
-                      ["设置", <Settings />],
-                    ].map(([t, icon]) => (
+                    {(panel === "角色中心"
+                      ? ([
+                          ["他的视角", ScanLine],
+                          ["角色人设", UserRound],
+                          ["人格与记忆", BookHeart],
+                          ["长期记忆", Pin],
+                        ] as const)
+                      : ([
+                          ["美化中心", Palette],
+                          ["我的人设", Pencil],
+                          ["聊天记录", Search],
+                          ["设置", Settings],
+                        ] as const)
+                    ).map(([target, Icon]) => (
                       <button
-                        key={String(t)}
+                        key={target}
                         className="menu"
-                        onClick={() =>
-                          t === "他的视角" ? screenshot() : open(String(t))
-                        }
+                        onClick={() => navigate(target)}
                       >
-                        {icon}
-                        {t === "空间"
-                          ? "QQ 空间"
-                          : t === "设置"
-                            ? "API 与模型设置"
-                            : t}
+                        <Icon />
+                        <span>{target === "设置" ? "API 与模型设置" : target}</span>
                         <span className="spacer" />
-                        {t === "设置" && (
+                        {target === "角色人设" && <small aria-hidden="true">主动消息</small>}
+                        {target === "设置" && (
                           <small>{db.endpoint ? db.model : "本地演示"}</small>
                         )}
                         <ChevronRight size={17} />
                       </button>
                     ))}
                   </div>
+                  {panel === "角色中心" && (
+                    <div className="roleLinks">
+                      {([
+                        ["世界书", BookOpen],
+                        ["成长与历史", Sprout],
+                        ["生活与情绪", Sun],
+                        ["日记本", NotebookPen],
+                      ] as const).map(([tab, Icon]) => (
+                        <button className="soft" key={tab} onClick={() => navigate(tab)}>
+                          <Icon size={17} />
+                          {tab}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </>
               )}
               {panel === "人格与记忆" && (
                 <MindPanel
+                  initialTab={mindTab}
+                  focused={sidePage && !!mindTab}
                   invalidate={stopReplies}
                   p={p}
                   open={(target) => {
@@ -799,7 +908,7 @@ function App() {
                       m?.scrollIntoView({ block: "center" });
                       m?.animate(
                         [
-                          { background: "#f4b0c67a" },
+                          { background: "#96d2ff7a" },
                           { background: "transparent" },
                         ],
                         1300,
@@ -811,7 +920,7 @@ function App() {
               {panel === "转账" && (
                 <TransferForm send={(transfer) => {
                   open("");
-                  send(transferText(transfer), undefined, transfer);
+                  send(transferText(transfer), { transfer });
                 }} />
               )}
               {(panel === "这条消息" || panel === "转账详情") && chosen && (
@@ -889,10 +998,16 @@ function App() {
               {panel === "旧版网关连接" && (
                 <LegacyGatewayForm close={() => open("")} />
               )}
-              {["记忆与回忆", "情侣空间"].includes(panel) && (
-                <Memories p={p} couple={panel === "情侣空间"} add={saveMemo} />
+              {["长期记忆", "共同回忆", "情侣空间"].includes(panel) && (
+                <Memories
+                  p={p}
+                  couple={panel === "情侣空间"}
+                  shared={panel !== "长期记忆"}
+                  add={saveMemo}
+                  view={view}
+                />
               )}
-              {panel === "空间" && <Feed view={view} />}
+              {panel === "QQ 空间" && <Feed view={view} />}
               {panel === "语音输入" && (
                 <Voice
                   p={p}
@@ -915,7 +1030,8 @@ function App() {
         <ProfilePage
           key={profile}
           owner={profile}
-          close={() => visit(null)}
+          inline={sideProfile}
+          close={sideProfile ? backToMenu : () => visit(null)}
           view={view}
           chat={() => {
             open("");
@@ -1047,7 +1163,7 @@ function Profile({
             </select>
           </label>
           <p>
-            仅页面在前台时生效。开启后，每次空闲达到设定时间都会发起对话，使用
+            仅页面在前台时生效。空闲达到设定时间后，对方可以主动聊天，开启情侣空间互动后也可以只发动态或留言。使用
             API 时可能产生费用。
           </p>
         </>
@@ -1112,6 +1228,7 @@ function Records({
   );
 }
 function stopReplies() {
+  cancelCoupleActivity();
   cancelRoutes();
   for (const job of pending.values()) job.abort();
   errors.clear();
@@ -1225,14 +1342,18 @@ function LegacyGatewayForm({ close }: { close: () => void }) {
 function Memories({
   p,
   couple,
+  shared,
+  view,
   add,
 }: {
   p: Person;
   couple: boolean;
+  shared: boolean;
+  view: (image: string) => void;
   add: (s: string, b: boolean) => void;
 }) {
-  const [s, type] = state(""),
-    [shared, setShared] = state(couple);
+  const memories = useRef<HTMLHeadingElement>(null);
+  const [s, type] = state("");
   const now = new Date(),
     today = new Date(Date.now() - now.getTimezoneOffset() * 60000)
       .toISOString()
@@ -1242,12 +1363,12 @@ function Memories({
     .reverse();
   return (
     <div className="form">
-      {couple ? (
+      {couple && (
         <>
           <div className="love">
             <div className="row">
               <Avatar owner={-1} plain size={60} />
-              <Heart fill="#ff7898" color="#ff7898" />
+              <Heart fill="var(--accent)" color="var(--accent)" />
               <Avatar owner={0} plain size={60} />
             </div>
             <h3>
@@ -1272,20 +1393,12 @@ function Memories({
               }}
             />
           </div>
-          <h4>共同回忆</h4>
+          <CoupleFeed
+            view={view}
+            showMemories={() => memories.current?.scrollIntoView({ block: "start" })}
+          />
+          <h4 ref={memories}>共同回忆</h4>
         </>
-      ) : (
-        <div className="row">
-          {["长期记忆", "共同回忆"].map((x, i) => (
-            <button
-              key={x}
-              className={shared === !!i ? "primary" : "soft"}
-              onClick={() => setShared(!!i)}
-            >
-              {x}
-            </button>
-          ))}
-        </div>
       )}
       <div className="row">
         <input
@@ -1856,11 +1969,13 @@ function Art({ src }: { src: string }) {
 }
 function ProfilePage({
   owner,
+  inline,
   close,
   view,
   chat,
 }: {
   owner: number;
+  inline: boolean;
   close: () => void;
   view: (s: string) => void;
   chat: () => void;
@@ -1927,16 +2042,16 @@ function ProfilePage({
   const edit = () => setPage("编辑资料");
   return (
     <div
-      className="shade profileShade"
+      className={inline ? "sideHost" : "shade profileShade"}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) close();
+        if (!inline && e.target === e.currentTarget) close();
       }}
     >
       <div
         className="profileWindow"
-        role="dialog"
+        role={inline ? "region" : "dialog"}
         aria-label={page}
-        aria-modal="true"
+        aria-modal={inline ? undefined : true}
         ref={list}
       >
         {page === "个人资料" ? (
@@ -1989,7 +2104,7 @@ function ProfilePage({
               <button className="detailLine attributes" onClick={edit}>
                 <span>
                   {card.gender === "女" ? (
-                    <Venus color="#f275ad" />
+                    <Venus color="#648ddd" />
                   ) : card.gender === "男" ? (
                     <Mars color="#439fff" />
                   ) : (

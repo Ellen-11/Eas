@@ -23,7 +23,7 @@ with sync_playwright() as w:
     def face(locator):
         return locator.locator('.face').evaluate('el=>el.style.backgroundImage')
     def card(title):
-        p.locator('.peoplePair').get_by_text(title,exact=True).click()
+        p.locator('.profileEntry').get_by_text(title,exact=True).click()
         expect(p.locator(".identity")).to_be_visible()
     def do(title):
         p.get_by_label(title, exact=True).first.click()
@@ -33,7 +33,8 @@ with sync_playwright() as w:
     expect(p.locator(".identity")).to_have_count(0)
     assert not choices
     expect(p.locator("header.top .avatarButton, header.top .who")).to_have_count(0)
-    expect(p.locator("header.top button")).to_have_count(2)
+    expect(p.locator("header.top button")).to_have_count(4)
+    expect(p.get_by_role("button",name="打开侧边栏")).to_be_visible()
     his = p.locator(".log .msg:not(.mine) .avatarButton").first
     def open_profile(locator, name):
         before = len(choices)
@@ -83,6 +84,8 @@ with sync_playwright() as w:
     expect(p.locator(".identity")).to_contain_text("今天的测试签名")
     expect(p.locator(".likeCard")).to_have_attribute("aria-pressed","true")
     do("返回")
+    do("关闭")
+    do("角色中心")
     card("角色资料")
     expect(p.locator(".identity h2")).to_have_text("林屿")
     p.locator(".profileRow",has_text="QQ 空间").click()
@@ -100,7 +103,7 @@ with sync_playwright() as w:
         d.get_by_label("返回",exact=True).click()
     assert not desktop_choices
     d.get_by_title("更多",exact=True).click()
-    d.get_by_text("美化中心",exact=True).click()
+    d.locator(".modal").get_by_text("美化中心",exact=True).click()
     with d.expect_file_chooser() as fc:
         d.locator(".sample .msg:not(.mine) .avatarButton").first.dblclick()
     fc.value.set_files(images/"small.png")

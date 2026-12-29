@@ -35,6 +35,7 @@ export type Lore = {
   keys: string;
   enabled: boolean;
   auto: boolean;
+  imported?: boolean;
   source?: number;
 };
 export type Insight = {
@@ -439,7 +440,7 @@ function learnFact(
 export function observe(d: Book, m: Message) {
   const b = d.mind,
     s = m.text.trim();
-  if (!m.me || m.img || m.song || m.transfer || !s) return;
+  if (!m.me || m.img || m.song || m.reactionId || m.transfer || !s) return;
   if (/^(切换莫利|莫利模式|用莫利的语气)[。！!]*$/.test(s)) b.molly = true;
   if (/^(切回阿行|退出莫利|退出莫利模式)[。！!]*$/.test(s)) b.molly = false;
   const sadness = /难过|委屈|害怕|好累|生气|哭了|不开心|烦死|焦虑/.test(s);
@@ -583,6 +584,7 @@ export function consider(d: Book, m: Message, proposal: unknown) {
     !m.me ||
     m.img ||
     m.song ||
+    m.reactionId ||
     m.transfer ||
     m.notice ||
     /[?？]$/.test(m.text.trim()) ||
@@ -1062,8 +1064,11 @@ export function contextFor(
       (!x.source || !blocked.has(x.source)) &&
       (!x.keys.trim() ||
         x.keys
-          .split(/[,，、\s]+/)
-          .some((k) => k && (query.includes(k) || (k === "莫利" && b.molly)))),
+          .split(x.imported ? /[,，、]+/ : /[,，、\s]+/)
+          .some((key) => {
+            const k = key.trim();
+            return k && (query.includes(k) || (k === "莫利" && b.molly));
+          })),
   );
   return {
     picked,

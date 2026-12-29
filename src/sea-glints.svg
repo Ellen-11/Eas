@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="270" height="314" viewBox="0 0 270 314">
+  <defs>
+    <path id="glint" d="M0 -9Q.5 -1 6 0Q.5 .5 0 9Q-.5 .5 -6 0Q-.5 -1 0 -9Z"/>
+  </defs>
+  <g stroke="#85b8f0" stroke-width=".85" fill="white" opacity=".62">
+    <use href="#glint" x="33" y="65"/>
+    <use href="#glint" transform="translate(198 202) scale(.72)"/>
+    <circle cx="232" cy="89" r="3"/>
+    <circle cx="224" cy="78" r="1.4"/>
+    <circle cx="85" cy="250" r="5"/>
+    <circle cx="95" cy="238" r="2"/>
+  </g>
+  <path fill="#bedfff" d="M145 25l2 4-2 4-2-4ZM35 162l1.5 3-1.5 3-1.5-3ZM251 286l2 4-2 4-2-4Z"/>
+</svg>

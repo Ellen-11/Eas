@@ -1,0 +1,86 @@
+"""Exercise the private timeline in the standalone mobile build."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+import sys
+
+with sync_playwright() as w:
+    browser = w.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
+    p = browser.new_page(viewport={'width': 375,'height': 812}, is_mobile=True, has_touch=True)
+    p.set_default_timeout(6000)
+    errors = []
+    p.on("pageerror", lambda e: errors.append(str(e)))
+    p.on("dialog", lambda dialog: dialog.accept())
+    p.goto("http://127.0.0.1:3100/ESE.html")
+
+    def click(name, container=p):
+        container.get_by_role("button", name=name, exact=True).first.click()
+
+    def space():
+        click("更多功能")
+        click("情侣空间")
+        expect(feed).to_be_visible()
+
+    def capture(title):
+        if '--capture' in sys.argv:
+            p.wait_for_timeout(350)
+            p.screenshot(path='/tmp/couple-'+title+'.png')
+
+    feed = p.locator('.coupleFeed')
+    composer = feed.locator(':scope > .coupleComposer')
+    posts = feed.locator('.couplePost')
+    space()
+    capture('start')
+    p.get_by_label("纪念日").fill("2025-10-30")
+    composer.locator("textarea").fill("  ")
+    expect(composer.get_by_role("button", name="发布")).to_be_disabled()
+    composer.locator("textarea").fill("周末一起去看海吗？")
+    composer.locator('input[type=file]').set_input_files(Path(__file__).parents[1]/'public'/'small.png')
+    expect(composer.locator('img')).to_be_visible()
+    click('发布',composer)
+    expect(posts).to_have_count(1)
+    expect(posts.first.locator('strong').first).to_have_text("小满")
+    posts.locator('.couplePhoto').click()
+    p.locator('.zoom').click()
+    expect(feed.locator('.coupleAuthors, .draftCouple')).to_have_count(0)
+    expect(posts.locator(".coupleComment")).to_contain_text("好啊，说好了，算我一个！")
+    expect(posts.locator('.coupleComment strong')).to_have_text('林屿')
+    click('回复',posts)
+    posts.locator('textarea').fill('那周六见！')
+    click('发送',posts)
+    expect(posts.locator('.coupleComment strong').last).to_have_text('小满 回复 林屿')
+    posts.first.evaluate("el=>el.scrollIntoView({block:'center'})")
+    capture("thread")
+    p.get_by_label("AI 自主互动").uncheck()
+    composer.locator("textarea").fill("给你留了靠窗的位置。")
+    click('发布',composer)
+    expect(posts.first.locator('strong').first).to_have_text('小满')
+    click("评论",posts.first)
+    posts.first.locator('textarea').fill('来啦')
+    click('发送',posts.first)
+    expect(posts.first.locator('.coupleComment strong')).to_have_text('小满')
+    click("共同回忆",feed)
+    p.get_by_placeholder('写下我们的故事…').fill('海边的约定')
+    click('添加')
+    click('关闭')
+    p.reload()
+    click("更多功能")
+    click("QQ 空间")
+    expect(p.locator('.inside')).not_to_contain_text('给你留了靠窗的位置。')
+    click('关闭')
+    space()
+    expect(posts).to_have_count(2)
+    expect(posts.last.locator('.coupleComment')).to_have_count(2)
+    expect(p.get_by_label("纪念日")).to_have_value('2025-10-30')
+    expect(p.locator('.inside')).to_contain_text("海边的约定")
+    expect(posts.last.locator('img')).to_be_visible()
+    p.set_viewport_size({'width':320,'height':680})
+    click('回复',posts.last)
+    posts.last.locator('textarea').fill('x'*200)
+    click('发送',posts.last)
+    assert feed.evaluate('el => el.scrollWidth <= el.clientWidth')
+    click("删除评论",posts.last)
+    expect(posts.last).to_contain_text('原评论已删除')
+    click('删除动态',posts.first)
+    expect(posts).to_have_count(1)
+    assert not errors, errors
+    print('Couple posts, photos, comments, replies, demo reactions, memories and QQ isolation passed')

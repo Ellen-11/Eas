@@ -40,7 +40,7 @@ export function AvatarPicker({ children }: { children: ReactNode }) {
   );
 }
 
-function Face({ p, size = 46 }: { p: { face: string }; size?: number }) {
+export function Face({ p, size = 46 }: { p: { face: string }; size?: number }) {
   const i = Number(p.face);
   return (
     <span

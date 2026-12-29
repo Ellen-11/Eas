@@ -1,6 +1,6 @@
 /* One-turntable view, laid out against the player rather than the outer page. */
 .stationery .listenStage {
-  background: #2c192bab;
+  background: #102f51ab;
   backdrop-filter: blur(14px);
 }
 .listenPlayer {
@@ -9,10 +9,10 @@
   container-type: size;
   width: 100vw;
   height: var(--vh, 100dvh);
-  color: #fffaf7;
-  background: #342239;
+  color: #f6fcff;
+  background: #173b60;
   overflow: hidden;
-  --milk: #fffaf7c9;
+  --milk: #f6fcffc9;
   --blue: white;
   --muted: var(--milk);
   color-scheme: dark;
@@ -22,7 +22,7 @@
     width: 480px;
     height: min(92dvh, 900px);
     border-radius: 28px;
-    box-shadow: 0 23px 75px #160e295c;
+    box-shadow: 0 23px 75px #0d32585c;
   }
 }
 .listenScenery {
@@ -48,8 +48,7 @@ span.listenCover {
   filter: blur(20px) saturate(0.85);
 }
 .listenScenery span.listenCover {
-  background-size: auto 200%;
-  background-position: 82% 100%;
+  background: var(--sea-photo) center / cover no-repeat;
 }
 .listenScenery:after {
   content: "";
@@ -57,12 +56,12 @@ span.listenCover {
   inset: 0;
   background: linear-gradient(
     180deg,
-    #271d3b90,
-    #4e2c4966 23%,
-    #6d385519 37%,
-    #37264250 51%,
-    #211826ba 84%,
-    #18131fe6
+    #0c376490,
+    #144c7966 23%,
+    #3889c219 37%,
+    #17578850 51%,
+    #10375cba 84%,
+    #0a2445e6
   );
 }
 .listenPlayer button {
@@ -88,7 +87,7 @@ span.listenCover {
     clamp(46px, 7.7cqh, 68px) clamp(104px, 16.8cqh, 148px)
     minmax(0, 1fr) 10.5cqh 5.6cqh 10cqh;
   padding: 0 0 4.8cqh;
-  text-shadow: 0 1px 5px #140d2826;
+  text-shadow: 0 1px 5px #0c2b4a26;
 }
 .listenTop {
   position: relative;
@@ -166,7 +165,7 @@ span.listenCover {
     0 0 0 1px #131218aa,
     0 0 0 10px #fff1,
     0 0 0 11px #fff2,
-    0 15px 27px #1e0c2770,
+    0 15px 27px #102d4f70,
     inset 0 0 0 1px #ffffff31,
     inset 0 0 0 5px #0d0c1080;
 }
@@ -215,7 +214,7 @@ span.listenCover {
   padding: 2px;
   border: 1px solid #fff9;
   background: #ffffff2a;
-  box-shadow: 0 5px 10px #36142525;
+  box-shadow: 0 5px 10px #0a315725;
 }
 .heartLink {
   --pulse-cycle: 1.92s;
@@ -227,7 +226,7 @@ span.listenCover {
 }
 .pulseTrace {
   opacity: 0.56;
-  filter: drop-shadow(0 0 1.6px #ffeae877);
+  filter: drop-shadow(0 0 1.6px #ddedff77);
 }
 .pulseLight {
   opacity: 0;
@@ -238,14 +237,14 @@ span.listenCover {
 .pulseHeart {
   opacity: 0.3;
   stroke-width: 1.12;
-  filter: drop-shadow(0 0 1px #ffe0c233);
+  filter: drop-shadow(0 0 1px #cef4ff33);
 }
 .heartGlow {
   opacity: 0;
   stroke-width: 1.3;
   stroke-dasharray: 50 60;
   stroke-dashoffset: 50;
-  filter: drop-shadow(0 0 2px #ffd49dd9);
+  filter: drop-shadow(0 0 2px #a9e4ffd9);
 }
 .chooseHeart {
   min-height: 44px;
@@ -255,8 +254,8 @@ span.listenCover {
   width: 90%;
   white-space: nowrap;
   font-size: 13px;
-  color: #fff8f6;
-  text-shadow: 0 1px 4px #3c132e66;
+  color: #f8fcff;
+  text-shadow: 0 1px 4px #0a284a66;
   letter-spacing: 0.5px;
 }
 .duetTime span {
@@ -352,7 +351,7 @@ span.listenCover {
   height: 10px;
   border-radius: 50%;
   background: white;
-  box-shadow: 0 1px 4px #331f3355;
+  box-shadow: 0 1px 4px #0e294355;
 }
 .listenProgress input::-moz-range-thumb {
   width: 10px;
@@ -385,7 +384,7 @@ span.listenCover {
   position: absolute;
   inset: 0;
   z-index: 2;
-  background: #140d2255;
+  background: #071f3a55;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -394,10 +393,10 @@ span.listenCover {
   overflow: auto;
   overscroll-behavior: contain;
   padding: 0 22px calc(18px + env(safe-area-inset-bottom));
-  color: #44313c;
-  background: #fffafa;
+  color: #244568;
+  background: #f5fbff;
   border-radius: 25px 25px 0 0;
-  --blue: #ad4366;
+  --blue: #2264a5;
   max-height: 75%;
   text-align: left;
 }
@@ -405,8 +404,8 @@ span.listenCover {
   position: sticky;
   top: 0;
   min-height: 70px;
-  background: #fffafa;
-  border-bottom: 1px solid #eedfe4;
+  background: #f5fbff;
+  border-bottom: 1px solid #d9eaf8;
 }
 .listenSheet header h3 {
   flex: 1;
@@ -418,7 +417,7 @@ span.listenCover {
   font-size: 13px;
 }
 .listenSheet button:focus-visible {
-  outline-color: #ad4366;
+  outline-color: #2264a5;
 }
 .listenSheet header button {
   width: 34px;
@@ -426,8 +425,8 @@ span.listenCover {
 }
 .listenSheet .importTrack {
   width: auto;
-  color: #a6395b;
-  background: #ffeaf0;
+  color: #1f589c;
+  background: #dceeff;
   padding: 0 12px;
   border-radius: 18px;
   font-size: 13px;
@@ -448,10 +447,10 @@ span.listenCover {
 .queueRow .removeTrack {
   width: 38px;
   height: 44px;
-  color: #967785;
+  color: #557597;
 }
 .queueRow .removeTrack:hover {
-  color: #ad4366;
+  color: #2264a5;
 }
 .listenSheet .queueTrack {
   flex: 1;
@@ -477,25 +476,25 @@ span.listenCover {
 .queueTrack span span,
 .listenSheet p {
   font-size: 12px;
-  color: #826e79;
+  color: #536c89;
 }
 .queueTrack[aria-current="true"] {
-  color: #b04a62;
+  color: #2864a4;
 }
 .listenSheet p {
   text-align: center;
   margin: 15px auto 3px;
 }
 .heartScrim {
-  background: linear-gradient(transparent 18%, #190d2399 64%);
+  background: linear-gradient(transparent 18%, #0a244099 64%);
 }
 .listenSheet.heartSheet {
-  color: #fff7f2;
-  background: linear-gradient(155deg, #604053ed, #322b43fa);
+  color: #f1fbff;
+  background: linear-gradient(155deg, #27577ced, #173554fa);
   backdrop-filter: blur(28px);
   border-top: 1px solid #fff3;
   padding-inline: clamp(12px, 4.5cqw, 22px);
-  --blue: #ffe7c9;
+  --blue: #b9ebff;
 }
 .heartSheet header {
   min-height: 62px;
@@ -507,13 +506,13 @@ span.listenCover {
 .heartSheet header button {
   width: 46px;
   font-size: 14px;
-  color: #ffe4bb;
+  color: #afe4ff;
 }
 .heartSheet header button:first-child {
-  color: #fff9f5c9;
+  color: #f8fdffc9;
 }
 .heartSheet button:focus-visible {
-  outline-color: #ffebd3;
+  outline-color: #d0f4ff;
 }
 .heartStyles {
   display: grid;
@@ -526,18 +525,18 @@ span.listenCover {
   border-radius: 15px;
   padding: 6px 0 10px;
   gap: 3px;
-  background: #ffede90c;
-  border: 1px solid #ffede925;
+  background: #dcf3ff0c;
+  border: 1px solid #dcf3ff25;
 }
 .heartStyles button[aria-pressed="true"] {
-  background: #ffddcc1f;
-  border-color: #ffe2c6dc;
+  background: #caecff1f;
+  border-color: #bde4ffdc;
 }
 .heartStyles button > .lucide-check {
   position: absolute;
   top: 8px;
   right: 8px;
-  color: #ffe2c6;
+  color: #bde4ff;
 }
 .heartStyles span {
   display: flex;
@@ -547,7 +546,7 @@ span.listenCover {
   letter-spacing: 1px;
 }
 .heartStyles b {
-  color: #ffe0cdcc;
+  color: #c0e9ffcc;
   font:
     italic 14px Georgia,
     serif;
@@ -646,7 +645,7 @@ span.listenCover {
   color: var(--deep);
   background: var(--header);
   border: 1px solid var(--linecolor);
-  box-shadow: 0 3px 12px #904d6020;
+  box-shadow: 0 3px 12px #124a7c20;
 }
 .listenMini button {
   width: 34px;
@@ -664,7 +663,7 @@ span.listenCover {
   height: 28px;
   border-radius: 50%;
   flex: none;
-  border: 4px solid #221925;
+  border: 4px solid #102845;
 }
 .stationery .listenMini + .log {
   padding-top: 15px;
@@ -829,7 +828,7 @@ span.listenCover {
   display: grid;
   grid-template-rows: clamp(52px, 8.8cqh, 76px) minmax(0, 1fr) auto;
   padding: 0 0 clamp(10px, 4cqh, 38px);
-  background: linear-gradient(#29152c3d, #2c172647 45%, #160e2166);
+  background: linear-gradient(#1133533d, #12345047 45%, #081e3366);
 }
 .discEditor header {
   padding: 0 5cqw;
@@ -846,8 +845,8 @@ span.listenCover {
   letter-spacing: 0.8px;
 }
 .discEditor .discApply {
-  background: #fff4f6;
-  color: #8f435d;
+  background: #f2f9ff;
+  color: #205187;
   border-radius: 22px;
   font-weight: 600;
 }
@@ -876,7 +875,7 @@ span.listenCover {
   aspect-ratio: 1;
   border-radius: 50%;
   box-shadow:
-    0 0 0 2px #ffebf0bf,
+    0 0 0 2px #e0f4ffbf,
     0 0 0 6px #14121a;
 }
 .discTools {
@@ -915,7 +914,7 @@ span.listenCover {
   min-width: 0;
   margin: 0;
   height: 38px;
-  accent-color: #ffd4de;
+  accent-color: #a5d9ff;
   cursor: pointer;
 }
 .discZoom input:focus-visible {
@@ -935,15 +934,15 @@ span.listenCover {
   border-radius: 24px;
 }
 .discModes button[aria-pressed="true"] {
-  background: #fff8f9;
-  color: #8f435d;
-  box-shadow: 0 3px 10px #2e14272e;
+  background: #f4fbff;
+  color: #205187;
+  box-shadow: 0 3px 10px #1236572e;
 }
 .discActions {
   justify-content: center;
 }
 .discActions button {
-  color: #fff0f3;
+  color: #e7f6ff;
   font-size: 13px;
   height: 44px;
 }

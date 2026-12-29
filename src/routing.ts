@@ -1,3 +1,8 @@
+import {
+  coupleSchemas,
+  readCoupleTool,
+  withCoupleCall,
+} from "./coupleTools.ts";
 import { beginReceipt, type Receipt } from "./requestArchive.ts";
 import type { Price } from "./cacheMeter";
 // Standalone model registry. Routes point to a specific model at a specific site.
@@ -67,6 +72,7 @@ export type Turn = {
   cachePrefix?: boolean;
   summary?: string;
   dynamic?: string;
+  coupleTools?: boolean;
 };
 export const blank = (): Credentials => ({ keys: [], headers: {} });
 export const today = (now = Date.now()) =>
@@ -187,7 +193,8 @@ function headers(proto: Protocol, key: string, extra: Record<string, string>) {
   return h;
 }
 // Only display messages from a structured answer, never the memory envelope.
-export function parseReply(raw: string) {
+export function parseReply(raw: string, allowCouple = false) {
+  let coupleTool;
   const text = raw
     .trim()
     .replace(/^`{3}(?:json)?\s*|\s*`{3}$/gi, "")
@@ -204,6 +211,8 @@ export function parseReply(raw: string) {
     } catch {
       throw new Failure(502, "模型回复格式不完整");
     }
+    if (allowCouple) coupleTool = readCoupleTool(obj.coupleTool);
+    if (coupleTool && obj.lines == null) obj.lines = [];
     if (!Array.isArray(obj.lines))
       throw new Failure(502, "模型回复缺少消息列表");
     lines = obj.lines.filter(
@@ -217,10 +226,11 @@ export function parseReply(raw: string) {
     lines = text.split(/\n+/);
   }
   lines = lines.map((x) => x.trim()).filter(Boolean);
-  if (!lines.length) throw new Failure(502, "模型没有返回有效消息");
+  if (!lines.length && !coupleTool)
+    throw new Failure(502, "模型没有返回有效消息");
   if (lines.length > 4)
     lines = [...lines.slice(0, 3), lines.slice(3).join("\n")];
-  return { lines, memory, transfer, returnTransfer, sticker };
+  return { lines, memory, transfer, returnTransfer, sticker, coupleTool };
 }
 
 export function parseMemory(raw: string) {
@@ -350,6 +360,8 @@ function fit(rows: Turn[], site: Site, pool: Pool) {
   const rest = rows.filter((r) => r.role !== "system");
   const prefix = {
     system: system.map((r) => r.content).join("\n"),
+    allowCouple: !!system[0]?.coupleTools,
+    coupleTools: !!system[0]?.coupleTools,
     cachePrefix: system.length === 1 && !!system[0].cachePrefix,
     summary: system.length === 1 ? (system[0].summary ?? "") : "",
     trimmed: 0,
@@ -365,6 +377,13 @@ function fit(rows: Turn[], site: Site, pool: Pool) {
     site.window -
     (pool.tokens || Math.min(1024, Math.floor(site.window / 4))) -
     system.reduce((s, r) => s + cost(r), 0);
+  if (prefix.coupleTools && rest.length) {
+    const overhead = Math.ceil(
+      JSON.stringify(coupleSchemas(site.protocol)).length / 2,
+    );
+    if (room - overhead >= cost(rest.at(-1)!)) room -= overhead;
+    else prefix.coupleTools = false;
+  }
   let i = rest.length;
   while (i && cost(rest[i - 1]) <= room) {
     room -= cost(rest[--i]);
@@ -394,6 +413,7 @@ async function invoke(
   report?: Report,
   role?: Task,
   fallback = false,
+  withoutTools = false,
 ): Promise<string> {
   const { cachePrefix, trimmed } = input;
   const mode = pool.cacheMode ?? "usage";
@@ -545,6 +565,8 @@ async function invoke(
       ],
     };
   }
+  const native = input.coupleTools && !withoutTools;
+  if (native) Object.assign(body, { tools: coupleSchemas(site.protocol) });
   const trace = report
     ? await beginReceipt(body, {
         strategy,
@@ -564,7 +586,7 @@ async function invoke(
   try {
     json = await request(site, cred, key, path, signal, pool.timeout, body);
     signal.throwIfAborted();
-    const result =
+    let result =
       site.protocol === "gemini"
         ? json.candidates?.[0]?.content?.parts
             ?.filter((x: any) => !x.thought)
@@ -573,10 +595,11 @@ async function invoke(
         : site.protocol === "anthropic"
           ? json.content?.map((x: any) => x.text).join("")
           : json.choices?.[0]?.message?.content;
+    if (native) result = withCoupleCall(site.protocol, json, result);
     if (typeof result !== "string" || !result.trim())
       throw new Failure(502, "没有收到文字回复");
     if (role && ["chat", "voice", "care", "vision"].includes(role))
-      parseReply(result);
+      parseReply(result, input.allowCouple);
     if (role === "memory") parseMemory(result);
     return result.trim();
   } catch (err) {
@@ -598,12 +621,29 @@ async function invoke(
         report,
         role,
         true,
+        withoutTools,
+      );
+    // Some compatible APIs reject function definitions. Keep the JSON path.
+    if (!signal.aborted && native && [400, 422].includes(problem.code))
+      return invoke(
+        site,
+        model,
+        cred,
+        key,
+        input,
+        pool,
+        signal,
+        report,
+        role,
+        fallback,
+        true,
       );
     throw err;
   } finally {
     if (trace && report) {
       trace.ms = Date.now() - trace.start;
       if (fallback) trace.strategy += " · 无断点重试";
+      if (withoutTools) trace.strategy += " · 无工具重试";
       report(site, model, json, trace);
     }
   }

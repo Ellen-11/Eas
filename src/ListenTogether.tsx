@@ -144,10 +144,10 @@ function HeartLink({
         >
           <stop stopColor="#dbfff7" stopOpacity=".04" />
           <stop offset=".2" stopColor="#d9fff6" stopOpacity=".84" />
-          <stop offset=".36" stopColor="#fff5f4" />
-          <stop offset=".46" stopColor="#ffe2bb" stopOpacity=".45" />
-          <stop offset=".54" stopColor="#ffe2bb" stopOpacity=".45" />
-          <stop offset=".64" stopColor="#fff5f4" />
+          <stop offset=".36" stopColor="#f3fcff" />
+          <stop offset=".46" stopColor="#adddff" stopOpacity=".45" />
+          <stop offset=".54" stopColor="#adddff" stopOpacity=".45" />
+          <stop offset=".64" stopColor="#f3fcff" />
           <stop offset=".8" stopColor="#d9fff6" stopOpacity=".84" />
           <stop offset="1" stopColor="#dbfff7" stopOpacity=".04" />
         </linearGradient>
@@ -156,15 +156,15 @@ function HeartLink({
         {sides}
       </g>
       {!sample && (
-        <g className="pulseLight" stroke="#fffdf7">
+        <g className="pulseLight" stroke="#f8fdff">
           {sides}
         </g>
       )}
-      <g className="pulseHeart" stroke="#ffedd6">
+      <g className="pulseHeart" stroke="#c4e9ff">
         {outline}
       </g>
       {!sample && (
-        <g className="heartGlow" stroke="#ffefd9">
+        <g className="heartGlow" stroke="#d1efff">
           {outline}
         </g>
       )}

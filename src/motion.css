@@ -25,7 +25,7 @@
   position:absolute; inset:calc(50% - 2px); border-radius:50%;
   background:var(--accent); opacity:0;pointer-events:none;
 }
-.heartIcon i:nth-child(odd) {background:#e7ab78}
+.heartIcon i:nth-child(odd) {background:#7ec8f5}
 .addTool[aria-expanded="true"] svg {transform:rotate(45deg)}
 .stationery .log .msg {animation:none}
 @media (prefers-reduced-motion:no-preference) {

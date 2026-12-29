@@ -1,0 +1,486 @@
+/* A single navigation surface, docked on wide screens. */
+.stationery .sideDock + article,
+.stationery .sideDock ~ .sideHost {
+  margin: 0;
+  flex: 0 1 790px;
+  border-left: 0;
+  box-shadow: 20px 0 48px #326d9a1c;
+}
+.stationery .sideMenu {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  isolation: isolate;
+  position: relative;
+  width: clamp(286px, 24vw, 322px);
+  height: 100%;
+  padding: 0;
+  flex: none;
+  overflow: hidden;
+  color: var(--ink);
+  background: linear-gradient(
+    170deg,
+    white 20%,
+    var(--header) 62%,
+    var(--pale)
+  );
+  border-inline: 1px solid var(--border);
+  box-shadow: -16px 0 40px #326d9a12;
+}
+.stationery:has(> .sideDrawer) {
+  --drawer-width: min(355px, 88vw);
+  background: var(--header);
+}
+.sideBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  background: linear-gradient(
+    90deg,
+    transparent var(--drawer-width),
+    #1d558c1c
+  );
+}
+.stationery .sideDrawer {
+  position: fixed;
+  inset: 0 auto auto 0;
+  height: var(--vh, 100dvh);
+  width: var(--drawer-width);
+  z-index: 5;
+  border: 0;
+  padding-left: env(safe-area-inset-left);
+}
+.stationery .sideDrawer + article {
+  transform: translateX(calc(var(--drawer-width) + 6px)) scale(0.94);
+  transform-origin: left;
+  border-radius: 24px;
+  box-shadow: 0 0 24px #27599029;
+}
+.sideBanner {
+  position: relative;
+  flex: none;
+  background:
+    url(./side-sea.webp) right bottom / cover no-repeat,
+    white;
+  padding-top: env(safe-area-inset-top);
+  display: flex;
+  align-items: flex-start;
+  box-sizing: content-box;
+  height: clamp(125px, 16vh, 150px);
+}
+.sideMenu .sideDismiss {
+  position: absolute;
+  right: 9px;
+  top: calc(env(safe-area-inset-top) + 8px);
+  width: 34px;
+  height: 34px;
+  color: var(--deep);
+  border-radius: 50%;
+  background: #ffffffbb;
+}
+.sidePair {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 52%;
+  margin: clamp(16px, 3vh, 28px) 0 0 4%;
+  padding: 6px;
+  border-radius: 20px;
+}
+.sidePair button {
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+}
+.sidePair .face {
+  box-shadow:
+    0 0 0 3px white,
+    0 3px 12px #356a9c44;
+}
+.sidePair strong {
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: 14px;
+  text-shadow:
+    0 0 5px white,
+    0 1px 3px white;
+}
+.sideHeart {
+  color: var(--accent);
+  margin-bottom: 25px;
+}
+.sidePair button:last-of-type {
+  order: 1;
+}
+.sideList {
+  container: side-list / size;
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--linecolor) transparent;
+  padding: 10px 16px 16px;
+}
+.sideChats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--pale);
+}
+.sideChats .sideRow {
+  font-size: 14px;
+  gap: 7px;
+  min-height: 39px;
+  border-radius: 12px;
+  color: var(--muted);
+}
+.sideChats .sideRow[aria-current] {
+  color: var(--deep);
+  background: white;
+  font-weight: 600;
+  box-shadow: 0 2px 8px #295e9918;
+}
+.sideGroup h4 {
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: clamp(16px, 2.8vh, 28px) 4px 12px;
+  letter-spacing: 0.04em;
+}
+.sideGroup h4 small {
+  font-weight: 400;
+  margin-left: auto;
+  letter-spacing: 0;
+  font-size: 11px;
+}
+.sideGroup h4::before {
+  content: "";
+  width: 4px;
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(#93dfff, var(--accent));
+}
+.sideIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sideShared {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.sideShared h4 {
+  grid-column: 1/-1;
+}
+.sideShared .sideRow {
+  flex-direction: column;
+  gap: 7px;
+  min-height: 69px;
+  font-size: 12px;
+}
+.sideShared .sideIcon {
+  width: 44px;
+  height: 44px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #98d8ff, #509ceb);
+  border: 1px solid #ffffff99;
+  color: white;
+  box-shadow:
+    inset 0 2px 3px #ffffff56,
+    0 4px 9px #3681d01f;
+}
+.sideShared .sideIcon svg {
+  width: 23px;
+  height: 23px;
+  fill: #ffffff38;
+}
+.sideShared button:nth-of-type(2) .sideIcon {
+  background: linear-gradient(145deg, #b7cdff, #778deb);
+}
+.sideShared button:nth-of-type(3) .sideIcon {
+  background: linear-gradient(145deg, #90e2ee, #36aec6);
+}
+.sideShared button:nth-of-type(4) .sideIcon {
+  background: linear-gradient(145deg, #92c9ff, #638bed);
+}
+.sideShared .sideRow:is([aria-current], :hover) .sideIcon {
+  outline: 2px solid var(--linecolor);
+  outline-offset: 2px;
+}
+.sideRoles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sideRoles .sideRow {
+  justify-content: flex-start;
+  border-radius: 12px;
+  padding: 0 10px;
+  min-height: clamp(41px, 5.9dvh, 52px);
+  gap: 13px;
+  font-size: 15px;
+}
+.sideRoles .sideIcon {
+  color: var(--deep);
+}
+.sideNext {
+  margin-left: auto;
+  color: var(--muted);
+  opacity: 0.7;
+}
+.sideRoles .sideRow:is([aria-current], :hover) {
+  background: var(--pale);
+  color: var(--deep);
+}
+.sideFoot {
+  background: #ffffffdb;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 10px 7px max(10px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+}
+.sideFoot button {
+  min-height: 50px;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--deep);
+  font-size: 12px;
+  border-radius: 12px;
+}
+.sideFoot button:is([aria-current], :hover),
+.sideDismiss:hover {
+  background: var(--pale);
+}
+.sidePhoto {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -1;
+}
+.hasSidePaper .sideBanner {
+  background: none;
+}
+.hasSidePaper .sidePair {
+  background: #ffffffb8;
+}
+.hasSidePaper .sideList {
+  margin: 0 10px 12px;
+  padding: 12px;
+  background: linear-gradient(100deg, #fafdffbe, #fafdff80);
+  backdrop-filter: blur(1px);
+  border: 1px solid #ffffffb8;
+  border-radius: 22px;
+}
+.hasSidePaper .sideGroup {
+  text-shadow: 0 1px 3px white;
+}
+.hasSidePaper .sideRow {
+  text-shadow: inherit;
+}
+.sideEdit {
+  background: #fffffff7;
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px max(18px, env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -4px 22px #244e811b;
+  max-height: 60%;
+  overflow: auto;
+  flex: none;
+}
+.sideEdit > div,
+.sideEdit label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.sideEdit button {
+  min-height: 38px;
+  color: var(--deep);
+}
+.sideEdit button.primary {
+  color: white;
+}
+.sideEdit input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+.sideEdit output {
+  width: 42px;
+  text-align: right;
+  font-size: 12px;
+}
+@container side-list (max-height: 545px) {
+  .sideGroup h4 {
+    margin-block: 14px 8px;
+  }
+  .sideRoles .sideRow {
+    min-height: 40px;
+  }
+}
+@media (max-height: 730px) {
+  .sideBanner {
+    height: 116px;
+    background-size: 100% 100%;
+  }
+  .sidePair {
+    margin-top: 10px;
+  }
+}
+@container side-list (max-height: 450px) {
+  .sideRoles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sideRoles h4 {
+    grid-column: 1/-1;
+  }
+  .sideRoles .sideRow {
+    font-size: 14px;
+    padding-inline: 5px;
+    gap: 6px;
+  }
+  .sideNext {
+    display: none;
+  }
+}
+@media (max-height: 630px) {
+  .sideFoot {
+    padding-block: 5px max(5px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 480px) {
+  .sideBanner {
+    height: 86px;
+    background-size: 100% auto;
+    background-position: center 45%;
+  }
+  .sidePair {
+    margin-top: 0;
+  }
+  .sidePair .face {
+    width: 34px !important;
+    height: 34px !important;
+  }
+  .sideFoot button {
+    min-height: 40px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sideDrawer {
+    animation: side-enter 240ms cubic-bezier(0.2, 0.75, 0.26, 1);
+  }
+  .sideDrawer + article {
+    transition: transform 240ms cubic-bezier(0.2, 0.75, 0.26, 1);
+  }
+}
+@keyframes side-enter {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+/* Pages reached from the sidebar share the chat's content column. */
+.stationery .sideHost {
+  width: 100%;
+  max-width: 790px;
+  min-width: 0;
+  height: 100%;
+  margin: auto;
+  background: white;
+  box-shadow: 0 0 48px #326d9a18;
+}
+.stationery .sideHost > .modal {
+  height: 100%;
+  max-height: 100%;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding-bottom: env(safe-area-inset-bottom);
+  animation: none;
+}
+.sideHost > .profileWindow {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
+}
+.sideHost .profileBanner {
+  max-height: 34dvh;
+}
+.stationery .sideHost > .modal > header {
+  min-height: calc(62px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) 14px 0;
+  flex: none;
+  gap: 8px;
+  background:
+    var(--glints) center 36%,
+    linear-gradient(115deg, var(--header), var(--pale));
+}
+.sideHost .modal > header > h3 {
+  font-size: 18px;
+  color: var(--ink);
+}
+.sideHost .modal > header > button {
+  width: 38px;
+  height: 38px;
+  color: var(--deep);
+  border-radius: 50%;
+  background: #ffffffbb;
+}
+.sideHost .modal > header > button svg {
+  width: 20px;
+}
+.sideHost .modal > .inside {
+  width: 100%;
+  max-width: 650px;
+  margin-inline: auto;
+}
+.sideHost :is(.modelModal, .mindModal, .beauty, .shotModal) > .inside {
+  max-width: 100%;
+}
+.sideHost .shotPanel {
+  max-width: 466px;
+  margin-inline: auto;
+}
+.sideHost .mindBody {
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+}
+.sideHost .modBody {
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+}
+@media (max-width: 959px) {
+  .sideHost .modal > header > h3 {
+    flex: 1;
+    text-align: center;
+  }
+  .sideHost .modal > header > .spacer {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stationery .sideHost > :is(.modal, .profileWindow) {
+    animation: side-page-in 185ms ease-out;
+  }
+}
+@keyframes side-page-in {
+  from {
+    opacity: 0.4;
+    transform: translateX(14px);
+  }
+}

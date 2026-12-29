@@ -30,6 +30,11 @@ with sync_playwright() as w:
     }""")
     p.reload()
     gallery()
+    opacity = p.get_by_role('slider',name='气泡不透明度')
+    opacity.fill('27')
+    click('他的气泡')
+    opacity.fill('78')
+    click('我的气泡')
     result=p.evaluate("""async () => {
        const frame=()=>new Promise(requestAnimationFrame);
        const all=s=>Array.from(document.querySelectorAll(s));
@@ -46,6 +51,11 @@ with sync_playwright() as w:
            for(const row of bubbles){
              const el=row.firstElementChild;
              const box=el.shadowRoot?.querySelector('.bubble')||el;
+             const art=el.shadowRoot?.querySelector('.bubble > svg.cat, .bubble > svg.ice, .body > .bubble') || el.querySelector('.milkArt');
+             const alpha=getComputedStyle(art||el,art?null:'::before').opacity;
+             const words=el.shadowRoot?.querySelector('.words')||el;
+             if(alpha!==(row.closest('.mine')?'0.27':'0.78') || getComputedStyle(words).opacity!=='1')
+               failures.push([id,'opacity',alpha]);
              const r=box.getBoundingClientRect();
              // Measure text itself. The CSS ears and paws intentionally extend beyond the box.
              const range=document.createRange();
@@ -61,7 +71,7 @@ with sync_playwright() as w:
        return {failures,ids}
     }""")
     print(len(result['ids']),"options tested",result['failures'][:8],flush=True)
-    assert len(set(result["ids"]))==46
+    assert len(set(result["ids"]))==48
     assert not result["failures"],result["failures"][:15]
     click('我的气泡')
     click('成品')
@@ -94,3 +104,13 @@ with sync_playwright() as w:
     expect(p.locator('.sample .msg > .bubble')).to_have_count(2)
     assert not errors,errors
     print("Split selection, animation, persistence, message menu and reset OK")
+    click('头像')
+    for title, frame in [('天使乐章','angel'), ('像素猫咪','neko')]:
+        click(title)
+        avatar = p.locator('main.'+frame+' .sample .avatarButton').first
+        expect(avatar).to_be_visible()
+        assert avatar.evaluate("el=>getComputedStyle(el,'::after').backgroundImage.includes('data:image/svg')")
+    click('关闭')
+    p.reload()
+    expect(p.locator('main.neko')).to_be_visible()
+    print("Avatar presets and persistence OK")

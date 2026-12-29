@@ -19,7 +19,6 @@ with sync_playwright() as w:
         tap("发送")
 
     def open_form():
-        tap("更多功能")
         tap("转账")
 
     def shot(name):

@@ -1,3 +1,4 @@
+import { paperClass } from "./looks";
 import {
   useState,
   useEffect,
@@ -149,6 +150,11 @@ export function RecordShot({ p, start, renderLine }: Props) {
         backgroundColor: l.paper,
         font,
         type: "image/png",
+        // Computed styles already resolve var(). Copying the inherited image
+        // variables onto every cloned message can exhaust mobile memory.
+        includeStyleProperties: Array.from(getComputedStyle(node)).filter(
+          (name) => !name.startsWith("--"),
+        ),
         // Only local, embedded image resources are part of the build.
         filter: (node) => node.nodeName !== "STYLE",
       });
@@ -261,11 +267,7 @@ export function RecordShot({ p, start, renderLine }: Props) {
           </div>
         ) : (
           <div ref={canvas} className="shotCanvas" inert>
-            <div
-              className={
-                "paper " + (l.wall === "sea" ? "sea" : l.wall ? "custom" : "")
-              }
-            />
+            <div className={paperClass(l.wall)} />
             {!voice && <div className="pet" />}
             <div className="top row">
               <Avatar owner={-1} />

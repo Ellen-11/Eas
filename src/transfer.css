@@ -4,8 +4,8 @@
   text-align: left;
   overflow: hidden;
   color: #fff;
-  background: linear-gradient(118deg, #df7661, #d96670);
-  box-shadow: 0 3px 9px #ac595424;
+  background: linear-gradient(118deg, #247fb4, #3664bb);
+  box-shadow: 0 3px 9px #1c529c24;
   border: 1px solid #fff9;
   border-radius: 5px 17px 17px;
   font-size: 13px;
@@ -14,10 +14,10 @@
   border-radius: 17px 5px 17px 17px;
 }
 .stationery .remitCard[data-status="received"] {
-  background: linear-gradient(115deg, #bb7569, #b96372);
+  background: linear-gradient(115deg, #437da1, #496ca3);
 }
 .stationery .remitCard[data-status="returned"] {
-  background: linear-gradient(115deg, #957678, #806573);
+  background: linear-gradient(115deg, #607b95, #526889);
 }
 .remitBody,
 .remitFoot,
@@ -84,8 +84,8 @@
   right: -3px;
 }
 .remitFoot {
-  color: #935158;
-  background: #fff9f4;
+  color: #27578c;
+  background: #f2faff;
   justify-content: space-between;
   padding: 7px 11px 7px 14px;
   font-size: 12px;

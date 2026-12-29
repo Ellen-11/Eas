@@ -32,7 +32,7 @@ with sync_playwright() as w:
  path=download.value.path()
  look=json.loads(path.read_text())
  assert look['trim']==False and look['sticker'].startswith('data:') and 'messages' not in look
- a('还原默认手账主题')
+ a('还原默认海豚主题')
  p.locator('.studioBody input[type=file]').set_input_files({'name':'look.json','mimeType':'application/json','buffer':path.read_bytes()})
  expect(p.get_by_role('status')).to_contain_text('紫藤')
  a('关闭')
@@ -43,9 +43,11 @@ with sync_playwright() as w:
  a('更多功能')
  tools = p.locator('.extraTools')
  rows = tools.locator(':scope > *')
- expect(rows).to_have_text(['相册','拍照','语音输入','一起听歌','转账','他的视角'])
+ expect(rows).to_have_text(['拍照','语音输入','一起听歌','情侣空间','QQ 空间','共同回忆'])
+ # Measure the final layout after the menu and its staggered rows settle.
+ tools.evaluate("el => Promise.all(el.getAnimations({subtree:true}).map(a => a.finished))")
  box = tools.bounding_box()
- assert box['width'] <= 125 and box['height'] <= 215
+ assert box['width'] <= 125 and box['height'] <= 285
  assert box['y'] + box['height'] <= entry['y']
  assert p.locator('.entry').bounding_box() == entry
  rects = [row.bounding_box() for row in rows.all()]
@@ -62,8 +64,8 @@ with sync_playwright() as w:
  await new Promise(r=>{let t=d.transaction('keyval','readwrite'),s=t.objectStore('keyval'),q=s.get('tide-duet')
  q.onsuccess=()=>{let v=q.result;let second=structuredClone(v.people[0]);second.name='迁移测试';second.messages=[{me:true,text:'历史记录',t:Date.now()}];v.people.push(second);delete v.look;s.put(v,'tide-v1');s.delete('tide-duet')};t.oncomplete=r})}""")
  p.reload()
- a('更多')
- expect(p.locator('.peoplePair')).to_contain_text('迁移测试')
+ a('角色中心')
+ expect(p.locator('.profileEntry')).to_contain_text('迁移测试')
  a('关闭')
  expect(p.locator('.bubble')).to_have_text('历史记录')
  assert not errors,errors

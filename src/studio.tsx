@@ -12,7 +12,9 @@ import {
 } from "lucide-react";
 import { db, save, photo } from "./store";
 import {
+  frames,
   themes,
+  paperClass,
   base,
   type Look,
   type Slot,
@@ -74,14 +76,20 @@ export function Studio() {
     min: number,
     max: number,
     step = 1,
+    unit = "",
   ) {
     const n = Number(l[key]);
     return (
       <label className="slider">
         {label}
-        <output>{n}</output>
+        <output>
+          {n}
+          {unit}
+        </output>
         <input
           type="range"
+          aria-label={label}
+          aria-valuetext={unit ? n + unit : undefined}
           value={n}
           min={min}
           max={max}
@@ -160,11 +168,7 @@ export function Studio() {
   return (
     <div className="studio">
       <div className="sample">
-        <div
-          className={
-            "paper " + (l.wall === "sea" ? "sea" : l.wall ? "custom" : "")
-          }
-        />
+        <div className={paperClass(l.wall)} />
         {[false, true].map((mine) => (
           <div key={+mine} className={"msg " + (mine ? "mine" : "")}>
             <Avatar owner={mine ? -1 : 0} />
@@ -210,7 +214,7 @@ export function Studio() {
                 >
                   <div
                     style={{ backgroundColor: t.paper, color: t.accent }}
-                    className={"mini " + (t.wall ? "sea" : "")}
+                    className={"mini " + t.wall}
                   >
                     <span style={{ background: t.other }} />
                     <span style={{ background: t.mine }} />
@@ -249,6 +253,14 @@ export function Studio() {
                 他的气泡
               </button>
             </div>
+            {range(
+              "气泡不透明度",
+              mine ? "transparent" : "hisTransparent",
+              0,
+              100,
+              1,
+              "%",
+            )}
             <BubbleGallery
               key={mine ? "mine" : "his"}
               mine={mine}
@@ -259,12 +271,6 @@ export function Studio() {
                 {color("文字颜色", mine ? "ownText" : "hisText")}
               </div>
               {range("圆角", mine ? "radius" : "hisRadius", 0, 26)}
-              {range(
-                "不透明度",
-                mine ? "transparent" : "hisTransparent",
-                35,
-                100,
-              )}
               {flip("细边框", mine ? "outline" : "hisOutline")}
               {asset(mine ? "mineImg" : "otherImg")}
               {asset(mine ? "sticker" : "hisSticker")}
@@ -287,8 +293,22 @@ export function Studio() {
             {range("头像大小", "avatar", 30, 56)}
             {range("头像圆角", "round", 0, 50)}
             {flip("珍珠边框", "framed")}
+            <div className="row">
+              {Object.entries(frames).map(([id, name]) => (
+                <button
+                  key={id}
+                  className="soft"
+                  aria-pressed={l.frame === id}
+                  onClick={() => patch({ frame: l.frame === id ? "" : id })}
+                >
+                  {l.frame === id && <Check size={14} />} {name}
+                </button>
+              ))}
+            </div>
             {asset("frame")}
-            <p>头像框支持透明图片。双击上方预览里的头像可换图，双击聊天里的头像可查看个人资料。</p>
+            <p>
+              头像框支持透明图片。双击上方预览里的头像可换图，双击聊天里的头像可查看个人资料。
+            </p>
           </>
         )}
         {tab === "界面" && (
@@ -354,7 +374,7 @@ export function Studio() {
               <button
                 className="soft"
                 onClick={() => {
-                  patch({ [slot]: "" });
+                  patch({ [slot]: base[slot] });
                   notify("已恢复默认");
                 }}
               >
@@ -450,7 +470,7 @@ export function Studio() {
               和正在使用的装饰图片，不含聊天、头像、密钥或字体文件。
             </p>
             <button className="soft" onClick={() => apply(base)}>
-              还原默认手账主题
+              还原默认海豚主题
             </button>
           </>
         )}
@@ -460,7 +480,7 @@ export function Studio() {
               聊天样式
               <textarea
                 rows={6}
-                placeholder=".mine .bubble { color: #a34867; }"
+                placeholder=".mine .bubble { color: #286ba6; }"
                 maxLength={5000}
                 value={l.css}
                 onChange={(e) => patch({ css: e.target.value })}

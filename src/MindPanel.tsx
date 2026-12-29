@@ -49,6 +49,7 @@ import {
   type Mind,
 } from "./mind";
 import "./mind.css";
+import { LoreUpload } from "./LoreUpload";
 const pages = [
   {
     name: "人格",
@@ -108,12 +109,12 @@ function Field({
   on: (s: string) => void;
   area?: boolean;
   hint?: string;
-  max?: number;
+  max?: number | null;
 }) {
   const props = {
     value,
     placeholder: hint,
-    maxLength: max,
+    maxLength: max ?? undefined,
     onChange: (e: { target: { value: string } }) => on(e.target.value),
   };
   return (
@@ -249,6 +250,7 @@ function Persona({ tab }: { tab: number }) {
     auto: false,
   });
   const [current, select] = state<Lore>();
+  const [creating, create] = state(false);
   function switchRole(r: Role) {
     change(r);
     set(structuredClone(profile(db, r)));
@@ -311,61 +313,58 @@ function Persona({ tab }: { tab: number }) {
   if (tab === 2)
     return (
       <>
+        <LoreUpload />
         <Toggle
           label="从聊天自动提取设定"
           value={b.autoLore}
           on={(autoLore) => commit({ autoLore })}
         />
         <p>例如「暗号：月亮=想你了」。自动提取不会覆盖手动编辑的条目。</p>
-        <div className="mindCard">
-          <Field
-            label="条目名称"
-            value={lore.title}
-            on={(title) => edit({ ...lore, title })}
-          />
-          <Field
-            label="触发词"
-            hint="留空常驻，多个词用逗号隔开"
-            value={lore.keys}
-            on={(keys) => edit({ ...lore, keys })}
-          />
-          <Field
-            label="设定内容"
-            area
-            value={lore.text}
-            on={(text) => edit({ ...lore, text })}
-          />
-          <div className="mindActions">
-            <button
-              className="primary"
-              disabled={!lore.title.trim() || !lore.text.trim()}
-              onClick={() => {
-                const data = {
-                  ...lore,
-                  title: lore.title.trim(),
-                  text: lore.text.trim(),
-                  auto: false,
-                  source: undefined,
-                };
-                if (current) Object.assign(current, data);
-                else b.lore.unshift(data);
-                edit({
-                  title: "",
-                  keys: "",
-                  text: "",
-                  auto: false,
-                  enabled: true,
-                });
-                select(undefined);
-                save();
-              }}
-            >
-              {current ? "保存条目" : "添加条目"}
-            </button>
-            {current && (
+        {b.lore.length > 0 &&
+        !current &&
+        !creating &&
+        !lore.title &&
+        !lore.keys &&
+        !lore.text ? (
+          <button className="soft" onClick={() => create(true)}>
+            ＋ 手动添加条目
+          </button>
+        ) : (
+          <div className="mindCard">
+            <Field
+              label="条目名称"
+              max={null}
+              value={lore.title}
+              on={(title) => edit({ ...lore, title })}
+            />
+            <Field
+              label="触发词"
+              max={null}
+              hint="留空常驻，多个词用逗号隔开"
+              value={lore.keys}
+              on={(keys) => edit({ ...lore, keys })}
+            />
+            <Field
+              label="设定内容"
+              max={null}
+              area
+              value={lore.text}
+              on={(text) => edit({ ...lore, text })}
+            />
+            <div className="mindActions">
               <button
+                className="primary"
+                disabled={!lore.title.trim() || !lore.text.trim()}
                 onClick={() => {
-                  select(undefined);
+                  const data = {
+                    ...lore,
+                    title: lore.title.trim(),
+                    text: lore.text.trim(),
+                    auto: false,
+                    source: undefined,
+                  };
+                  if (current) Object.assign(current, data);
+                  else b.lore.unshift(data);
                   edit({
                     title: "",
                     keys: "",
@@ -373,13 +372,33 @@ function Persona({ tab }: { tab: number }) {
                     auto: false,
                     enabled: true,
                   });
+                  select(undefined);
+                  create(false);
+                  save();
                 }}
               >
-                取消
+                {current ? "保存条目" : "添加条目"}
               </button>
-            )}
+              {(current || creating) && (
+                <button
+                  onClick={() => {
+                    create(false);
+                    select(undefined);
+                    edit({
+                      title: "",
+                      keys: "",
+                      text: "",
+                      auto: false,
+                      enabled: true,
+                    });
+                  }}
+                >
+                  取消
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+        )}
         {b.lore.map((x, i) => (
           <div key={i} className="mindCard">
             <Toggle
@@ -391,9 +410,17 @@ function Persona({ tab }: { tab: number }) {
               }}
             />
             <small>
-              {x.auto ? "自动" : "手动"} · {x.keys || "常驻"}
+              {x.auto ? "自动" : x.imported ? "文件导入" : "手动"} ·{" "}
+              {x.keys || "常驻"}
             </small>
-            {x.text}
+            {x.text.length > 260 ? (
+              <details>
+                <summary>查看完整设定 · {x.text.length} 字</summary>
+                {x.text}
+              </details>
+            ) : (
+              x.text
+            )}
             <Source t={x.source} />
             <div className="mindActions">
               <button
@@ -1232,37 +1259,49 @@ function Journal({
   );
 }
 export function MindPanel({
+  initialTab = "",
+  focused = false,
   p,
   open,
   invalidate,
 }: {
+  initialTab?: string;
+  focused?: boolean;
   invalidate: () => void;
   p: Person;
   open: (s: string) => void;
 }) {
-  const [page, choose] = state(0),
-    [tab, select] = state(0);
+  const initialPage = Math.max(
+    0,
+    pages.findIndex((page) => page.tabs.includes(initialTab)),
+  );
+  const [page, choose] = state(initialPage),
+    [tab, select] = state(
+      Math.max(0, pages[initialPage].tabs.indexOf(initialTab)),
+    );
   const b = db.mind;
   return (
     <div className="mindPanel">
-      <div className="mindNav">
-        <div className="mindPages">
-          {pages.map(({ name, icon: Icon }, i) => (
-            <button
-              key={name}
-              aria-pressed={page === i}
-              onClick={() => {
-                choose(i);
-                select(0);
-              }}
-            >
-              <Icon size={19} />
-              {name}
-            </button>
-          ))}
+      {!focused && (
+        <div className="mindNav">
+          <div className="mindPages">
+            {pages.map(({ name, icon: Icon }, i) => (
+              <button
+                key={name}
+                aria-pressed={page === i}
+                onClick={() => {
+                  choose(i);
+                  select(0);
+                }}
+              >
+                <Icon size={19} />
+                {name}
+              </button>
+            ))}
+          </div>
+          <Tabs options={pages[page].tabs} index={tab} pick={select} />
         </div>
-        <Tabs options={pages[page].tabs} index={tab} pick={select} />
-      </div>
+      )}
       <section className="mindBody form" key={page + "-" + tab}>
         {b.gateway && (
           <p className="localNotice">

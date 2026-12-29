@@ -29,6 +29,16 @@ with sync_playwright() as w:
             'name':'look.json','mimeType':'application/json','buffer':json.dumps(theme).encode()
         })
     gallery()
+    opacity = p.get_by_role('slider',name='气泡不透明度')
+    click('星雪微光')
+    opacity.fill('0')
+    click('他的气泡')
+    click('趴趴白猫')
+    opacity.fill('100')
+    expect(p.locator('.sample .mine .frost .milkArt')).to_have_css('opacity','0')
+    expect(p.locator('.sample .msg:not(.mine) .doze .milkArt')).to_have_css('opacity','1')
+    click('我的气泡')
+    expect(opacity).to_have_value('0')
     click('兔兔糖纸')
     click('他的气泡')
     click('动态')
@@ -62,22 +72,27 @@ with sync_playwright() as w:
     gallery()
     click('切回原气泡')
     click('自定义')
-    p.locator('.slider input').first.fill('4')
+    p.get_by_role('slider',name='圆角').fill('4')
     p.get_by_label('细边框').uncheck()
     click('他的气泡')
     click('切回原气泡')
     click('自定义')
-    p.locator('.slider input').first.fill('22')
+    p.get_by_role('slider',name='圆角').fill('22')
     p.get_by_label('文字颜色').fill('#551122')
     me = p.locator('.sample .mine .bubble')
     him = p.locator('.sample .msg:not(.mine) .bubble')
     expect(me).to_have_css('border-bottom-left-radius','4px')
     expect(him).to_have_css('border-bottom-left-radius','22px')
     expect(him).to_have_css('color','rgb(85, 17, 34)')
+    expect(opacity).to_have_value('100')
+    for bubble, alpha in [(me,'0'), (him,'1')]:
+        assert bubble.evaluate("el=>getComputedStyle(el,'::before').opacity")==alpha
+        expect(bubble).to_have_css('opacity','1')
     expect(me).to_have_css('border-top-width','0px')
     expect(him).to_have_css('border-top-width','1px')
     click('衣柜')
     data = save_theme()
+    assert data['transparent']==0 and data['hisTransparent']==100
     assert data['bonFace']=='wink' and data['hisFace']=='shy'
     assert data['hisRadius']==22 and data['radius']==4
     old = {k:v for k,v in data.items() if not k.startswith('his')}
@@ -85,6 +100,7 @@ with sync_playwright() as w:
     load_theme(old)
     expect(him).to_have_css('border-bottom-left-radius','4px')
     migrated = save_theme()
+    assert migrated['hisTransparent']==0
     assert migrated['hisMotion']==False and migrated['hisFace']=='wink' and not migrated['hisOutline']
     load_theme(data)
     expect(him).to_have_css('border-bottom-left-radius','22px')

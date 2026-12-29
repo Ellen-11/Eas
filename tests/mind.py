@@ -15,7 +15,7 @@ with sync_playwright() as w:
  def send(s):
   p.get_by_placeholder('发消息…').fill(s);a('发送')
  def mind():
-  a('更多');a('人格与记忆')
+  a('角色中心');a('人格与记忆')
  def settings(gateway):
   a('更多');p.locator('.menu',has_text='API 与模型设置').click()
   if gateway:

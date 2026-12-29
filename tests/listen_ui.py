@@ -121,7 +121,7 @@ with sync_playwright() as w:
     heart = p.locator(".listenInfo .listenHeart")
     expect(heart).to_have_attribute("aria-hidden", "true")
     expect(heart.locator('svg[fill="none"]')).to_be_visible()
-    expect(heart.locator("svg")).to_have_css("stroke", "rgb(255, 250, 247)")
+    expect(heart.locator("svg")).to_have_css("stroke", "rgb(246, 252, 255)")
     expect(p.locator(".listenInfo button")).to_have_count(2)
     heart.tap()
     expect(p.locator(".toast")).to_have_count(0)

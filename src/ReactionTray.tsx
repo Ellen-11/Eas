@@ -1,3 +1,4 @@
+import { KaomojiTray } from "./KaomojiTray";
 import { useRef, useState } from "react";
 import { ChevronLeft, ImagePlus, Trash2 } from "lucide-react";
 import { uid } from "./routing";
@@ -23,8 +24,16 @@ async function importPicture(file: File) {
   return src;
 }
 
-export function ReactionTray({ insert }: { insert: (emoji: string) => void }) {
-  const [his, showHis] = useState(false);
+export function ReactionTray({
+  insert,
+  sendSticker,
+}: {
+  insert: (text: string) => void;
+  sendSticker: (item: Reaction) => void;
+}) {
+  const [manage, setManage] = useState(false);
+  const [description, describe] = useState("");
+  const [stickers, showStickers] = useState(false);
   const [selected, select] = useState<Reaction>();
   const [name, rename] = useState("");
   const [enabled, enable] = useState(true);
@@ -32,11 +41,13 @@ export function ReactionTray({ insert }: { insert: (emoji: string) => void }) {
   const [error, report] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const library = db.reactions;
+  const activeLibrary = stickers ? library : db.kaomoji;
   const items = library.items.filter((r) => !r.removed);
   const adding = !!selected && !items.includes(selected);
   function edit(item?: Reaction) {
     select(item);
     rename(item?.name ?? "");
+    describe(item?.description ?? "");
     enable(!item?.disabled);
     report("");
   }
@@ -46,6 +57,7 @@ export function ReactionTray({ insert }: { insert: (emoji: string) => void }) {
     if (items.some((r) => r !== item && r.name === label))
       return report("这个名字已经用过了");
     item.name = label;
+    item.description = description.trim() || undefined;
     item.disabled = !enabled;
     if (adding) library.items.unshift(item);
     edit();
@@ -88,7 +100,15 @@ export function ReactionTray({ insert }: { insert: (emoji: string) => void }) {
                     apply(selected);
                 }}
               />
-              <small>用情绪或动作命名，方便他挑选</small>
+              <textarea
+                aria-label="表情描述"
+                placeholder="描述画面和使用场景，例如：小猫摸头，适合安慰对方"
+                rows={3}
+                maxLength={120}
+                value={description}
+                onChange={(e) => describe(e.target.value)}
+              />
+              <small>AI 根据名称和描述挑选，图片保存在本机</small>
               <div className="reactionActions">
                 <label>
                   <input
@@ -115,67 +135,76 @@ export function ReactionTray({ insert }: { insert: (emoji: string) => void }) {
         <>
           <div className="reactionNav">
             <button
-              aria-pressed={!his}
+              aria-pressed={!stickers}
               onClick={() => {
-                showHis(false);
+                showStickers(false);
+                setManage(false);
                 report("");
               }}
               disabled={busy}
             >
-              我的表情
+              颜文字
             </button>
-            <button aria-pressed={his} onClick={() => showHis(true)}>
-              他的表情包
+            <button aria-pressed={stickers} onClick={() => showStickers(true)}>
+              共享表情包
             </button>
-            {his && (
-              <button
-                role="switch"
-                aria-checked={library.enabled}
-                aria-label="允许他发表情包"
-                className="reactionSwitch"
-                onClick={() => {
-                  library.enabled = !library.enabled;
-                  void save();
-                }}
-              >
-                {library.enabled ? "已开启" : "已关闭"}
-                <i />
-              </button>
-            )}
+            <button
+              role="switch"
+              aria-checked={activeLibrary.enabled}
+              aria-label={stickers ? "允许他发表情包" : "允许他使用颜文字"}
+              className="reactionSwitch"
+              onClick={() => {
+                activeLibrary.enabled = !activeLibrary.enabled;
+                void save();
+              }}
+            >
+              AI 选用
+              <i />
+            </button>
           </div>
-          {his ? (
+          {stickers ? (
             <>
               <div className="reactionGrid">
                 {items.map((item) => (
                   <button
                     key={item.id}
                     disabled={busy}
-                    data-off={!!item.disabled}
-                    aria-label={"编辑表情包 " + item.name}
-                    onClick={() => edit(item)}
+                    data-off={manage && !!item.disabled}
+                    aria-label={
+                      (manage ? "编辑表情包 " : "发送表情包 ") + item.name
+                    }
+                    title={item.description || item.name}
+                    onClick={() => (manage ? edit(item) : sendSticker(item))}
                   >
                     <ReactionArt item={item} />
-                    <span>{item.disabled ? "已停用" : item.name}</span>
+                    <span>
+                      {manage && item.disabled
+                        ? "仅自己 · " + item.name
+                        : item.name}
+                    </span>
                   </button>
                 ))}
               </div>
               <div className="reactionFoot">
                 <small>
-                  {db.mind.gateway
-                    ? "网关模式下仅管理本地表情"
-                    : library.enabled
-                      ? "他会根据聊天内容挑选表情"
-                      : "他暂时不会发表情包"}
+                  {manage
+                    ? "点图编辑名称和描述"
+                    : db.mind.gateway
+                      ? "网关模式仅自己可发"
+                      : "点图直接发送"}
                 </small>
+                <button disabled={busy} onClick={() => setManage(!manage)}>
+                  {manage ? "完成" : "管理"}
+                </button>
                 <button disabled={busy} onClick={() => input.current?.click()}>
                   <ImagePlus size={16} />
-                  {busy ? "读取中…" : "导入表情"}
+                  {busy ? "读取中…" : "上传表情包"}
                 </button>
                 <input
                   ref={input}
                   hidden
                   type="file"
-                  aria-label="选择他的表情包"
+                  aria-label="选择表情包图片"
                   accept="image/jpeg,image/png,image/webp,image/gif"
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
@@ -204,15 +233,7 @@ export function ReactionTray({ insert }: { insert: (emoji: string) => void }) {
               </div>
             </>
           ) : (
-            <div className="emoji">
-              {Array.from(
-                "😀🥰😍😘😋😎😭🥺😤🤣🙃😳😴🤔🫣🤗💙💕🌊🌙🌷🌸🐱🐶🎧🍰✨👍",
-              ).map((x) => (
-                <button key={x} onClick={() => insert(x)}>
-                  {x}
-                </button>
-              ))}
-            </div>
+            <KaomojiTray insert={insert} />
           )}
         </>
       )}

@@ -59,7 +59,7 @@ with sync_playwright() as w:
  assert [r[1] for r in requests]==["Bearer KEY_ONE","Bearer KEY_ONE","Bearer KEY_TWO","Bearer KEY_BACKUP"]
  assert requests[-1][2]["temperature"]==0.4 and requests[-2][3]["x-ese"]=="HEADER_VALUE" and "x-ese" not in requests[-1][3]
  menu();a("用量");shot("Usage");expect(p.locator(".modBody")).to_contain_text("失败 1")
- a("关闭");a("更多");a("人格与记忆");a("手账");a("梦境");a("打开或整理梦境");a("让他重新写一篇")
+ a("关闭");a("角色中心");a("人格与记忆");a("手账");a("梦境");a("打开或整理梦境");a("让他重新写一篇")
  expect(p.get_by_label("手账正文")).to_have_value("日记专用模型写下的梦")
  assert requests[-1][0]=="gpt-4o-mini"
  raw=p.evaluate("""async()=>{const db=await new Promise(r=>{const q=indexedDB.open('keyval-store');q.onsuccess=()=>r(q.result)});return new Promise(r=>{const q=db.transaction('keyval').objectStore('keyval').get('tide-duet');q.onsuccess=()=>r(JSON.stringify(q.result.pool))})}""")

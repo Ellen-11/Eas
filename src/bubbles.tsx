@@ -15,6 +15,8 @@ const groups = {
     apple: "青苹果乐园",
     cat: "小猫发呆",
     snow: "初雪被窝",
+    frost: "星雪微光",
+    doze: "趴趴白猫",
   },
   软糖: {
     "cat-milk": "奶白猫耳",
@@ -163,6 +165,17 @@ function skin(id: string, mine: boolean, text: string) {
         text,
       );
     case "成品":
+      if (id === "frost" || id === "doze")
+        return (
+          <span
+            className={`milkBubble ${id}`}
+            data-side={side}
+            data-quiet={l[keys.quiet]}
+          >
+            {text}
+            <span className="milkArt" aria-hidden="true" />
+          </span>
+        );
       return createElement(
         "bonbon-bubble",
         { theme: id, side, quiet: l[keys.quiet] ? "" : undefined },

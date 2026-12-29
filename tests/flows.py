@@ -22,14 +22,14 @@ with sync_playwright() as w:
  close=lambda:a('关闭')
  send('我喜欢夏天')
  expect(t('嗯嗯，记下来啦')).to_be_visible()
- a('更多');c('记忆与回忆')
+ a('角色中心');c('长期记忆')
  expect(p.locator('.note')).to_contain_text('夏天')
  close()
- a('更多');c('情侣空间')
+ a('更多功能');c('情侣空间')
  p.locator('[type=date]').fill('2025-10-30')
  fill('写下我们的故事…','看海');c('添加')
  close()
- a('更多');c('QQ 空间');fill('说点什么吧…','你好，世界');c('发布')
+ a('更多功能');c('QQ 空间');fill('说点什么吧…','你好，世界');c('发布')
  c('点赞');c('评论');fill('写评论…','早！');c('提交')
  close()
  p.locator('.song').click()
@@ -57,9 +57,9 @@ with sync_playwright() as w:
  assert requests[-1]['messages'][-1]=={'role':'user','content':'记得吗'}
  print('model calls',len(requests),requests[0]['model']);assert len(requests)==2 and requests[0]['model']=='deepseek-chat'
  p.reload()
- a('更多');c('情侣空间');assert p.locator('[type=date]').input_value()=='2025-10-30'
+ a('更多功能');c('情侣空间');assert p.locator('[type=date]').input_value()=='2025-10-30'
  expect(t('看海')).to_be_visible()
- close();a('更多');c('QQ 空间');expect(t('小满：早！')).to_be_visible();close()
+ close();a('更多功能');c('QQ 空间');expect(t('小满：早！')).to_be_visible();close()
  a('更多');p.locator('.menu',has_text='API 与模型设置').click();a('编辑');assert p.locator('[type=password]').input_value()==''
  print('passed',errors)
  assert not errors

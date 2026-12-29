@@ -541,13 +541,15 @@ const base=`:host{display:block;width:fit-content;max-width:85%;flex:none;positi
   :host([theme="snow"]:not([side="right"]):not([quiet])){min-width:54px}
   :host([theme="snow"]) .words{width:fit-content;max-width:100%;margin-inline:auto}
   :host([theme="snow"]) svg{z-index:1}
-  .bubble{position:relative;box-sizing:border-box;padding:8px 14px;border-radius:16px;
+  .body{position:relative;box-sizing:border-box;padding:8px 14px;
     color:var(--ink);--shade:color-mix(in srgb,var(--milk) 92%,var(--ink))}
+  .bubble{position:absolute;inset:0;border-radius:16px;opacity:var(--bubble-opacity,1);pointer-events:none}
+  .glaze .words{color:color-mix(in srgb,var(--ink) 86%,var(--milk))}
   .words{display:block;position:relative}
   svg,.surface{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
   svg{fill:none;stroke-linecap:round;stroke-linejoin:round}`
 const layout=document.createElement('template')
-layout.innerHTML=`<style>${base}${finish}</style><div><div class="bubble"><svg aria-hidden="true"></svg><span class="surface"></span><span class="words"><slot></slot></span></div></div>`
+layout.innerHTML=`<style>${base}${finish}</style><div><div class="body"><div class="bubble" aria-hidden="true"><svg></svg><span class="surface"></span></div><span class="words"><slot></slot></span></div></div>`
 const measure=new ResizeObserver(entries=>entries.forEach(e=>e.target.paint()))
 class BonbonBubble extends HTMLElement{
   static get observedAttributes(){return ['theme','side','quiet','material','palette','mix']}
@@ -566,11 +568,12 @@ class BonbonBubble extends HTMLElement{
     const style=theme?(pair(theme).material||'finished'):get('material')||'pencil'
     const colors=theme?pair(theme).colors:(palettes[get('palette')]||palettes.snow).colors
     const front=this.shadowRoot.querySelector('.bubble'),layer=front.firstElementChild
-    front.parentNode.className=style
+    const body=front.parentNode
+    body.parentNode.className=style
     front.className='bubble'+(out?' out':'')+(style==='bun'?' mantou':'')
-    front.style.setProperty('--milk',colors[out?1:(!theme&&['duo','wash'].includes(get('mix'))?2:0)])
-    front.style.setProperty('--ink',colors[5])
-    front.style.setProperty('--milk-white',colors[0])
+    body.style.setProperty('--milk',colors[out?1:(!theme&&['duo','wash'].includes(get('mix'))?2:0)])
+    body.style.setProperty('--ink',colors[5])
+    body.style.setProperty('--milk-white',colors[0])
     layer.setAttribute('viewBox',`0 0 ${w} ${h}`)
     if(theme)layer.innerHTML=art(theme,w,h,out,this.hasAttribute('quiet'))
     else if(style==='pencil')layer.innerHTML=outline(w,h,out?'B':'A','var(--milk)','var(--ink)')

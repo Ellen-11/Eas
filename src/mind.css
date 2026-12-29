@@ -77,7 +77,7 @@
 .mindBody p,
 .mindBody small {
   line-height: 1.75;
-  color: #806571;
+  color: #526e8c;
   font-size: 13px;
 }
 .mindBody :is(button, summary) {
@@ -124,6 +124,20 @@
   min-height: 38px;
   padding: 8px 13px;
 }
+.loreUpload {
+  display: grid;
+  gap: 7px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.loreUpload [role="status"] {
+  color: var(--deep);
+  font-weight: 600;
+}
+.loreUpload [role="alert"] {
+  color: #ab3b4c;
+  white-space: pre-line;
+}
 .mindCard,
 .mindHero,
 .mindBlank,
@@ -155,7 +169,7 @@
 }
 .mindHero {
   background:
-    url(./paper.svg), linear-gradient(145deg, var(--pale), var(--header));
+    var(--glints), linear-gradient(145deg, var(--pale), var(--header));
   padding: 20px;
   position: relative;
 }
@@ -166,8 +180,9 @@
   right: 7px;
   width: 57px;
   height: 38px;
-  background: url(./bow.webp) center/contain no-repeat;
-  transform: rotate(10deg);
+  background: var(--coast) center top / 320% auto no-repeat;
+  mask-image: radial-gradient(ellipse, black 55%, transparent 75%);
+  pointer-events: none;
 }
 .meters {
   display: flex;

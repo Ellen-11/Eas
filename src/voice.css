@@ -2,7 +2,7 @@
   height: var(--vh, 100dvh);
   bottom: auto;
   backdrop-filter: blur(16px);
-  background: #29183199;
+  background: #112c4f99;
 }
 .voiceCall {
   --blue: white;
@@ -12,20 +12,20 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  color: #fffafa;
-  background: #4a314a;
+  color: #f5fbff;
+  background: #244f79;
   outline: none;
-  text-shadow: 0 1px 6px #3f163c55;
+  text-shadow: 0 1px 6px #0b305755;
 }
 @media (min-width: 600px) and (min-height: 560px) {
   .voiceCall {
     width: 460px;
     height: min(92%, 880px);
     border-radius: 30px;
-    box-shadow: 0 20px 80px #2b0d3563;
+    box-shadow: 0 20px 80px #0c325663;
   }
 }
-/* Keep the sunset quadrant of the ESE album centred behind the portrait. */
+
 .voiceCall::before,
 .voiceCall::after {
   content: "";
@@ -34,18 +34,18 @@
   inset: -8px;
 }
 .voiceCall::before {
-  background: var(--ese-album) 83.5% 99.95% / auto 201% no-repeat;
+  background: var(--sea-photo) center / cover no-repeat;
   filter: blur(2px) saturate(0.83);
 }
 .voiceCall::after {
   background: linear-gradient(
     180deg,
-    #271e49ad,
-    #65456a61 23%,
-    #82405846 42%,
-    #48264757 58%,
-    #241831c2 79%,
-    #1f172cf2
+    #163d71ad,
+    #34689c61 23%,
+    #3a8bb846 42%,
+    #175c8b57 58%,
+    #0e355bc2 79%,
+    #0f2848f2
   );
 }
 .callLayout {
@@ -96,7 +96,7 @@
   font-size: 13px;
   line-height: 1.85;
   letter-spacing: normal;
-  background: #281932ee;
+  background: #122f52ee;
   border: 1px solid #fff4;
   border-radius: 18px;
   text-align: left;
@@ -117,10 +117,10 @@
   aspect-ratio: 1;
   border-radius: 50%;
   box-shadow:
-    0 0 0 2px #fffbf9ed,
+    0 0 0 2px #f9fdffed,
     0 0 0 8px #ffffff30,
-    0 0 0 9px #fffbf9a6,
-    0 10px 46px #4b22494d;
+    0 0 0 9px #f9fdffa6,
+    0 10px 46px #0c33634d;
   margin-bottom: 14px;
 }
 .callPortrait .plainAvatar,
@@ -168,7 +168,7 @@
   white-space: nowrap;
   max-width: 80cqw;
   text-overflow: ellipsis;
-  text-shadow: 0 1px 12px #60254680;
+  text-shadow: 0 1px 12px #0c355c80;
 }
 .callClock,
 .callWave {
@@ -217,8 +217,8 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
   text-shadow:
-    0 1px 5px #260f31c9,
-    0 0 16px #260f31bf;
+    0 1px 5px #062743c9,
+    0 0 16px #062743bf;
 }
 .callActions {
   display: grid;
@@ -237,12 +237,12 @@
 .callText {
   display: grid;
   place-items: center;
-  background: #ffeff526;
+  background: #e7f6ff26;
   border: 1px solid #fff5;
   backdrop-filter: blur(18px);
   box-shadow:
     inset 0 1px 2px #ffffff14,
-    0 5px 15px #18092417;
+    0 5px 15px #06294717;
 }
 .callActions span {
   width: clamp(50px, 15.8cqw, 66px);
@@ -268,8 +268,8 @@
   transform: rotate(135deg);
 }
 .callActions button:last-child[aria-pressed="true"] span {
-  color: #c74c73;
-  background: #fffafa;
+  color: #2667ad;
+  background: #f5fbff;
   box-shadow: 0 0 0 6px #ffffff27;
 }
 .callText {
@@ -277,7 +277,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   padding: 5px 6px 5px 18px;
   border-color: #ffffff40;
-  background: #ffeff51a;
+  background: #e7f6ff1a;
   border-radius: 32px;
 }
 .callText:focus-within {
@@ -290,15 +290,15 @@
   height: 38px;
 }
 .callText input::placeholder {
-  color: #fff9f9b8;
+  color: #f8fbffb8;
   font-size: 14px;
 }
 .callText button {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: #fffafa;
-  color: #9b5269;
+  background: #f5fbff;
+  color: #275c93;
 }
 .callText button:disabled {
   background: #ffffff26;

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+ <g stroke="#bcbcc1" stroke-width="2" fill="white" stroke-linejoin="round">
+  <ellipse cx="30" cy="13" rx="18" ry="4" fill="none" transform="rotate(-23 30 13)"/>
+  <path id="wing" d="M96 37Q91 30 103 26L115 20Q122 25 114 31Q117 38 109 38Q105 45 96 37Z"/>
+  <use href="#wing" transform="translate(120 56) scale(-1 1)"/>
+  <path d="M85 6h13a7 7 0 0 1 0 14h-5l-4 4-2-4h-2a7 7 0 0 1 0-14Z"/>
+ </g>
+ <g fill="#9999a2"><circle cx="86" cy="13" r="1.6"/><circle cx="92" cy="13" r="1.6"/><circle cx="98" cy="13" r="1.6"/></g>
+ <g stroke="#b1b1b9" stroke-width="4" fill="none" stroke-linecap="round">
+  <path id="note" d="M94 96C80 85 105 76 105 94C105 109 77 106 82 88S113 70 109 54Q107 47 102 55C91 75 103 117 91 116Q85 116 87 110"/>
+ </g>
+ <use href="#note" stroke="white" fill="none" stroke-dasharray="1 5" stroke-linecap="round"/>
+ <path fill="#dddde3" d="m58 3 3 7 7 2-7 2-3 7-3-7-7-2 7-2zM13 24l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM71 104l3 6 5 2-5 2-3 6-2-6-6-2 6-2z"/>
+ <g fill="#cccbd2"><ellipse cx="33" cy="108" rx="5" ry="4"/><circle cx="27" cy="103" r="2"/><circle cx="32" cy="100" r="2"/><circle cx="38" cy="102" r="2"/></g>
+</svg>

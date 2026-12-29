@@ -36,7 +36,10 @@ class Animal extends HTMLElement {
     const p = (this.painter = painters[kind]);
     const guest = this.getAttribute("guest") || "snow";
     const style = document.createElement("style");
-    style.textContent = css + ".message .bubble{white-space:normal}";
+    style.textContent = css + `
+      .message .bubble { white-space: normal }
+      .bubble > svg { opacity: var(--bubble-opacity, 1) }
+    `;
     p.setTime(0);
     const row =
       kind === "polar"

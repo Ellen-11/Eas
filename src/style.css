@@ -3,6 +3,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 :root {
+  --sea-photo: url(./sea.webp);
   font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   color: #20344d;
   font-size: 15px;
@@ -311,7 +312,7 @@ article {
   min-width: 0;
   position: relative;
   isolation: isolate;
-  background: #bbe6ff url(./sea.webp) center bottom/cover;
+  background: #bbe6ff var(--sea-photo) center bottom/cover;
 }
 article:before {
   content: "";
@@ -537,18 +538,6 @@ article:before {
   padding: 9px 19px;
   gap: 9px;
 }
-.emoji {
-  display: flex;
-  flex-wrap: wrap;
-  max-height: 125px;
-  overflow: auto;
-  margin: 10px 0;
-}
-.emoji button {
-  font-size: 24px;
-  width: 40px;
-  height: 40px;
-}
 .now,
 .toast {
   position: absolute;
@@ -682,7 +671,7 @@ article:before {
 .love {
   display: grid;
   justify-items: center;
-  background: linear-gradient(145deg, #fff3f6, #eff6ff);
+  background: linear-gradient(145deg, #e5f6ff, #eff6ff);
   padding: 22px;
   gap: 16px;
   border-radius: 18px;
@@ -713,7 +702,7 @@ article:before {
 .cover {
   background:
     linear-gradient(transparent, #173d6c60),
-    url(./sea.webp) center 80% / cover;
+    var(--sea-photo) center 80% / cover;
   border-radius: 16px;
   color: white;
   height: 135px;

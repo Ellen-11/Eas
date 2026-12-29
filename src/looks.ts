@@ -1,4 +1,6 @@
 import type { CSSProperties } from "react";
+export const frames = { angel: "天使乐章", neko: "像素猫咪" };
+const presetFrame = (value: string) => Object.hasOwn(frames, value);
 const bubbleDefaults = {
   bonLeft: "",
   bonRight: "",
@@ -66,13 +68,50 @@ function partnerDefaults(l: typeof original) {
     hisText: l.ink,
   };
 }
-export const base = { ...original, ...partnerDefaults(original) };
+const ocean = {
+  ...original,
+  name: "海豚晴空",
+  paper: "#f6fbff",
+  accent: "#337cc6",
+  ink: "#244568",
+  other: "#ffffff",
+  mine: "#d3ecff",
+  ownText: "#194c79",
+  header: "#f5fbff",
+  bar: "#f0f8ff",
+  bonPalette: "sea",
+  bows: false,
+  trim: false,
+  kitten: false,
+  pattern: false,
+  wall: "dolphin",
+  headImg: "dolphin",
+};
+export const base = { ...ocean, ...partnerDefaults(ocean) };
 export type Look = typeof base;
 export function upgradeLook(saved: Partial<Look>): Look {
   const l = { ...original, ...saved };
   return { ...l, ...partnerDefaults(l), ...saved };
 }
+// Change only fields that still have the old default value. Saved outfits
+// and explicitly selected themes remain independent of this migration.
+export function migrateDefaultLook(look: Look) {
+  if (look.name !== original.name) return look;
+  const previous = upgradeLook(original);
+  const next = { ...look };
+  for (const key of Object.keys(base) as (keyof Look)[]) {
+    if (look[key] === previous[key]) Object.assign(next, { [key]: base[key] });
+  }
+  return next;
+}
+
+export function paperClass(wall: string) {
+  if (wall === "sea" || wall === "dolphin") return "paper " + wall;
+  return wall ? "paper custom" : "paper";
+}
+
 export const themes: Look[] = [
+  ocean,
   original,
   {
     ...original,
@@ -163,6 +202,8 @@ export function parseLook(value: unknown): Look {
         artKeys.includes(key as Slot) &&
         s &&
         !(key === "wall" && s === "sea") &&
+        !((key === "wall" || key === "headImg") && s === "dolphin") &&
+        !(key === "frame" && presetFrame(s)) &&
         !isPhoto(s)
       )
         throw Error();
@@ -201,7 +242,8 @@ export function styles(l: Look) {
     else if (typeof v === "string" && v.startsWith("#")) props["--" + k] = v;
   }
   for (const k of artKeys)
-    if (l[k] && l[k] !== "sea") props["--" + k] = 'url("' + l[k] + '")';
+    if (l[k] && l[k] !== "sea" && l[k] !== "dolphin" && !(k === "frame" && presetFrame(l[k])))
+      props["--" + k] = 'url("' + l[k] + '")';
   return props as CSSProperties;
 }
 export function flags(l: Look) {
@@ -221,6 +263,8 @@ export function flags(l: Look) {
     "sendImg",
   ]
     .filter((k) => l[k as keyof Look])
+    .concat(l.headImg === "dolphin" ? ["dolphinSky"] : [])
+    .concat(presetFrame(l.frame) ? [l.frame] : [])
     .join(" ");
 }
 // Restrict user styles to decorative properties and known chat elements.

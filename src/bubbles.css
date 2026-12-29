@@ -58,6 +58,26 @@
   line-height: inherit;
   padding: 7px 16px;
 }
+/* Keep white lettering legible as dark artwork fades into a light wallpaper. */
+.bonWrap tide-animal[kind="black"],
+.bonWrap
+  .print:is(
+    [data-art="wool1"],
+    [data-art="wool21"],
+    [data-art="panda1"],
+    [data-art="panda21"]
+  ) {
+  --shadow-ink: rgb(42 39 50 / calc(100% - var(--bubble-opacity)));
+  text-shadow:
+    0 0 2px var(--shadow-ink),
+    0 1px 3px var(--shadow-ink);
+}
+.print::before,
+.jelly::before,
+.jelly::after,
+.milkArt {
+  opacity: var(--bubble-opacity, 1);
+}
 .print::before {
   content: "";
   position: absolute;
@@ -93,7 +113,7 @@
 }
 .bonSide button[aria-pressed="true"] {
   background: white;
-  box-shadow: 0 1px 5px #88586921;
+  box-shadow: 0 1px 5px #367cc521;
   color: var(--deep);
   font-weight: 600;
 }
@@ -220,4 +240,74 @@
   .bonGallery .bonReset {
     font-size: 12px;
   }
+}
+
+.milkBubble {
+  position: relative;
+  display: block;
+  min-width: 46px;
+  padding: 8px 13px;
+  border-radius: 16px;
+  isolation: isolate;
+  color: #696975;
+  font-weight: 600;
+  text-align: left;
+}
+.milkArt {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: #fffefd;
+}
+.milkArt::before,
+.milkArt::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+.frost {
+  color: #81818a;
+}
+.frost .milkArt {
+  box-shadow:
+    0 0 9px 4px white,
+    inset 0 0 8px #eef0f5;
+}
+.frost[data-quiet="false"] .milkArt::before,
+.frost[data-quiet="false"] .milkArt::after {
+  inset: -10px;
+  background:
+    url(./flurry.svg) left top/26px no-repeat,
+    url(./flurry.svg) right top/23px no-repeat;
+  filter: drop-shadow(0 0 2px white);
+}
+.frost .milkArt::after {
+  transform: rotate(180deg);
+}
+.doze .milkArt::before {
+  inset: auto 5px 0;
+  height: 8px;
+  border-bottom: 2px solid #99999b;
+  border-radius: 0 0 10px 10px;
+}
+.doze .milkArt::after {
+  bottom: -17px;
+  right: -16px;
+  width: 46px;
+  height: 29px;
+  background: url(./doze.svg) center/contain no-repeat;
+}
+.doze[data-side="left"] .milkArt::after {
+  left: -16px;
+  right: auto;
+  transform: scaleX(-1);
+}
+.doze[data-quiet="true"] .milkArt::after {
+  width: 32px;
+  bottom: -15px;
+}
+.stationery .msg:has(.doze) {
+  padding-bottom: 17px;
 }
