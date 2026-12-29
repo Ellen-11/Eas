@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Plus,
   Bookmark,
+  Droplets,
 } from "lucide-react";
 import { db, save, photo } from "./store";
 import {
@@ -61,6 +62,7 @@ export function Studio() {
     [msg, notify] = useState("");
   const [mine, setMine] = useState(true);
   const [original] = useState(() => ({ ...l }));
+  const [initialGlass] = useState(db.liquidGlass);
   function patch(delta: Partial<Look>) {
     db.look = { ...db.look, ...delta };
     save();
@@ -197,10 +199,33 @@ export function Studio() {
         {msg && <small role="status">{msg}</small>}
         {tab === "主题" && (
           <>
+            <button
+              type="button"
+              className="glassSwitch"
+              role="switch"
+              aria-label="液态玻璃"
+              aria-checked={db.liquidGlass}
+              onClick={() => {
+                db.liquidGlass = !db.liquidGlass;
+                save();
+              }}
+            >
+              <Droplets size={23} />
+              <span>
+                <strong>液态玻璃</strong>
+                <small>全局折射、流光与轻触回弹</small>
+              </span>
+              <span className="glassTrack" />
+            </button>
             <div className="row">
               <strong>整套主题</strong>
               <span className="spacer" />
-              <button onClick={() => apply(original)}>
+              <button
+                onClick={() => {
+                  db.liquidGlass = initialGlass;
+                  apply(original);
+                }}
+              >
                 <RotateCcw size={15} />
                 撤销本次外观更改
               </button>

@@ -1,0 +1,555 @@
+/* Static glass is the base material. The optional optical layer at the end
+   only affects the backdrop, so content and custom artwork stay sharp. */
+.stationery {
+  --ice: color-mix(in srgb, var(--accent) 24%, white);
+  --pool: color-mix(in srgb, var(--accent) 43%, white);
+  --edge: color-mix(in srgb, var(--deep) 21%, transparent);
+  --frost-panel:
+    linear-gradient(155deg, #ffffffeb, #ffffff60 48%, #ffffffc9),
+    color-mix(in srgb, var(--ice) 53%, transparent);
+  --frost-line:
+    inset 0 1px 1px #fff, inset 0 -2px 5px #ffffffbd, inset 0 0 0 1px #ffffff8f,
+    0 1px 2px #2a598b14, 0 5px 14px #2a598b0c;
+  --bevel:
+    inset 0 1px 1px #ffffffeb, inset 1px 4px 6px #35617c40,
+    inset -2px -4px 6px #ffffffdb, inset 0 0 0 1px #ffffff7d,
+    0 1px 1px #24466147, 0 5px 8px -3px #203e5f73, 0 -2px 5px #fff;
+  --haze:
+    linear-gradient(176deg, #ffffff9c, #ffffff14 40%, #ffffffdc),
+    color-mix(in srgb, var(--ice) 63%, transparent);
+  --haze-rim:
+    inset 0 2px 6px white, inset 0 -4px 7px #ffffffec, inset 0 0 12px #fff,
+    0 0 0 1px #89aac54d, 0 3px 6px #30516a24;
+  --spark:
+    radial-gradient(
+      ellipse 3.5px 4.5px at 8px 11px,
+      white 63%,
+      #ffffffb3 80%,
+      transparent
+    ),
+    radial-gradient(circle 2px at 13px 5px, white 55%, transparent);
+  --dew:
+    var(--spark),
+    linear-gradient(163deg, #82b0cb77, #ffffff20 48%, #ffffff8c 86%, #c4ddec69);
+  --motion-light: linear-gradient(transparent, transparent);
+  --lens: none;
+  --veil: none;
+}
+
+/* P1 and P3 in the gallery, live preview, history and the partner view. */
+.glassBubble {
+  display: block;
+  position: relative;
+  isolation: isolate;
+  text-align: left;
+  border-radius: 14px;
+  min-width: 48px;
+  padding: 9px 16px;
+  color: #304b62;
+  text-shadow: 0 1px 2px white;
+}
+.glassBubble.dew {
+  padding-left: 19px;
+}
+.glassBubble::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  opacity: var(--bubble-opacity, 1);
+  border-radius: inherit;
+  background: var(--motion-light), var(--dew), #e5f4ff60;
+  box-shadow: var(--bevel);
+  backdrop-filter: var(--lens);
+}
+.glassBubble.mist::before {
+  background: var(--motion-light), var(--haze), #f3faff52;
+  box-shadow: var(--haze-rim);
+}
+.glassBubble.mist {
+  color: #475f79;
+}
+.stationery .msg:has(.glassBubble) {
+  padding-block: 0;
+}
+.stationery .msg .bonWrap:has(.glassBubble) {
+  margin-inline: 0;
+}
+.bonGrid .bonItem:has(.glassBubble) {
+  background:
+    linear-gradient(135deg, #c2dfea59, #ffffff72),
+    var(--sea-photo) 56% 71% / cover;
+  padding: 18px 5px;
+}
+.bonGrid .bonItem:has(.glassBubble)[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+/* Let the original pair retain their own colors, opacity and uploaded skins. */
+.stationery .msg .bubble:not([data-artwork])::before {
+  background:
+    var(--motion-light), linear-gradient(174deg, #fff5, transparent 44%, #fff7),
+    color-mix(in srgb, var(--other) 74%, transparent);
+  box-shadow: var(--haze-rim);
+  backdrop-filter: var(--lens);
+}
+.stationery .msg.mine .bubble:not([data-artwork])::before {
+  background:
+    var(--motion-light), var(--spark),
+    linear-gradient(155deg, #9bc8e13b, transparent 50%, #fff5),
+    color-mix(in srgb, var(--mine) 80%, transparent);
+  box-shadow: var(--bevel);
+}
+.stationery .paper.dolphin {
+  background-image:
+    var(--glints),
+    radial-gradient(ellipse at 80% 26%, #ffffffed, transparent 52%),
+    linear-gradient(151deg, #dbedfb, #f3faff 40%, #d0e7f9 85%, #e5f5ff);
+}
+
+/* Frosted sheets use less contrast than controls. */
+.stationery :is(.modal, .profileWindow, .listenSheet:not(.heartSheet)) {
+  background:
+    linear-gradient(145deg, #fffffff2, #f4faffde 36%, #e1effcde 78%, #fffffff5),
+    var(--glints);
+  box-shadow:
+    inset 0 1px 2px white,
+    inset 0 0 0 1px #ffffffbf,
+    0 16px 52px #1b406c4a;
+  backdrop-filter: var(--veil);
+}
+.stationery .sideHost {
+  background: linear-gradient(143deg, var(--pale), #fff, var(--ice));
+}
+.stationery :is(.mindPanel, .profileContent) {
+  background: transparent;
+}
+.stationery
+  :is(
+    .modal > header,
+    .subHead,
+    .profileActions,
+    .modNav,
+    .modHead,
+    .modBottom,
+    .mindNav,
+    .studioTabs,
+    .sideFoot,
+    .sideEdit,
+    .listenSheet:not(.heartSheet) header
+  ) {
+  background: var(--frost-panel);
+  border-color: #ffffffda;
+  box-shadow:
+    inset 0 1px white,
+    0 1px 0 var(--edge);
+  backdrop-filter: var(--veil);
+}
+.stationery .compose {
+  background:
+    linear-gradient(#fff9, #ffffff30),
+    color-mix(in srgb, var(--bar) 74%, transparent);
+  box-shadow:
+    inset 0 1px 1px #fff,
+    0 -4px 15px #37628e0d;
+  border-color: #fff9;
+}
+.stationery .sideMenu:not(.hasSidePaper) {
+  background:
+    var(--glints), linear-gradient(160deg, #fff, #eef8ff 38%, #dceefa 92%);
+}
+.stationery .hasSidePaper .sideList,
+.stationery .hasSidePaper .sidePair {
+  box-shadow: var(--frost-line);
+  backdrop-filter: blur(1px);
+}
+.stationery
+  :is(
+    .profileEntry,
+    .love,
+    .modHero,
+    .mindHero,
+    .sideShared .sideIcon,
+    .remitCard,
+    .bannerTools button,
+    .callActions span,
+    .callText,
+    .listenControls .listenToggle,
+    .heartStyles button,
+    .discModes,
+    .photo
+  ) {
+  box-shadow: var(--frost-line);
+}
+.stationery :is(.sideChats, .shotTabs, .cacheFilter > div) {
+  background: color-mix(in srgb, var(--ice) 48%, transparent);
+  box-shadow:
+    inset 0 1px 4px #16487624,
+    0 1px 1px #fff;
+}
+.stationery
+  :is(
+    .modStack,
+    .modCard,
+    .modEmpty,
+    .mindCard,
+    .mindBlank,
+    .entryLink,
+    .localNotice,
+    .post,
+    .note,
+    .coupleComposer,
+    .coupleThread,
+    .record,
+    .identity,
+    .spaceBlock,
+    .profileRow,
+    .fontSample,
+    .remitTo,
+    .callRow,
+    .shotSelect,
+    .cacheDiagnosis,
+    .receiptInfo pre,
+    .swatches button,
+    .extraTools,
+    .now,
+    .listenMini,
+    .typing,
+    .song,
+    .log .time,
+    .glassSwitch
+  ) {
+  background: var(--frost-panel);
+  border-color: #ffffffa8;
+  box-shadow: var(--frost-line);
+  backdrop-filter: var(--veil);
+}
+.stationery .extraTools {
+  background-color: #f4faffed;
+  box-shadow:
+    var(--frost-line),
+    0 6px 18px #153c6230;
+}
+.stationery
+  .modal
+  :is(
+    textarea,
+    select,
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="color"],
+      [type="file"],
+      [hidden]
+    )
+  ),
+.stationery .writeField,
+.stationery .reactionEditor textarea,
+.stationery .kaomojiEditor input {
+  background: linear-gradient(175deg, #e6f2fb94, #ffffffeb);
+  border-color: #a1bed55c;
+  box-shadow:
+    inset 0 2px 4px #4067871a,
+    0 1px 2px #fff;
+  backdrop-filter: var(--veil);
+}
+.stationery .modal :is(textarea, select, input):focus-visible,
+.stationery .writeField:focus-within {
+  outline: 2px solid color-mix(in srgb, var(--accent) 54%, transparent);
+  outline-offset: 1px;
+}
+.stationery .modal .remitAmount input {
+  background: none;
+  box-shadow: none;
+}
+
+/* Quiet controls and active tabs take their tint from the current theme. */
+.stationery
+  :is(
+    button.soft,
+    label.upload.soft,
+    .addTool,
+    .top button:not(.who, .avatarButton),
+    .modal > header > button,
+    .sideDismiss,
+    .remitPresets button,
+    .modChoices button,
+    .reactionFoot button,
+    .kaomojiGrid button,
+    .journalKinds button,
+    .coupleFeed .openComment,
+    .pictureGrid .upload,
+    .listenSheet .importTrack,
+    .discEditor .discApply,
+    .callText button:enabled
+  ) {
+  color: var(--deep);
+  background: var(--motion-light), var(--haze);
+  border-color: #fff9;
+  box-shadow: var(--haze-rim);
+  backdrop-filter: var(--lens);
+}
+.stationery .modal > header > button {
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+}
+.stationery
+  :is(
+    .modNav,
+    .modChoices,
+    .studioTabs,
+    .bonTabs,
+    .bonSide,
+    .mindPages,
+    .mindChips,
+    .shotTabs,
+    .cacheFilter,
+    .journalKinds
+  )
+  button[aria-pressed="true"],
+.stationery .sideChats .sideRow[aria-current],
+.stationery .sideRoles .sideRow:is([aria-current], :hover),
+.stationery .sideFoot button:is([aria-current], :hover) {
+  background:
+    var(--motion-light),
+    linear-gradient(155deg, #ffffffbf, transparent 58%, #ffffff96), var(--ice);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 2px white,
+    inset 0 -2px 4px #ffffffcb,
+    0 0 0 1px var(--edge),
+    0 2px 4px #20496828;
+  backdrop-filter: var(--lens);
+}
+.stationery .bonSide {
+  background: linear-gradient(110deg, var(--pale), var(--header));
+  box-shadow: var(--frost-line);
+}
+.stationery .swatches button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.stationery .menu {
+  border: none;
+  padding-inline: 12px;
+  margin-block: 4px;
+  border-radius: 14px;
+  box-shadow: var(--frost-line);
+  background: var(--frost-panel);
+  backdrop-filter: var(--veil);
+}
+.stationery :is(.primary:not(.send), .song > span:last-child),
+.stationery:not(.sendImg) .entry .send {
+  color: color-mix(in srgb, var(--deep) 66%, #112942);
+  background:
+    var(--motion-light), var(--dew),
+    linear-gradient(177deg, #ffffff82, #ffffff0a 47%, #c4ecff50),
+    color-mix(in srgb, var(--pool) 76%, transparent);
+  box-shadow: var(--bevel);
+  border: none;
+  font-weight: 600;
+  text-shadow: 0 1px 1px #fffd;
+  backdrop-filter: var(--lens);
+}
+.stationery .primary:not(.send) {
+  position: relative;
+  border-radius: 14px;
+}
+.stationery .modBottom button.primary {
+  min-height: 47px;
+}
+.stationery .primary:not(.send):enabled:hover {
+  background-color: var(--pool);
+}
+.stationery .glassSwitch {
+  border-radius: 17px;
+  padding: 14px 16px;
+  text-align: left;
+  color: var(--deep);
+  gap: 12px;
+}
+.glassSwitch strong,
+.glassSwitch small {
+  display: block;
+}
+.glassSwitch strong {
+  color: var(--ink);
+}
+.glassSwitch small {
+  margin-top: 4px;
+  color: #4a6683;
+  font-size: 12px;
+}
+.glassTrack {
+  flex: none;
+  margin-left: auto;
+  width: 46px;
+  height: 26px;
+  padding: 3px;
+  border-radius: 18px;
+  background: #b3c6d6;
+  box-shadow:
+    inset 0 2px 5px #11305c47,
+    0 1px 1px white;
+}
+.glassTrack::before {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 35% 27%,
+    white 25%,
+    #eafaff 68%,
+    #bfdbef
+  );
+  box-shadow:
+    inset 0 0 2px white,
+    0 2px 4px #11305c66;
+}
+.glassSwitch[aria-checked="true"] .glassTrack {
+  background: linear-gradient(120deg, var(--accent), #53cbed);
+}
+.glassSwitch[aria-checked="true"] .glassTrack::before {
+  transform: translateX(20px);
+}
+
+.stationery .remitCard[data-status] {
+  background: var(--motion-light), var(--dew), var(--ice);
+  color: var(--ink);
+  box-shadow: var(--bevel);
+}
+.stationery .remitCard:is([data-status="returned"], [data-status="received"]) {
+  background: var(--haze), #f1f8ffb0;
+}
+.stationery .remitFoot {
+  background: #ffffff94;
+}
+.stationery .sideShared .sideIcon {
+  position: relative;
+  box-shadow: var(--bevel);
+}
+.stationery .sideShared .sideIcon::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--spark), linear-gradient(150deg, #ffffff57, transparent 58%);
+}
+.stationery .reactionSwitch i {
+  box-shadow:
+    inset 0 2px 4px #153e6459,
+    0 1px 1px white;
+}
+
+/* Standard blur/reflection remains available on engines without SVG backdrop filters. */
+.stationery[data-liquid] {
+  --lens: blur(3px) saturate(1.38);
+  --veil: blur(13px) saturate(1.28);
+  --motion-light:
+    linear-gradient(122deg, #fff9, transparent 23% 77%, #ffffff80),
+    radial-gradient(ellipse 62% 35% at 50% 0, #ffffffab, transparent);
+  --bevel:
+    inset 0 1px 1px white, inset 1px 5px 6px #24618e55,
+    inset -2px -5px 6px #ffffffed, inset 0 0 0 1px #ffffffc9,
+    0 1px 1px #24466159, 0 5px 10px -3px #24456180, 0 -2px 5px #fff;
+}
+@supports (backdrop-filter: url("#ese-lens") blur(3px)) {
+  .stationery[data-liquid] {
+    --lens: url("#ese-lens") blur(2px) saturate(1.38);
+  }
+}
+.stationery[data-liquid]
+  :is(
+    .compose,
+    .top,
+    .hasSidePaper .sideList,
+    .profileEntry,
+    .love,
+    .modHero,
+    .mindHero,
+    .listenSheet,
+    .callText
+  ) {
+  backdrop-filter: var(--veil);
+}
+.stationery[data-liquid]
+  :is(
+    .sideShared .sideIcon,
+    .listenControls button,
+    .callActions span,
+    .remitCard,
+    .bannerTools button,
+    .photo
+  ) {
+  backdrop-filter: var(--lens);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .glassTrack::before {
+    transition: transform 280ms var(--soft-spring);
+  }
+  .stationery[data-liquid]
+    :is(button, .upload):not(.avatarButton, .plainAvatar, .bannerImage) {
+    transition:
+      scale 360ms cubic-bezier(0.15, 1.7, 0.38, 1),
+      color 150ms,
+      background-color 200ms;
+  }
+  .stationery[data-liquid]
+    :is(button:enabled, .upload):not(
+      .avatarButton,
+      .plainAvatar,
+      .bannerImage
+    ):active {
+    scale: 1.015 0.925;
+    transition-duration: 75ms;
+  }
+  .stationery[data-liquid] :is(.primary, .glassSwitch, .soft) {
+    position: relative;
+  }
+  .stationery[data-liquid]
+    :is(.primary:not(.send), .glassSwitch, .soft, .glassBubble)::after,
+  .stationery[data-liquid]:not(.sendImg) .send::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(
+        112deg,
+        transparent 36%,
+        #ffffff61 47%,
+        #fff2 50%,
+        transparent 62%
+      )
+      140% 0 / 300% 100% no-repeat;
+    animation: liquid-sweep 1150ms ease-out;
+  }
+  .stationery[data-liquid] .glassBubble::after {
+    z-index: -1;
+    opacity: var(--bubble-opacity, 1);
+  }
+  .stationery[data-liquid] :is(.glassSwitch, .primary):enabled::after,
+  .stationery[data-liquid] .sample .glassBubble::after {
+    animation: liquid-tide 7s ease-in-out infinite;
+  }
+  .stationery[data-liquid]
+    :is(.glassSwitch, .primary, .soft, .glassBubble):hover::after {
+    animation: liquid-sweep 950ms ease-out;
+  }
+}
+@keyframes liquid-sweep {
+  to {
+    background-position: -40% 0;
+  }
+}
+@keyframes liquid-tide {
+  27%,
+  100% {
+    background-position: -40% 0;
+  }
+}

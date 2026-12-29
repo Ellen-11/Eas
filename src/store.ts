@@ -145,6 +145,7 @@ const initial = {
     } as Post,
   ],
   sidePaper: { image: "", opacity: 80, position: 50 },
+  liquidGlass: false,
   themeVersion: 2,
   look: { ...base },
   closet: [] as Look[],

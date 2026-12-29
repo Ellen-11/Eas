@@ -71,7 +71,8 @@ with sync_playwright() as w:
        return {failures,ids}
     }""")
     print(len(result['ids']),"options tested",result['failures'][:8],flush=True)
-    assert len(set(result["ids"]))==48
+    assert len(set(result["ids"]))==50
+    assert {'dew','mist'} <= set(result['ids'])
     assert not result["failures"],result["failures"][:15]
     click('我的气泡')
     click('成品')

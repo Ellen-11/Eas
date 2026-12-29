@@ -105,6 +105,8 @@ import { styles, flags, customStyles, paperClass } from "./looks";
 import { Studio } from "./studio";
 import { Sidebar, sharedLinks, useSidebar } from "./Sidebar";
 import { cardFor, ownerOf, cardId, tagsOf, type CardData } from "./cards";
+import { GlassLens } from "./GlassLens";
+import "./glass.css";
 
 function Button({
   title,
@@ -539,8 +541,13 @@ function App() {
     );
   }
   return (
-    <main className={"chatting stationery " + flags(l)} style={styles(l)}>
+    <main
+      className={"chatting stationery " + flags(l)}
+      style={styles(l)}
+      data-liquid={db.liquidGlass || undefined}
+    >
       <style>{customStyles(l.css)}</style>
+      {db.liquidGlass && <GlassLens />}
       {sidebar.visible && (
         <Sidebar
           drawer={sidebar.drawer}

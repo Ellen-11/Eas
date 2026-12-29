@@ -9,6 +9,8 @@ import "./bubbles.css";
 
 const groups = {
   成品: {
+    dew: "拟态水珠",
+    mist: "水雾玻璃",
     bunny: "兔兔糖纸",
     bear: "冬眠熊",
     roof: "奶芙甜屋",
@@ -165,6 +167,8 @@ function skin(id: string, mine: boolean, text: string) {
         text,
       );
     case "成品":
+      if (id === "dew" || id === "mist")
+        return <span className={`glassBubble ${id}`}>{text}</span>;
       if (id === "frost" || id === "doze")
         return (
           <span
@@ -196,12 +200,14 @@ export function Bubble({
 }) {
   const id = mine ? db.look.bonRight : db.look.bonLeft;
   const group = findGroup(id);
+  const artwork = mine ? db.look.mineImg : db.look.otherImg;
   const Tag = onClick ? "button" : "span";
   return (
     <Tag
       className={group ? "bonWrap" : "bubble"}
       data-group={group}
       data-skin={group ? id : undefined}
+      data-artwork={artwork ? true : undefined}
       onClick={onClick}
       style={onClick ? undefined : { fontFamily: db.font, fontSize: db.size }}
     >
@@ -227,7 +233,7 @@ export function BubbleGallery({
   const choose = (value: string) => patch({ [keys.id]: value });
   // Applying a pair copies only the settings relevant to that design.
   const pairOptions: Record<Group, (keyof typeof myKeys)[]> = {
-    成品: ["quiet"],
+    成品: id === "dew" || id === "mist" ? [] : ["quiet"],
     软糖: ["face", "trim"],
     动态: ["motion"],
     印花: [],
@@ -359,7 +365,7 @@ export function BubbleGallery({
             ))}
           </div>
           <small>
-            气泡来自{" "}
+            部分气泡来自{" "}
             <a
               href="https://github.com/wynsyl1014/chat-bonbon"
               target="_blank"
