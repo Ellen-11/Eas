@@ -464,3 +464,35 @@
     max-width: 450px;
   }
 }
+
+.ringLayout {
+  position: absolute;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  display: grid;
+  grid-template-rows: auto 1fr auto minmax(20%,auto) auto;
+  padding: clamp(14px,6cqh,54px) 16px clamp(12px,4cqh,32px);
+  justify-items: center;
+  align-items: center;
+  gap: 2cqh;
+}
+.ringHeading,.ringMute {display:flex;align-items:center;gap:8px;font-size:15px}
+.ringHeading {letter-spacing:.12em}
+.ringLayout .callIdentity {display:grid;align-self:center;grid-row:2;grid-column:1}
+.ringLayout .callIdentity > span {font-size:15px}
+.ringLayout .ringMute {background:#18354f55;border:1px solid #ffffff55;border-radius:30px;padding:11px 20px;font-size:14px}
+.ringLayout .callActions {grid-template-columns:repeat(2,1fr);margin:0}
+.ringLayout .callActions button span {width:clamp(54px,10cqh,76px)}
+.callActions .callAccept span {
+  background: linear-gradient(155deg,#44ddac,#19ad82);
+  box-shadow:0 6px 20px #12705c66, inset 0 1px 2px #fff4;
+}
+.ringLayout small {font-size:12px;color:#eefaff}
+.form.device .callSettings {gap:10px}
+.callSettings summary {cursor:pointer;padding:6px 0}
+.recentCall {display:flex;justify-content:space-between;padding:8px 0;font-size:13px;border-top:1px solid #c6dbec}
+@container (height < 460px){
+  .ringLayout {padding:6px 16px;gap:1cqh;grid-template-rows:auto 1fr auto auto}
+  .ringLayout .callIdentity {display:flex}
+  .ringLayout small {display:none}
+  .ringLayout .callActions button span {width:44px}
+}

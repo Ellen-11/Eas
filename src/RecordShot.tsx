@@ -43,8 +43,13 @@ function lengthOfCall(seconds: number) {
     .map((v) => String(v).padStart(2, "0"))
     .join(":");
 }
+function callResult(c: VoiceRecord) {
+  if (c.outcome === "missed") return "无人接听";
+  if (c.outcome === "declined") return "对方已拒接";
+  return lengthOfCall(c.seconds);
+}
 function callText(c: VoiceRecord) {
-  return (c.fromMe ? "来电" : "去电") + " · " + lengthOfCall(c.seconds);
+  return (c.fromMe ? "来电" : "去电") + " · " + callResult(c);
 }
 function CallList({ rows }: { rows: VoiceRecord[] }) {
   return (
@@ -68,7 +73,7 @@ function CallList({ rows }: { rows: VoiceRecord[] }) {
               <strong>{c.fromMe ? "来电" : "去电"}</strong>
               <small>语音通话 · {clock(c.t)}</small>
             </div>
-            <time>{lengthOfCall(c.seconds)}</time>
+            <time>{callResult(c)}</time>
           </div>
         </div>
       ))}

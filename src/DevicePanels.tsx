@@ -1,3 +1,4 @@
+import { CallPreferences } from "./IncomingCall";
 import { useEffect, useRef, useState } from "react";
 import {
   Bell,
@@ -72,9 +73,7 @@ export function NoticePanel({ open }: { open: (name: string) => void }) {
   return (
     <div className="form device">
       <h4>主动消息提醒</h4>
-      <p>
-        只显示「收到一条主动消息」，隐藏聊天正文。每轮提醒一次，普通聊天回复不会打扰你。
-      </p>
+      <p>提醒主动消息和语音来电，隐藏聊天正文。普通聊天回复不会打扰你。</p>
       <button className="primary" onClick={() => update(!enabled)}>
         {enabled ? "关闭系统通知" : "开启系统通知"}
       </button>
@@ -101,6 +100,9 @@ export function NoticePanel({ open }: { open: (name: string) => void }) {
         <button className="soft" onClick={() => open("角色人设")}>
           设置主动消息间隔
         </button>
+        <button className="soft" onClick={() => open("语音设置")}>
+          设置 AI 主动来电
+        </button>
       </div>
       <p>
         请使用 HTTPS。iPhone 或 iPad
@@ -109,7 +111,7 @@ export function NoticePanel({ open }: { open: (name: string) => void }) {
     </div>
   );
 }
-export function SpeechPanel() {
+export function SpeechPanel({ tryCall }: { tryCall: () => void }) {
   const [s, set] = useState(speech),
     [hint, say] = useState("");
   const [voices, list] = useState<SpeechSynthesisVoice[]>([]);
@@ -165,6 +167,7 @@ export function SpeechPanel() {
   }
   return (
     <div className="form device">
+      <CallPreferences tryCall={tryCall} />
       <h4>对方的声音</h4>
       {((s.tts && s.needsTTSKey && !s.ttsKey) ||
         (s.stt && s.needsSTTKey && !s.sttKey)) && (

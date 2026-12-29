@@ -59,7 +59,7 @@ export type Message = {
   platform?: string;
   care?: { label: string; source?: number; factId?: number };
 };
-export type VoiceRecord = { t: number; seconds: number; fromMe: boolean };
+export type VoiceRecord = { t: number; seconds: number; fromMe: boolean; outcome?: "missed" | "declined" };
 export type Memo = Fact;
 export type Person = {
   name: string;
@@ -71,6 +71,8 @@ export type Person = {
   unread: number;
   anniversary: string;
   auto: number;
+  callInterval?: number;
+  nextCall?: number;
   last: number;
 };
 export const contact = (name: string, face: string, bio: string): Person => ({
@@ -540,6 +542,7 @@ export async function answer(
       ? []
       : availableReactions(db.reactions);
   if (!db.endpoint) {
+    if (auto && inCall) return { lines: ["喂，想听听你的声音。", care(db).text], memory: null };
     if (allowTransfer && source?.transfer)
       return { lines: ["收到啦，心意也一起收下了 ♡"], memory: null };
     const transfer = allowTransfer && demoTransfer(s);
@@ -668,8 +671,9 @@ export async function answer(
     if (auto)
       messages.push({
         role: "user",
-        content:
-          snapshot
+        content: inCall
+          ? "[你主动拨出的语音电话刚刚接通。请结合近期聊天和主动关怀素材，自然地先说一句简短的开场白。不要假设对方已说话，不要描述动作。memory 必须为空。]"
+          : snapshot
             ? "[自动触发，根据时间、心情和生活状态，自主决定发起聊天或使用情侣空间工具。可以只更新空间。memory 必须为空。]"
             : "[自动触发，请根据本次主动素材、时间和生活状态自然发起一次关心，memory 必须为空。]",
       });
@@ -677,7 +681,7 @@ export async function answer(
     latest.dynamic = context + (auto ? "\n本轮任务：" : "\n本轮用户原话：");
     if (photo) latest.image = photo;
     raw = await generate(
-      photo ? "vision" : auto ? "care" : inCall ? "voice" : "chat",
+      photo ? "vision" : inCall ? "voice" : auto ? "care" : "chat",
       messages,
       signal,
     );

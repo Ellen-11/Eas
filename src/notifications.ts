@@ -40,3 +40,27 @@ export async function notifyCare(test = false) {
     };
   }
 }
+
+// The notification only brings ESE to the foreground. Answering is always explicit.
+export async function notifyIncoming(signal: AbortSignal) {
+  const tag = "ese-ring-" + Date.now();
+  const options = { body: "收到语音来电，点按查看", tag };
+  const registration = await navigator.serviceWorker
+    ?.getRegistration()
+    .catch(() => undefined);
+  if (signal.aborted) return;
+  if (registration?.active && registration.showNotification) {
+    await registration.showNotification("ESE", options);
+    const close = () =>
+      void registration
+        .getNotifications({ tag })
+        .then((items) => items.forEach((n) => n.close()))
+        .catch(() => {});
+    if (signal.aborted) close();
+    else signal.addEventListener("abort", close, { once: true });
+  } else {
+    const n = new Notification("ESE", options);
+    n.onclick = () => window.focus();
+    signal.addEventListener("abort", () => n.close?.(), { once: true });
+  }
+}

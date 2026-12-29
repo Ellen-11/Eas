@@ -232,6 +232,8 @@ function validate(s: Snapshot) {
   d.endpoint = "";
   b.gateway = false;
   p.auto = 0;
+  p.callInterval = 0;
+  p.nextCall = 0;
   maintain(d);
 }
 

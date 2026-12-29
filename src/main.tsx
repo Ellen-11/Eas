@@ -1,3 +1,4 @@
+import { IncomingCall, scheduleCall } from "./IncomingCall";
 import { DeviceLinks, BackupPanel, SpeechPanel, NoticePanel } from "./DevicePanels";
 import { startBackupTimer } from "./githubBackup";
 import { notices, notifyCare } from "./notifications";
@@ -30,7 +31,7 @@ import {
 import { Avatar, AvatarPicker, AvatarField } from "./avatar";
 import { Bubble } from "./bubbles";
 import { restoreFonts } from "./fonts";
-import { useState as state, useRef, useEffect, type ReactNode } from "react";
+import { useState as state, useRef, useEffect, useEffectEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowLeftRight,
@@ -194,7 +195,10 @@ function App() {
   const sidebar = useSidebar();
   const menuOwner = panel === "角色中心" ? 0 : -1;
   const inPlayer = panel === "一起听歌";
-  const inCall = panel === "语音通话";
+  const ringing = panel === "语音来电" || panel === "体验来电";
+  const incoming = panel === "接听来电";
+  const inCall = panel === "语音通话" || incoming;
+  const reserving = useRef(false);
   const sideProfile = !!sideTarget && !panel && profile !== null;
   const sidePage = sideProfile || (!!sideTarget && !!panel && !inPlayer && !inCall);
   function open(name: string) {
@@ -234,24 +238,52 @@ function App() {
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => notify(""), 2500);
   }
-  useEffect(() => {
-    function check() {
-      if ((document.hidden && !notices()) || call || warn) return;
-      if (db.mind.lastDay !== ymd()) {
-        maintain(db);
-        save();
-      }
-      const hour = new Date().getHours();
-      if (db.mind.quiet && (hour >= 23 || hour < 8)) return;
-      const q = p;
-      if (
-        q.auto &&
-        Date.now() - q.last >= q.auto * 60000 &&
-        !pending.has(q) &&
-        !errors.has(q)
-      )
-        reply(q, true);
+  function invite(preview = false) {
+    if (pending.has(p) || call || warn) {
+      toast("请等当前对话结束或解决存档问题后再试");
+      return;
     }
+    open(preview ? "体验来电" : "语音来电");
+  }
+  const available = useEffectEvent(() =>
+    !panel && !zoom && profile === null && !sidebar.drawer && !extras && !emojis &&
+    !draft[id]?.trim() && !pending.has(p) && !errors.has(p) && !call && !warn &&
+    (!document.hidden || notices()) &&
+    !(db.mind.quiet && (new Date().getHours() >= 23 || new Date().getHours() < 8))
+  );
+  const check = useEffectEvent(async () => {
+    if ((document.hidden && !notices()) || call || ringing || inCall || reserving.current || warn) return;
+    if (db.mind.lastDay !== ymd()) {
+      maintain(db);
+      save();
+    }
+    const hour = new Date().getHours();
+    if (db.mind.quiet && (hour >= 23 || hour < 8)) return;
+    const q = p;
+    if (q.callInterval && q.nextCall && Date.now() >= q.nextCall && available()) {
+      // Claim the idle period with the main archive revision before ringing.
+      reserving.current = true;
+      const due = q.nextCall;
+      q.nextCall = 0;
+      const saved = await save();
+      reserving.current = false;
+      if (!saved || q.nextCall || !q.callInterval) return;
+      if (available()) invite();
+      else {
+        q.nextCall = due;
+        void save();
+      }
+      return;
+    }
+    if (
+      q.auto &&
+      Date.now() - q.last >= q.auto * 60000 &&
+      !pending.has(q) &&
+      !errors.has(q)
+    )
+      void reply(q, true);
+  });
+  useEffect(() => {
     const interval = setInterval(check, 10000);
     return () => clearInterval(interval);
   }, []);
@@ -280,6 +312,7 @@ function App() {
     while (db.mind.hidden.includes(m.t)) m.t++;
     q.messages.push(m);
     if (m.me) {
+      if (q.callInterval) scheduleCall(q);
       observe(db, m);
       if (db.mind.gateway) gatewayQueue.add(m.t);
       else if (m.img && db.pool.enabled && hasBinding(db.pool, "vision"))
@@ -300,7 +333,7 @@ function App() {
     const cancelled = () => {
       if (job.signal.aborted) return true;
       if (voice && (call !== q || callSession !== session)) return true;
-      if (!auto) return false;
+      if (!auto || voice) return false;
       const hour = new Date().getHours();
       return (
         (document.hidden && !notices()) ||
@@ -361,7 +394,7 @@ function App() {
           },
         });
       }
-      if (auto && lines.length && notices())
+      if (auto && !voice && lines.length && notices())
         void notifyCare().catch(() => toast("系统通知未送达，请检查权限"));
       if (reaction && !voice) {
         await wait(Math.min(800, db.delay));
@@ -375,7 +408,13 @@ function App() {
       }
       if (voice) speak(lines);
     } catch (e) {
-      if (!cancelled())
+      if (auto && voice && !cancelled()) {
+        // Never retry a failed call greeting as an unrelated proactive text.
+        toast("通话模型暂不可用，已使用本机问候");
+        const greeting = "喂，想听听你的声音。现在方便说话吗？";
+        add(q, { text: greeting, t: Date.now() });
+        speak([greeting]);
+      } else if (!cancelled())
         errors.set(q, {
           auto,
           message:
@@ -576,7 +615,7 @@ function App() {
         />
       )}
       <article
-        inert={inPlayer || inCall || sidebar.drawer || sidePage}
+        inert={inPlayer || inCall || ringing || sidebar.drawer || sidePage}
         style={sidePage ? { display: "none" } : undefined}
         onPointerDown={(event) => {
           if (extras && !(event.target as Element).closest(".toolAnchor"))
@@ -779,10 +818,26 @@ function App() {
           chat={() => { open(""); requestAnimationFrame(() => input.current?.focus()); }}
         />
       )}
-      {inCall && (
-        <Voice p={p} dictation={false} submit={send} close={() => open("")} />
+      {ringing && (
+        <IncomingCall resolve={(result, started) => {
+          p.last = Date.now();
+          if (panel === "体验来电") scheduleCall(p);
+          if (result === "accept") {
+            music.audio.pause();
+            open("接听来电");
+          } else {
+            p.calls.unshift({ t: started, seconds: 0, fromMe: false, outcome: result });
+            open("");
+            toast(result === "missed" ? "未接来电 · " + p.name : "已拒接来电");
+          }
+          void save();
+        }} />
       )}
-      {panel && !inPlayer && !inCall && (
+      {inCall && (
+        <Voice p={p} dictation={false} submit={send} close={() => open("")}
+          onConnected={incoming ? () => void reply(p, true) : undefined} />
+      )}
+      {panel && !inPlayer && !inCall && !ringing && (
         <div
           className={sidePage ? "sideHost" : "shade"}
           onMouseDown={(e) => {
@@ -1004,7 +1059,7 @@ function App() {
               )}
               {panel === "数据备份" && <BackupPanel cancel={stopReplies} />}
               {panel === "消息通知" && <NoticePanel open={navigate} />}
-              {panel === "语音设置" && <SpeechPanel />}
+              {panel === "语音设置" && <SpeechPanel tryCall={() => invite(true)} />}
               {panel === "美化中心" && <Studio />}
               {panel === "设置" && (
                 <ModelPanel
@@ -1652,12 +1707,14 @@ function Feed({ view, owner }: { view: (s: string) => void; owner?: number }) {
   );
 }
 function Voice({
+  onConnected,
   p,
   dictation,
   submit,
   close,
 }: {
   p: Person;
+  onConnected?: () => void;
   dictation: boolean;
   submit: (s: string) => void;
   close: () => void;
@@ -1685,6 +1742,7 @@ function Voice({
       call = p;
       callSession++;
       dialog.current?.focus({ preventScroll: true });
+      onConnected?.();
     }
     const start = Date.now();
     const elapsed = () => Math.max(0, Math.floor((Date.now() - start) / 1000));
@@ -1694,7 +1752,9 @@ function Voice({
       clearInterval(t);
       if (!dictation) {
         voiceRequest?.abort();
-        p.calls.unshift({ t: start, seconds: elapsed(), fromMe: true });
+        p.calls.unshift({ t: start, seconds: elapsed(), fromMe: !onConnected });
+        p.last = Date.now();
+        if (p.callInterval && (!onConnected || sentInCall.current)) scheduleCall(p);
         save();
       }
       if (rec.current) {
