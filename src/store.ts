@@ -64,6 +64,7 @@ export type VoiceRecord = { t: number; seconds: number; fromMe: boolean };
 export type Memo = Fact;
 export type Person = {
   name: string;
+  nickname?: string;
   face: string;
   bio: string;
   messages: Message[];
@@ -147,6 +148,7 @@ const initial = {
   ],
   sidePaper: { image: "", opacity: 80, position: 50 },
   liquidGlass: false,
+  autoExpandScore: true,
   themeVersion: 2,
   look: { ...base },
   closet: [] as Look[],

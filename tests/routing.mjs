@@ -69,7 +69,7 @@ handler = (_, h) =>
   h.get("authorization") === "Bearer k1"
     ? new Response("", { status: 401 })
     : answer("good");
-assert.equal(await ask(), "good");
+assert.deepEqual(await ask(), { text: "good" });
 assert.deepEqual(
   seen.map((r) => r[1]),
   ["Bearer k1", "Bearer k2"],
@@ -80,11 +80,11 @@ handler = (url, h, body) => {
   assert.equal(h.get("x-api-key"), "k3");
   assert.equal(body.system, "s");
   assert.equal(body.messages[0].content, "u");
-  return Response.json({ content: [{ text: "备用" }] });
+  return Response.json({ content: [{ type: "text", text: "备用" }] });
 };
-assert.equal(await ask(), "备用");
+assert.deepEqual(await ask(), { text: "备用" });
 assert.ok(pool.usage[a.id].until > Date.now());
-assert.equal(await ask("care"), "备用");
+assert.deepEqual(await ask("care"), { text: "备用" });
 assert.equal(seen.length, 5);
 assert.deepEqual(chainFor(pool, "diary"), [c]);
 c.enabled = false;
@@ -98,7 +98,7 @@ handler = (url, h, body) => {
     candidates: [{ content: { parts: [{ text: "图片" }] } }],
   });
 };
-assert.equal(await ask("vision", "data:image/png;base64,YWJj"), "图片");
+assert.deepEqual(await ask("vision", "data:image/png;base64,YWJj"), { text: "图片" });
 handler = () =>
   Response.json({
     models: [{ name: "models/gemini" }, { name: "models/gemini" }],
@@ -173,12 +173,12 @@ console.log(
   assert.equal(calls, 0);
   pool.sites[0].window = 512;
   pool.tokens = 512;
-  assert.equal(await send(), "正常消息");
+  assert.deepEqual(await send(), { text: "正常消息" });
   assert.equal(calls, 1);
   assert.equal(pool.usage[first.id].until, 0);
   assert.equal(pool.usage[first.id].attempts, 0);
   pool.tokens = 0;
-  assert.equal(await send(), "正常消息");
+  assert.deepEqual(await send(), { text: "正常消息" });
   assert.equal(calls, 3);
   assert.equal(pool.usage[first.id].failed, 1);
   assert.equal(pool.usage[backup.id].success, 2);

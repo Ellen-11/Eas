@@ -17,6 +17,7 @@ with sync_playwright() as w:
     def tap(name):
         p.get_by_role('button', name=name, exact=True).last.tap()
     def enter():
+        tap('打开侧边栏')
         tap('角色中心')
         tap('世界书')
     def upload(files):

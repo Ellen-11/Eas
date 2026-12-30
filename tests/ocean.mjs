@@ -4,8 +4,13 @@ import { base, flags, migrateDefaultLook, paperClass, parseLook, styles, themes 
 const rose = themes.find((theme) => theme.name === "蔷薇手账");
 assert.deepEqual(migrateDefaultLook(rose), base);
 for (const theme of themes) assert.deepEqual(parseLook(theme), theme);
-assert.equal(paperClass(base.wall), "paper dolphin");
-assert.ok(flags(base).includes("dolphinSky"));
+const ocean = themes.find((theme) => theme.name === "海豚晴空");
+assert.equal(paperClass(ocean.wall), "paper dolphin");
+assert.ok(flags(ocean).includes("dolphinSky"));
+assert.equal(base.name, "秋千虚空");
+assert.equal(paperClass(base.wall), "paper swingScene");
+assert.ok(flags(base).includes("swing"));
+assert.throws(() => parseLook({ ...base, sticker: "swingScene" }));
 assert.equal(styles(base)["--headImg"], undefined);
 assert.throws(() => parseLook({ ...base, sticker: "dolphin" }));
 const personal = {

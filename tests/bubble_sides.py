@@ -17,6 +17,7 @@ with sync_playwright() as w:
             p.wait_for_timeout(250)
             p.screenshot(path='../ESE-'+name+'.png')
     def gallery():
+        click('打开侧边栏')
         click('更多')
         click('美化中心')
         click('气泡')

@@ -9,6 +9,7 @@ with sync_playwright() as w:
     errors = []
     p.on('pageerror', lambda e: errors.append(str(e)))
     p.set_default_timeout(8000)
+    p.set_default_navigation_timeout(45000)
     html = Path(os.getenv('ESE_HTML','dist/ESE.html'))
     url = 'http://localhost:3117/sidebar.html'
     p.route(url, lambda r:r.fulfill(path=html,content_type='text/html; charset=UTF-8'))
@@ -28,7 +29,8 @@ with sync_playwright() as w:
         assert p.locator('.sideList').evaluate('n=>n.scrollWidth<=n.clientWidth')
         assert side.evaluate('n=>n.scrollWidth<=n.clientWidth')
         if p.locator('.sideDrawer').count():
-            assert p.locator('article').bounding_box()['x'] >= side.bounding_box()['width']
+            expect(p.locator('article')).to_have_css('transform', 'none')
+            expect(p.locator('.sideBackdrop')).to_be_visible()
         else:
             assert p.locator('article').evaluate('n=>n.getBoundingClientRect().right<=innerWidth+1')
     draft.fill('写到一半')
@@ -42,8 +44,10 @@ with sync_playwright() as w:
     show()
     p.touchscreen.tap(380,400)
     expect(side).to_have_count(0)
-    for item in ['当前聊天','聊天记录','情侣空间','QQ 空间','共同回忆','他的视角','角色人设','人格与记忆','长期记忆','世界书','日记本','我的人设','美化中心','设置','一起听歌']:
+    for item in ['当前聊天','情侣空间','QQ 空间','共同回忆','角色人设','人格与记忆','长期记忆','世界书','日记本','我的人设','美化中心','API 与模型设置','一起听歌']:
         show()
+        if item not in ['当前聊天','情侣空间','QQ 空间','共同回忆','一起听歌']:
+            tap('设置',side)
         tap(item,side)
         expect(side).to_have_count(0)
         if item == '当前聊天':
@@ -53,7 +57,7 @@ with sync_playwright() as w:
         else:
             expect(p.locator('.shade')).to_have_count(0)
             expect(button('返回侧边栏')).to_be_visible()
-            expect(p.locator('.sideHost .modal > header h3')).to_have_text('API 与模型设置' if item=='设置' else item)
+            expect(p.locator('.sideHost .modal > header h3')).to_have_text(item)
             if item == '世界书':
                 expect(button('上传文件')).to_be_visible()
                 tap('返回侧边栏')
@@ -69,6 +73,7 @@ with sync_playwright() as w:
         tap('关闭侧边栏')
     expect(draft).to_have_value('写到一半')
     show()
+    tap('设置',side)
     tap('换背景')
     picker = side.get_by_label('选择侧边栏图片')
     picker.set_input_files({'name':'bad.jpg','mimeType':'image/jpeg','buffer':b'invalid'})
@@ -85,10 +90,11 @@ with sync_playwright() as w:
     expect(button('换背景')).to_be_visible()
     tap('关闭侧边栏')
     p.reload()
-    expect(p.locator('article .paper.dolphin')).to_have_count(1)
+    expect(p.locator('article .paper.swingScene')).to_have_count(1)
     show()
     expect(image).to_have_css('opacity','0.66')
     expect(image).to_have_css('object-position','27% 27%')
+    tap('设置',side)
     tap('换背景')
     tap('恢复默认',side)
     tap('取消',side)
@@ -114,11 +120,13 @@ with sync_playwright() as w:
     show()
     p.reload()
     expect(p.locator('.sideDock')).to_be_visible()
+    tap('设置',side)
     tap('世界书',side)
     expect(button('上传文件')).to_be_visible()
     tap('日记本',side)
     expect(button('日记本',side)).to_have_attribute('aria-current','page')
     expect(p.locator('.sideHost .modal > header h3')).to_have_text('日记本')
+    tap('返回侧边栏首页',side)
     tap('我的资料',side)
     expect(p.locator('.sideHost .identity h2')).to_have_text('小满')
     tap('当前聊天',side)

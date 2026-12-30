@@ -15,7 +15,7 @@ with sync_playwright() as w:
     def mock(r):
         payloads.append(r.request.post_data_json)
         i=len(payloads)
-        response={'content':[{'text':'测试回复'+str(i)}]}
+        response={'content':[{'type':'text','text':'测试回复'+str(i)}]}
         if i<3:
             response.update(usage={'input_tokens':600,'output_tokens':193,'cache_read_input_tokens':14800,
                 'cache_creation_input_tokens':600,'cache_creation':{'ephemeral_5m_input_tokens':600,'ephemeral_1h_input_tokens':0}})
@@ -25,6 +25,7 @@ with sync_playwright() as w:
     def tap(label):
         p.get_by_role('button',name=label,exact=True).last.tap()
     def menu():
+        tap('打开侧边栏')
         tap('更多')
         p.locator('.menu',has_text='API 与模型设置').tap()
     def monitor():

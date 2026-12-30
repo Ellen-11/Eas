@@ -22,6 +22,7 @@ with sync_playwright() as w:
         p.get_by_role("button", name=name, exact=True).first.click()
 
     def studio():
+        click("打开侧边栏")
         click("更多")
         click("美化中心")
         expect(switch).to_be_visible()
@@ -32,6 +33,7 @@ with sync_playwright() as w:
             p.screenshot(path=Path(os.environ["TIDE_SHOTS"]) / ("ESE-Glass-" + name + ".png"))
 
     def station(liquid, capture=False):
+        click("打开侧边栏")
         click("更多")
         p.locator(".menu", has_text="API 与模型设置").click()
         click("添加站点")
@@ -47,6 +49,9 @@ with sync_playwright() as w:
             shot("Button")
         click("关闭")
 
+    studio()
+    click("海豚晴空")
+    click("关闭")
     station(False, True)
     studio()
     expect(switch).to_have_attribute("aria-checked", "false")

@@ -1,6 +1,6 @@
 import { createElement, useState, type ReactNode } from "react";
 import { db } from "./store";
-import type { Look } from "./looks";
+import { base, type Look } from "./looks";
 import "./bonbon/bonbon.js";
 import "./bonbon/animals.js";
 import "./bonbon/jelly.css";
@@ -208,6 +208,11 @@ export function Bubble({
       data-group={group}
       data-skin={group ? id : undefined}
       data-artwork={artwork ? true : undefined}
+      data-plain={
+        (!group && !artwork &&
+          (mine ? db.look.mine === base.mine : db.look.other === base.other)) ||
+        undefined
+      }
       onClick={onClick}
       style={onClick ? undefined : { fontFamily: db.font, fontSize: db.size }}
     >

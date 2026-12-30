@@ -97,9 +97,9 @@ article > .dolphin ~ .compose {
   mask-image: linear-gradient(transparent, black 41%);
 }
 .dolphinSky article > .top {
-  --sky-size: min(100vw, 465px, max(248px, 56vh));
+  --sky-size: min(76vw, 376px, max(248px, 50vh));
   height: calc(var(--sky-size) * .215 + env(safe-area-inset-top));
-  min-height: calc(56px + env(safe-area-inset-top));
+  min-height: calc(64px + env(safe-area-inset-top));
   background: linear-gradient(var(--header), var(--paper));
   border-bottom: 0;
   isolation: isolate;
@@ -107,18 +107,18 @@ article > .dolphin ~ .compose {
 .dolphinSky article > .top::before {
   content: "";
   position: absolute;
-  inset: env(safe-area-inset-top) 0 0;
+  inset: env(safe-area-inset-top) calc(clamp(16px, 4vw, 30px) + 30px) 0 auto;
+  width: calc(var(--sky-size) * .49);
   z-index: -1;
   background: var(--coast) center top / var(--sky-size) auto no-repeat;
-  mask-image: linear-gradient(black 86%, transparent);
+  mask-image: linear-gradient(90deg, transparent, black 19% 81%, transparent);
   mix-blend-mode: multiply;
 }
-@media (min-width: 466px), (min-aspect-ratio: 56/100) {
-  .dolphinSky article > .top::before {
-    width: var(--sky-size);
-    margin-inline: auto;
-    mask-image: radial-gradient(ellipse 54% 96% at 50% 28%, black 68%, transparent);
-  }
+.chatSearch {
+  margin-left: auto;
+}
+.dolphinSky .chatIdentity {
+  margin-right: calc(var(--sky-size) * .34);
 }
 .dolphinSky .top button:not(.who, .avatarButton) {
   background: #ffffffe0;
@@ -182,6 +182,72 @@ article > .dolphin ~ .compose {
 .stationery .who small {
   color: var(--deep);
   gap: 5px;
+}
+.stationery .chatIdentity {
+  max-width: 100%;
+  min-height: 44px;
+  text-align: left;
+  line-height: 1.35;
+}
+.chatIdentity span {
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.stationery .chatIdentity svg {
+  color: var(--deep);
+  opacity: .72;
+  width: 13px;
+  height: 13px;
+}
+.chatIdentity small {
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nicknameDialog {
+  width: min(342px, 90vw);
+  border-radius: 24px;
+  border: 1px solid white;
+  padding: 22px;
+  background: linear-gradient(155deg, white, var(--header));
+  box-shadow: 0 16px 48px #193c6129;
+  color: var(--ink);
+}
+.nicknameDialog::backdrop {
+  background: #1b497239;
+  backdrop-filter: blur(4px);
+}
+.nicknameDialog p {
+  margin: 8px 0 16px;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.nicknameDialog input {
+  display: block;
+  width: 100%;
+  padding: 11px 12px;
+  background: white;
+  border: 1px solid var(--linecolor);
+  border-radius: 12px;
+  margin-bottom: 6px;
+  font-size: 16px;
+}
+.nicknameDialog input:focus {
+  border-color: var(--accent);
+}
+.nicknameDialog .row {
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+.nicknameDialog .row button {
+  min-width: 76px;
+  min-height: 40px;
+  border-radius: 14px;
 }
 .stationery .who i {
   background: #7ac5a6;
@@ -667,19 +733,6 @@ article > .dolphin ~ .compose {
 }
 .options .menu {
   padding: 13px 5px;
-}
-.record {
-  align-items: flex-start;
-  text-align: left;
-  flex-direction: column;
-  max-width: 100%;
-  background: var(--pale);
-  border-radius: 14px;
-  padding: 12px;
-  overflow-wrap: anywhere;
-}
-.record span {
-  max-width: 100%;
 }
 .stationery .now {
   top: calc(107px + env(safe-area-inset-top));

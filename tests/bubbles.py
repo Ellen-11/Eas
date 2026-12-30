@@ -11,6 +11,7 @@ with sync_playwright() as w:
     def click(name):
         p.get_by_role('button',name=name,exact=True).first.click()
     def gallery():
+        click('打开侧边栏')
         click('更多')
         click('美化中心')
         click('气泡')
@@ -35,6 +36,9 @@ with sync_playwright() as w:
     click('他的气泡')
     opacity.fill('78')
     click('我的气泡')
+    # Sidebar pages hide the chat. Keep it laid out behind the gallery
+    # for geometry checks on all four chat messages at the actual phone width.
+    layout = p.add_style_tag(content="main > article[inert] { display:flex !important; position:absolute; visibility:hidden }")
     result=p.evaluate("""async () => {
        const frame=()=>new Promise(requestAnimationFrame);
        const all=s=>Array.from(document.querySelectorAll(s));
@@ -70,6 +74,7 @@ with sync_playwright() as w:
        }
        return {failures,ids}
     }""")
+    layout.evaluate('node => node.remove()')
     print(len(result['ids']),"options tested",result['failures'][:8],flush=True)
     assert len(set(result["ids"]))==50
     assert {'dew','mist'} <= set(result['ids'])

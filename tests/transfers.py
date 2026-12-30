@@ -65,8 +65,7 @@ with sync_playwright() as w:
     expect(cards).to_have_count(3)
     expect(cards.last).to_contain_text("已退回")
     expect(cards.first).to_contain_text("热可可")
-    tap("更多")
-    tap("聊天记录")
+    tap("搜索聊天记录")
     p.get_by_placeholder("搜索聊天记录").fill("[转账]")
     expect(p.locator(".record")).to_have_count(3)
     tap("关闭")
@@ -90,6 +89,7 @@ with sync_playwright() as w:
         route.fulfill(json={"choices":[{"message":{"content":content}}]},
                       headers={"Access-Control-Allow-Origin":"*"})
     p.route("https://mock.test/**", mock)
+    tap("打开侧边栏")
     tap("更多")
     p.locator(".menu", has_text="API 与模型设置").tap()
     tap("添加站点")

@@ -22,6 +22,7 @@ with sync_playwright() as w:
  close=lambda:a('关闭')
  send('我喜欢夏天')
  expect(t('嗯嗯，记下来啦')).to_be_visible()
+ a('打开侧边栏')
  a('角色中心');c('长期记忆')
  expect(p.locator('.note')).to_contain_text('夏天')
  close()
@@ -39,9 +40,11 @@ with sync_playwright() as w:
  print('player',ctime)
  assert not ctime.startswith('00:00')
  a('播放或暂停');close()
+ a('打开侧边栏')
  a('语音通话');fill('文字输入…','你好');a('发送文字')
  expect(p.locator('.callCaption')).to_contain_text('在呢，小满')
  a('挂断')
+ a('打开侧边栏')
  a('更多');p.locator('.menu',has_text='API 与模型设置').click()
  a('添加站点');fill('例如 · 我的主站','测试接口');fill('https://api.example.com/v1','https://mock.test/v1')
  fill('本机服务可留空','test-key');p.get_by_label('模型 ID',exact=True).fill('deepseek-chat');a('确认站点');a('参数')
@@ -60,6 +63,7 @@ with sync_playwright() as w:
  a('更多功能');c('情侣空间');assert p.locator('[type=date]').input_value()=='2025-10-30'
  expect(t('看海')).to_be_visible()
  close();a('更多功能');c('QQ 空间');expect(t('小满：早！')).to_be_visible();close()
+ a('打开侧边栏')
  a('更多');p.locator('.menu',has_text='API 与模型设置').click();a('编辑');assert p.locator('[type=password]').input_value()==''
  print('passed',errors)
  assert not errors

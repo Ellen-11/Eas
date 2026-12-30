@@ -29,6 +29,7 @@ with sync_playwright() as w:
     def shot(name):
         if out:=os.getenv("ESE_SHOTS"):
             p.screenshot(path=str(Path(out)/name),animations="disabled")
+    tap("打开侧边栏")
     tap("语音通话")
     caption=p.locator(".callCaption")
     expect(caption).not_to_contain_text("海风来信")
@@ -60,6 +61,7 @@ with sync_playwright() as w:
     assert p.evaluate("window.wasAborted")
     expect(p.locator(".voiceCall")).to_have_count(0)
     p.evaluate("() => { window.SpeechRecognition=window.webkitSpeechRecognition=undefined; }")
+    tap("打开侧边栏")
     tap("语音通话")
     expect(button("说话")).to_be_disabled()
     expect(caption).to_contain_text("不支持语音识别")

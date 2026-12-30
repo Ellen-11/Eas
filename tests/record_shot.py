@@ -24,7 +24,7 @@ with sync_playwright() as w:
   download.value.save_as(file)
   assert file.read_bytes().startswith(b'\x89PNG') and file.stat().st_size>10000
   print(label,file.stat().st_size,flush=True)
- a("角色中心");a("他的视角")
+ a("更多功能");a("他的视角")
  expect(p.locator('.shotCanvas .who strong')).to_have_text('小满')
  expect(p.locator('.shotCanvas .msg.mine .bubble').first).to_have_text('刚刚骑车路过海边')
  expect(p.locator('.shotCanvas .msg:not(.mine) .bubble').first).to_contain_text('好漂亮')
@@ -36,9 +36,9 @@ with sync_playwright() as w:
  a("通话记录");expect(p.locator('.shotEmpty')).to_contain_text('还没有通话记录')
  a("关闭");p.locator('.log .msg.mine .bubble').first.click();a("从这里截取他的视角")
  expect(p.locator('.shotCanvas .msg')).to_have_count(4)
- a("关闭");a('语音通话')
+ a("关闭");a('打开侧边栏');a('语音通话')
  p.wait_for_timeout(2500);a('挂断');p.wait_for_timeout(300);p.reload()
- a('角色中心');a('他的视角');a('通话记录')
+ a('更多功能');a('他的视角');a('通话记录')
  expect(p.locator('.callRow')).to_have_count(1)
  expect(p.locator('.callRow strong')).to_have_text("来电")
  assert p.locator('.callRow time').inner_text() in ['00:02','00:03','00:04']

@@ -1,0 +1,159 @@
+/* The model strip scrolls independently of the role and the note. */
+.stationery .modal.modelModal:has(.taskList) {
+  background: var(--paper);
+  box-shadow: none;
+}
+.modBody.form:has(.taskList) {
+  padding: 6px 10px 18px 6px;
+}
+.taskList {
+  position: relative;
+  isolation: isolate;
+}
+.taskList .taskCurve {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: -1;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--linecolor);
+  stroke-width: 1.25;
+}
+.taskRow {
+  display: grid;
+  position: absolute;
+  right: 0;
+  height: 44px;
+  grid-template-columns: 44px max-content minmax(0, 1fr);
+  align-items: center;
+  font-size: 14px;
+}
+.taskList button {
+  min-height: 44px;
+  min-width: 44px;
+  background: none;
+}
+.taskRow .taskLabel {
+  padding-inline: 9px 6px;
+  font: 350 14px/1.55 var(--serif, serif);
+  color: var(--ink);
+  justify-content: flex-start;
+  text-align: left;
+}
+.taskAdd {
+  width: 44px;
+}
+.taskRow .taskNote {
+  box-sizing: content-box;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--paper);
+  stroke-width: 1.25;
+}
+.taskRow:has(.taskModels button) .taskNote,
+.taskRow:has(.taskAdd:hover, .taskLabel:hover) .taskNote {
+  color: var(--deep);
+}
+.taskModels {
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: var(--linecolor) transparent;
+}
+.taskModels button {
+  flex: 0 0 44px;
+  height: 44px;
+  scroll-snap-align: start;
+  outline-offset: -3px;
+}
+.taskModels button::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  box-sizing: border-box;
+  border: 1.25px solid var(--accent);
+  border-radius: 50%;
+  background: var(--accent);
+}
+.taskModels button:is(:hover, :focus-visible)::before {
+  background: var(--deep);
+  border-color: var(--deep);
+}
+.taskModels button[data-paused]::before {
+  background: transparent;
+}
+.taskList .assignmentPicker {
+  padding: 0;
+  width: min(420px, 94vw);
+  max-height: none;
+  border: none;
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  margin: auto;
+}
+.assignmentPicker::backdrop {
+  background: rgb(240 245 251 / 76%);
+  backdrop-filter: blur(10px);
+}
+.assignmentSheet {
+  padding: 14px 20px;
+  display: flex;
+  flex-direction: column;
+  max-height: min(78dvh, calc(var(--vh, 100dvh) - 32px));
+  overflow-wrap: anywhere;
+}
+.assignmentHeading,
+.assignmentOptions button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.assignmentHeading h3 {
+  font-size: 19px;
+}
+.assignmentSheet p {
+  padding: 0 0 12px;
+}
+.assignmentOptions {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.assignmentOptions button {
+  width: 100%;
+  text-align: left;
+  padding: 7px 4px;
+  color: var(--ink);
+}
+.assignmentOptions button span {
+  min-width: 0;
+}
+.assignmentOptions small {
+  display: block;
+}
+.assignmentOptions button:has(.taskNote) {
+  justify-content: flex-start;
+}
+.assignmentOptions button:disabled {
+  opacity: 1;
+  color: var(--muted);
+}
+.assignmentOptions button .taskNote ~ * {
+  margin-left: auto;
+}
+.assignmentOptions button:is(:enabled:hover, [aria-pressed="true"]) {
+  color: var(--deep);
+}
+.assignmentOptions button:is(:enabled:hover, [aria-pressed="true"]) svg {
+  color: var(--deep);
+}
+.assignmentAction {
+  margin-top: 10px;
+  align-self: center;
+  font-size: 15px;
+}

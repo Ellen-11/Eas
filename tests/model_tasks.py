@@ -47,6 +47,7 @@ with sync_playwright() as w:
  def a(name):
   p.get_by_role("button",name=name,exact=True).last.click()
  def mind():
+  a("打开侧边栏")
   a("角色中心");a("人格与记忆")
  def heard(model):
   expect(p.locator('.log .bubble').filter(has_text="收到-"+model).last).to_be_visible(timeout=14000)
@@ -61,11 +62,13 @@ with sync_playwright() as w:
     v.people[0].messages=Array.from({length:100},(_,i)=>({t:Date.now()-100000+i*500,me:i%2===0,text:'昨晚的星星'+i}))
     s.put(v,'tide-duet')};t.oncomplete=r})}""",tasks)
   p.reload()
+ a("打开侧边栏")
  a("更多");a("我的人设");a("保存")
  refresh_with_fixture()
  p.get_by_placeholder("发消息…").fill("你好");a("发送");heard("chat")
  p.locator(".writeField input[type=file]").set_input_files(Path(__file__).parents[1]/'public'/'icon.png')
  heard('vision')
+ a("打开侧边栏")
  a("语音通话");p.get_by_placeholder("文字输入…").fill("你好呀");a("发送文字")
  expect(p.locator('.voiceCall')).to_contain_text('收到-voice')
  a("挂断")
@@ -109,6 +112,7 @@ with sync_playwright() as w:
  assert "周六去看海吧" not in str(space_requests[1]["动态"])
  a('关闭')
  p.clock.install()
+ p.get_by_title("打开侧边栏",exact=True).click()
  p.get_by_title("角色中心",exact=True).click()
  p.get_by_text("角色人设",exact=True).click();p.locator('select').select_option('1');a('保存')
  p.clock.fast_forward(71000);p.clock.fast_forward(3000)

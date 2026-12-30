@@ -1,0 +1,90 @@
+.modal.recordsModal {
+  --search-top: calc(env(safe-area-inset-top) + min(8dvh, 72px));
+  align-self: start;
+  margin-top: var(--search-top);
+  width: min(480px, 94vw);
+  max-height: calc(var(--vh, 100dvh) - var(--search-top) - 16px);
+  border-radius: 22px;
+  padding: 0;
+  color: var(--ink);
+}
+.historyBar {
+  display: flex;
+  align-items: center;
+  padding: 14px 12px 14px 16px;
+  gap: 8px;
+}
+.historyBar button {
+  min-height: 44px;
+  padding-inline: 6px;
+  color: var(--deep);
+}
+.historySearch {
+  position: relative;
+}
+.historySearch svg {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  left: 13px;
+  color: var(--muted);
+  z-index: 1;
+  pointer-events: none;
+}
+.historySearch.form input[type="search"] {
+  padding-left: 38px;
+  border-radius: 14px;
+}
+.historySummary:not(:empty) {
+  color: var(--muted);
+  padding: 0 19px 12px;
+  font-size: 13px;
+}
+.historyScroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1px 13px 15px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--linecolor) transparent;
+}
+.recordsModal .record {
+  width: 100%;
+  gap: 11px;
+  align-items: flex-start;
+  text-align: left;
+  padding: 13px;
+  border-radius: 16px;
+}
+.record + .record {
+  margin-top: 9px;
+}
+.recordsModal .record:is(:hover, :focus-visible) {
+  background: var(--header);
+}
+.historyMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.historyMeta strong {
+  font-size: 14px;
+  color: var(--deep);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.historyMeta time {
+  white-space: nowrap;
+}
+.historyText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.historyText mark {
+  color: #704411;
+  background: #ffe497;
+  border-radius: 4px;
+}

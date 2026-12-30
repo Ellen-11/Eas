@@ -10,6 +10,7 @@ with sync_playwright() as w:
     p.on("pageerror", lambda e: errors.append(str(e)))
     p.goto("http://127.0.0.1:3100/" + ("ESE.html" if "--single" in sys.argv else ""))
     def theme():
+        p.get_by_title("打开侧边栏",exact=True).click()
         p.get_by_title("更多",exact=True).click()
         p.get_by_text("美化中心",exact=True).click()
         p.get_by_text("字体",exact=True).click()

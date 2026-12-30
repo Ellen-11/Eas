@@ -12,6 +12,7 @@ with sync_playwright() as w:
  print('offline passed')
  p.clock.install()
  p.reload()
+ p.get_by_title("打开侧边栏",exact=True).click()
  p.get_by_title("角色中心",exact=True).click()
  p.get_by_text("角色人设",exact=True).click()
  p.locator('select').select_option('1')

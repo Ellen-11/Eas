@@ -125,9 +125,28 @@
   scrollbar-color: var(--linecolor) transparent;
   padding: 10px 16px 16px;
 }
+.sideShortcuts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.sideShortcuts button {
+  flex-direction: column;
+  min-height: 62px;
+  font-size: 13px;
+  color: var(--deep);
+  border-radius: 16px;
+  background: linear-gradient(165deg, #ffffffed, var(--header));
+  border: 1px solid var(--border);
+  box-shadow: 0 3px 9px #29649a0c;
+}
+.sideShortcuts button:is(:hover, [aria-current]) {
+  background: var(--pale);
+  border-color: var(--linecolor);
+}
 .sideChats {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   padding: 4px;
   border-radius: 16px;
   background: var(--pale);
@@ -483,4 +502,150 @@
     opacity: 0.4;
     transform: translateX(14px);
   }
+}
+
+/* The archive and settings share the same drawer. */
+.sideMenu .sideHeading {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  text-align: center;
+  flex: none;
+  padding: calc(env(safe-area-inset-top) + 17px) 10px 7px;
+}
+.sideHeading h3 {
+  color: var(--ink);
+  margin: 0;
+  font: 350 20px/1.6 var(--serif, serif);
+  letter-spacing: 0.09em;
+}
+.sideHeading h3::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: calc(env(safe-area-inset-top) + 22px);
+  border-left: 1px solid var(--accent);
+}
+.sideMenu .sideHeading button {
+  position: static;
+  width: 44px;
+  height: 44px;
+  color: var(--deep);
+}
+.hasSidePaper :is(.sideHeading, .archiveFoot) {
+  background: #ffffffdf;
+}
+.sideMenu .dayIndex .sideBanner {
+  padding-top: calc(env(safe-area-inset-top) + 14px);
+  height: 100px;
+}
+.sideMenu .dayIndex .sideDismiss {
+  width: 44px;
+  height: 44px;
+  right: -10px;
+}
+.archiveHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 14px 0 0 5px;
+}
+.archiveHeading h3 {
+  margin: 0;
+  font: 350 14px/1.6 var(--serif, serif);
+  letter-spacing: 0.09em;
+  color: var(--muted);
+}
+.archiveHeading button {
+  width: 44px;
+  height: 44px;
+  color: var(--deep);
+}
+.sideMenu .dayIndex .dayMonth {
+  margin: 20px 6px 6px;
+  font: 350 14px/1.5 var(--serif, serif);
+  color: var(--deep);
+  letter-spacing: 0.06em;
+}
+.dayIndex .archiveHeading + div .dayMonth {
+  margin-top: 0;
+}
+.dayIndex p {
+  text-align: center;
+  margin-top: 22px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.sideMenu .dayLink {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 16px;
+  gap: 14px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  min-height: 76px;
+  padding: 8px 6px 8px 7px;
+  color: var(--ink);
+}
+.dayLink time {
+  font: 350 26px/1.45 var(--serif, serif);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.dayLink > span {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+}
+.dayLink small {
+  font: 400 12px/1.6 sans-serif;
+  color: var(--muted);
+}
+.dayLink span span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sideMenu .dayLink svg {
+  color: var(--accent);
+}
+.swing .sideMenu .dayLink[aria-current]::after {
+  left: auto;
+  right: 10px;
+}
+.dayLink[aria-current] svg {
+  visibility: hidden;
+}
+.archiveFoot {
+  padding: 6px 22px max(16px, env(safe-area-inset-bottom));
+  flex: none;
+}
+.archiveFoot button {
+  color: var(--deep);
+  font: 350 16px/1.6 var(--serif, serif);
+  min-height: 44px;
+  gap: 12px;
+  padding-inline: 8px;
+}
+.swing .sideMenu .dayIndex .sideGroup h4 {
+  margin-block: 14px 7px;
+}
+.stationery .sideMenu .dayIndex .sidePair {
+  margin: 3px auto 0;
+}
+.sideMenu .dayIndex .sideRow,
+.sideMenu .settingsList .sideRow,
+.sideMenu .sideEdit button {
+  min-height: 44px;
+}
+.stationery .sideHost .archiveModal .dailyLog {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block: 24px max(24px, env(safe-area-inset-bottom));
+}
+.stationery.swing .sideHost .modal.archiveModal {
+  background: var(--paper);
 }

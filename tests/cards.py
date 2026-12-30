@@ -32,8 +32,8 @@ with sync_playwright() as w:
     p.wait_for_timeout(500)
     expect(p.locator(".identity")).to_have_count(0)
     assert not choices
-    expect(p.locator("header.top .avatarButton, header.top .who")).to_have_count(0)
-    expect(p.locator("header.top button")).to_have_count(4)
+    expect(p.locator("header.top .who strong")).to_have_text("林屿")
+    expect(p.locator("header.top").get_by_role("button")).to_have_count(3)
     expect(p.get_by_role("button",name="打开侧边栏")).to_be_visible()
     his = p.locator(".log .msg:not(.mine) .avatarButton").first
     def open_profile(locator, name):
@@ -79,12 +79,14 @@ with sync_playwright() as w:
     do("关闭资料")
     p.reload()
     expect(mine.locator(".face")).to_have_css("background-image",my_picture)
+    do("打开侧边栏")
     do("更多")
     card("我的资料")
     expect(p.locator(".identity")).to_contain_text("今天的测试签名")
     expect(p.locator(".likeCard")).to_have_attribute("aria-pressed","true")
     do("返回")
     do("关闭")
+    do("打开侧边栏")
     do("角色中心")
     card("角色资料")
     expect(p.locator(".identity h2")).to_have_text("林屿")

@@ -495,7 +495,7 @@ export function Studio() {
               和正在使用的装饰图片，不含聊天、头像、密钥或字体文件。
             </p>
             <button className="soft" onClick={() => apply(base)}>
-              还原默认海豚主题
+              还原默认主题「秋千虚空」
             </button>
           </>
         )}

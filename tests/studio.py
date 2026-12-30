@@ -10,6 +10,7 @@ with sync_playwright() as w:
  p.goto('http://127.0.0.1:3100/ESE.html')
  a=lambda s:p.get_by_role('button',name=s,exact=True).first.click()
  def studio():
+  a('打开侧边栏')
   a('更多');a('美化中心')
  expect(p.locator('nav,aside')).to_have_count(0)
  studio()
@@ -32,7 +33,7 @@ with sync_playwright() as w:
  path=download.value.path()
  look=json.loads(path.read_text())
  assert look['trim']==False and look['sticker'].startswith('data:') and 'messages' not in look
- a('还原默认海豚主题')
+ a('还原默认主题「秋千虚空」')
  p.locator('.studioBody input[type=file]').set_input_files({'name':'look.json','mimeType':'application/json','buffer':path.read_bytes()})
  expect(p.get_by_role('status')).to_contain_text('紫藤')
  a('关闭')
@@ -43,7 +44,7 @@ with sync_playwright() as w:
  a('更多功能')
  tools = p.locator('.extraTools')
  rows = tools.locator(':scope > *')
- expect(rows).to_have_text(['拍照','语音输入','一起听歌','情侣空间','QQ 空间','共同回忆'])
+ expect(rows).to_have_text(['拍照','语音输入','他的视角','一起听歌','情侣空间','QQ 空间','共同回忆'])
  # Measure the final layout after the menu and its staggered rows settle.
  tools.evaluate("el => Promise.all(el.getAnimations({subtree:true}).map(a => a.finished))")
  box = tools.bounding_box()
@@ -56,7 +57,7 @@ with sync_playwright() as w:
   assert abs(previous['y'] + previous['height'] - current['y']) <= 1
  p.locator('.log').tap(position={'x':5,'y':12})
  expect(tools).to_be_hidden()
- a('更多');a('聊天记录')
+ a('搜索聊天记录')
  p.get_by_placeholder('搜索聊天记录').fill('今天的海')
  expect(p.locator('.record')).to_have_count(1)
  p.locator('.record').click()
@@ -64,6 +65,7 @@ with sync_playwright() as w:
  await new Promise(r=>{let t=d.transaction('keyval','readwrite'),s=t.objectStore('keyval'),q=s.get('tide-duet')
  q.onsuccess=()=>{let v=q.result;let second=structuredClone(v.people[0]);second.name='迁移测试';second.messages=[{me:true,text:'历史记录',t:Date.now()}];v.people.push(second);delete v.look;s.put(v,'tide-v1');s.delete('tide-duet')};t.oncomplete=r})}""")
  p.reload()
+ a('打开侧边栏')
  a('角色中心')
  expect(p.locator('.profileEntry')).to_contain_text('迁移测试')
  a('关闭')

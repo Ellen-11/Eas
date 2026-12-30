@@ -27,6 +27,7 @@ with sync_playwright() as w:
  p.goto("http://127.0.0.1:3100/ESE.html")
  a=lambda s:p.get_by_role("button",name=s,exact=True).last.click()
  def menu():
+  a("打开侧边栏")
   a("更多");p.locator(".menu",has_text="API 与模型设置").click()
  def shot(name):
   p.wait_for_timeout(300)
@@ -49,9 +50,12 @@ with sync_playwright() as w:
  a("轮询链");a("加入链");a("加入链")
  p.get_by_label("每日上限").first.fill("8")
  a("上移");p.get_by_role("button",name="下移",exact=True).nth(1).click()
- a("功能分配");a("日常聊天")
- p.get_by_text("海盐备用站 · gpt-4o-mini",exact=True).click()
- a("梦境");p.get_by_text("海盐备用站 · gpt-4o-mini",exact=True).click()
+ a("功能分配")
+ chat=p.get_by_role("group",name="日常聊天",exact=True)
+ chat.get_by_role("button",name="gpt-4o-mini · 海盐备用站",exact=True).click()
+ p.locator(".assignmentPicker").get_by_role("button",name="梦境",exact=True).click()
+ expect(chat.locator(".taskModels button")).to_have_count(2)
+ expect(p.get_by_role("group",name="梦境",exact=True).locator(".taskModels button")).to_have_accessible_name("gpt-4o-mini · 海盐备用站")
  shot("Roles");a("模型库");shot("Library");a("轮询链");shot("Chain")
  a("参数");p.get_by_label("温度",exact=True).fill("0.4");a("保存设置")
  p.get_by_placeholder("发消息…").fill("测试候选顺序");a("发送")
@@ -59,7 +63,7 @@ with sync_playwright() as w:
  assert [r[1] for r in requests]==["Bearer KEY_ONE","Bearer KEY_ONE","Bearer KEY_TWO","Bearer KEY_BACKUP"]
  assert requests[-1][2]["temperature"]==0.4 and requests[-2][3]["x-ese"]=="HEADER_VALUE" and "x-ese" not in requests[-1][3]
  menu();a("用量");shot("Usage");expect(p.locator(".modBody")).to_contain_text("失败 1")
- a("关闭");a("角色中心");a("人格与记忆");a("手账");a("梦境");a("打开或整理梦境");a("让他重新写一篇")
+ a("关闭");a("打开侧边栏");a("角色中心");a("人格与记忆");a("手账");a("梦境");a("打开或整理梦境");a("让他重新写一篇")
  expect(p.get_by_label("手账正文")).to_have_value("日记专用模型写下的梦")
  assert requests[-1][0]=="gpt-4o-mini"
  raw=p.evaluate("""async()=>{const db=await new Promise(r=>{const q=indexedDB.open('keyval-store');q.onsuccess=()=>r(q.result)});return new Promise(r=>{const q=db.transaction('keyval').objectStore('keyval').get('tide-duet');q.onsuccess=()=>r(JSON.stringify(q.result.pool))})}""")

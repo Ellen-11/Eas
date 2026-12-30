@@ -7,6 +7,7 @@ import { TransferCard, TransferDetail, TransferForm } from "./TransferCard";
 import { settle, transferText } from "./transfer";
 import { ModelPanel } from "./ModelPanel";
 import { cancelRoutes, hasBinding, baseUrl } from "./routing";
+import { Records } from "./Records";
 import { RecordShot } from "./RecordShot";
 import { MindPanel } from "./MindPanel";
 import {
@@ -28,8 +29,10 @@ import { Bubble } from "./bubbles";
 import { restoreFonts } from "./fonts";
 import { useState as state, useRef, useEffect, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
 import {
   ArrowLeftRight,
+  ArrowRight,
   ScanLine,
   ThumbsUp,
   FileText,
@@ -47,7 +50,7 @@ import {
   Search,
   Phone,
   Heart,
-  Ellipsis,
+  Music2,
   Image as Pic,
   Smile,
   Mic,
@@ -101,13 +104,14 @@ import "./journal.css";
 import "./motion.css";
 import "./voice.css";
 import { ListenTogether, MiniPlayer } from "./ListenTogether";
-import { styles, flags, customStyles, paperClass } from "./looks";
+import { styles, isSwing, flags, customStyles, paperClass } from "./looks";
 import { Studio } from "./studio";
-import { Sidebar, sharedLinks, useSidebar } from "./Sidebar";
+import { Sidebar, sharedLinks, useSidebar, dayTitle } from "./Sidebar";
 import { cardFor, ownerOf, cardId, tagsOf, type CardData } from "./cards";
 import { GlassLens } from "./GlassLens";
-import { ScoreCard, ScoreWaiting } from "./ScoreCard";
+import { ScoreCard, type Reasoning } from "./ScoreCard";
 import "./glass.css";
+import "./swing.css";
 
 function Button({
   title,
@@ -157,8 +161,7 @@ function UploadPic({
   );
 }
 const pending = new Map<Person, AbortController>(),
-  errors = new Map<Person, { message: string; auto: boolean }>(),
-  thinking = new Map<Person, number>();
+  errors = new Map<Person, { message: string; auto: boolean }>();
 let call: Person | undefined;
 let callSession = 0;
 let voiceRequest: AbortController | undefined;
@@ -187,16 +190,39 @@ function App() {
     timer = useRef(0);
   const p = db.people[id];
   const l = db.look;
+  const swing = isSwing(l);
   const music = useListening(toast);
+  const [composition, setComposition] = state<{
+    since: number;
+    open?: boolean;
+    result?: Reasoning;
+  }>();
   const sidebar = useSidebar();
   const menuOwner = panel === "角色中心" ? 0 : -1;
   const inPlayer = panel === "一起听歌";
   const inCall = panel === "语音通话";
   const sideProfile = !!sideTarget && !panel && profile !== null;
-  const sidePage = sideProfile || (!!sideTarget && !!panel && !inPlayer && !inCall);
+  const archiveDate = panel === "当日聊天" ? sideTarget : "";
+  const dailyMessages = archiveDate ? p.messages.filter(m => ymd(m.t) === archiveDate) : [];
+  const sidePage = sideProfile || (!!sideTarget && !!panel && !inPlayer && !inCall && panel !== "搜索聊天记录");
   function open(name: string) {
     if (!name) setSideTarget("");
-    setPanel(name);
+    setPanel(name === "设置" ? "API 与模型设置" : name);
+  }
+  // Keep inputs, calls and actions that need a user gesture synchronous.
+  function openSidebarPage(target: string) {
+    const show = () => {
+      if (sideProfile) visit(null);
+      setSideTarget(target);
+      navigate(target);
+    };
+    if (
+      swing && document.startViewTransition &&
+      target !== "语音通话" && target !== "一起听歌" &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      document.startViewTransition(() => flushSync(show));
+    } else show();
   }
   function backToMenu() {
     if (sideProfile) visit(null);
@@ -210,7 +236,7 @@ function App() {
     }
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [sidePage, zoom, profile, sidebar.wide, sidebar.visible]);
+  }, [sidePage, zoom, profile, sidebar.wide, sidebar.visible, archiveDate]);
   useEffect(() => {
     const vv = window.visualViewport;
     const resize = () => {
@@ -308,7 +334,7 @@ function App() {
       );
     };
     pending.set(q, job);
-    thinking.set(q, Date.now());
+    setComposition(db.endpoint && !voice ? { since: Date.now() } : undefined);
     errors.delete(q);
     q.last = Math.max(q.last, Date.now());
     refresh();
@@ -327,6 +353,9 @@ function App() {
       );
       const composeMs = Date.now() - composeStart;
       if (cancelled()) return;
+      const score = reasoning ? { text: reasoning, ms: composeMs } : undefined;
+      // Carry a manual fold across the handoff from waiting to the first reply.
+      setComposition((current) => current && score ? { ...current, result: score } : undefined);
       if (spaceAction) {
         const update = commitCoupleAction(spaceAction.snapshot, spaceAction.tool);
         if (update) toast(update);
@@ -354,9 +383,7 @@ function App() {
           text,
           t: Date.now(),
           replyTo: !auto ? source?.t : undefined,
-          ...(reasoning && !index
-            ? { reasoning: { text: reasoning, ms: composeMs } }
-            : {}),
+          ...(!index && score ? { reasoning: score } : {}),
           care: reason && {
             label: reason.label,
             source: reason.source,
@@ -386,7 +413,6 @@ function App() {
         });
     } finally {
       if (voiceRequest === job) voiceRequest = undefined;
-      thinking.delete(q);
       if (pending.get(q) === job) {
         pending.delete(q);
         refresh();
@@ -399,7 +425,7 @@ function App() {
   ) {
     const text = s.trim();
     if (!text) return;
-    if (!attachment && !call && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!swing && !attachment && !call && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const plane = sendIcon.current?.querySelector("svg");
       plane?.getAnimations().forEach(a=>a.cancel());
       plane?.animate([
@@ -460,6 +486,8 @@ function App() {
       return;
     }
     sidebar.setDrawer(false);
+    if (sidePage) setSideTarget(target);
+    if (target === "语音通话") music.audio.pause();
     if (target === "他的视角") return screenshot();
     if (["世界书", "成长与历史", "生活与情绪", "日记本", "人格与记忆"].includes(target)) {
       setMindTab(target === "人格与记忆" ? "" : target);
@@ -471,12 +499,16 @@ function App() {
     previous: Message | undefined,
     reverse: boolean,
     j?: number,
+    archived = false,
   ) {
     const reaction = m.reactionId && db.reactions.items.find(r => r.id === m.reactionId);
     const mine = reverse !== !!m.me;
     return (
       <div key={m.t}>
-        {l.stamp && (!previous || m.t - previous.t > 300000) && (
+        {!archived && swing && l.stamp && (!previous || ymd(m.t) !== ymd(previous.t)) && ymd(m.t) !== ymd() && (
+          <center className="time">{date(m.t)}</center>
+        )}
+        {!swing && l.stamp && (!previous || m.t - previous.t > 300000) && (
           <center className="time">
             <span>♡</span>{" "}
             {new Date().toDateString() === new Date(m.t).toDateString()
@@ -486,10 +518,14 @@ function App() {
           </center>
         )}
         {!reverse && !m.me && m.reasoning && (
-          <ScoreCard data={m.reasoning} />
+          <ScoreCard
+            data={m.reasoning}
+            defaultOpen={db.autoExpandScore}
+            initialOverride={composition?.result === m.reasoning ? composition.open : undefined}
+          />
         )}
         <div
-          id={reverse ? undefined : "msg-" + j}
+          id={reverse || archived ? undefined : "msg-" + j}
           className={
             "msg " + (!reverse && m.t>initialTime.current ? "incoming " : "") +
             (mine ? "mine" : "") +
@@ -500,12 +536,13 @@ function App() {
               ? " follow"
               : "")
           }
-        >          <Avatar owner={m.me ? -1 : id} size={43} onProfile={visit} />
+        >
+          <Avatar owner={m.me ? -1 : id} size={43} onProfile={visit} />
           {m.transfer ? (
             <TransferCard
               value={m.transfer}
               mine={mine}
-              show={reverse ? undefined : () => {
+              show={reverse || archived ? undefined : () => {
                 choose(m);
                 open("转账详情");
               }}
@@ -541,12 +578,13 @@ function App() {
             <Bubble
               mine={mine}
               text={m.text}
-              onClick={() => {
+              onClick={archived ? undefined : () => {
                 choose(m);
                 open("这条消息");
               }}
             />
           )}
+          {swing && l.stamp && <time className="messageTime">{clock(m.t)}</time>}
         </div>
       </div>
     );
@@ -562,14 +600,21 @@ function App() {
       {sidebar.visible && (
         <Sidebar
           drawer={sidebar.drawer}
+          offsets={sidebar.offsets}
+          settings={sidebar.settings}
+          setSettings={sidebar.setSettings}
+          read={(key) => {
+            if (sideProfile) visit(null);
+            sidebar.setDrawer(false);
+            expand(false);
+            toggle(false);
+            setSideTarget(key);
+            open("当日聊天");
+          }}
           inactive={(!!panel && !sidePage) || (profile !== null && !sideProfile) || !!zoom}
           current={sideTarget || "当前聊天"}
           close={() => sidebar.show(false)}
-          navigate={(target) => {
-            if (sideProfile) visit(null);
-            setSideTarget(target);
-            navigate(target);
-          }}
+          navigate={openSidebarPage}
           profile={(owner) => {
             sidebar.setDrawer(false);
             expand(false);
@@ -590,22 +635,10 @@ function App() {
         <div className={paperClass(l.wall)} />
         <div className="pet" aria-hidden="true" />
         <header className="top">
-          <Button title="角色中心" click={() => open("角色中心")}>
-            <UserRound />
-          </Button>
           {sidebar.button}
-          <span className="spacer" />
-          <Button
-            title="语音通话"
-            click={() => {
-              music.audio.pause();
-              open("语音通话");
-            }}
-          >
-            <Phone />
-          </Button>
-          <Button title="更多" click={() => open("更多")}>
-            <Ellipsis />
+          <ChatIdentity partner={p} signature={cardFor(id).signature} />
+          <Button title="搜索聊天记录" cls="chatSearch" click={() => navigate("搜索聊天记录")}>
+            <Search />
           </Button>
           <div className="lace" />
           <div className="ribbon" aria-hidden="true" />
@@ -621,8 +654,13 @@ function App() {
           {!p.messages.length && <center>你们已经是好友了，开始聊天吧</center>}
           {p.messages.map((m, j) => chatLine(m, p.messages[j - 1], false, j))}
           {pending.has(p) &&
-            (db.endpoint ? (
-              <ScoreWaiting since={thinking.get(p) ?? Date.now()} />
+            (composition && !composition.result ? (
+              <ScoreCard
+                key={composition.since}
+                since={composition.since}
+                defaultOpen={db.autoExpandScore}
+                onToggle={(open) => setComposition({ ...composition, open })}
+              />
             ) : (
               <div className="typing" role="status" aria-label="对方正在输入"><i/><i/><i/></div>
             ))}
@@ -692,6 +730,7 @@ function App() {
                   </label>
                   {([
                     ["语音输入", Mic],
+                    ["他的视角", ScanLine],
                     ...sharedLinks,
                   ] as const).map(([title, Icon]) => (
                     <button
@@ -774,7 +813,7 @@ function App() {
                 input.current?.focus();
               }}
             >
-              <Send size={20} />
+              {swing ? <ArrowRight size={22} /> : <Send size={20} />}
             </button>
           </div>
         </div>
@@ -791,7 +830,27 @@ function App() {
       {inCall && (
         <Voice p={p} dictation={false} submit={send} close={() => open("")} />
       )}
-      {panel && !inPlayer && !inCall && (
+      {panel === "搜索聊天记录" && (
+        <Records
+          p={p}
+          close={sideTarget === "搜索聊天记录" ? backToMenu : () => open("")}
+          jump={(i) => {
+            open("");
+            requestAnimationFrame(() => {
+              const m = document.getElementById("msg-" + i);
+              m?.scrollIntoView({ block: "center" });
+              if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) m?.animate(
+                [
+                  { background: swing ? "#b6cae24d" : "#96d2ff7a" },
+                  { background: "transparent" },
+                ],
+                1300,
+              );
+            });
+          }}
+        />
+      )}
+      {panel && panel !== "搜索聊天记录" && !inPlayer && !inCall && (
         <div
           className={sidePage ? "sideHost" : "shade"}
           onMouseDown={(e) => {
@@ -803,7 +862,9 @@ function App() {
               "modal " +
               (panel === "转账" || panel === "转账详情"
                 ? "remitModal"
-                : panel === "设置"
+                : archiveDate
+                ? "archiveModal"
+                : panel === "API 与模型设置"
                 ? "modelModal"
                 : panel === "他的视角"
                   ? "shotModal"
@@ -815,7 +876,7 @@ function App() {
             }
             key={panel + sideTarget}
             role={sidePage ? "region" : "dialog"}
-            aria-label={sidePage ? sideTarget : undefined}
+            aria-label={archiveDate ? dayTitle(archiveDate) : sidePage ? sideTarget : undefined}
           >
             <header>
               {sidePage && (!sidebar.wide || !sidebar.visible) && (
@@ -823,8 +884,8 @@ function App() {
               )}
               <h3>
                 {sidePage && panel === "人格与记忆" && mindTab ? mindTab
-                  : panel === "设置"
-                    ? "API 与模型设置"
+                  : archiveDate
+                    ? dayTitle(archiveDate)
                     : panel === "更多"
                       ? "聊天设置"
                       : panel}
@@ -834,7 +895,13 @@ function App() {
                 <X />
               </Button>
             </header>
-            <section className="inside">
+            <section
+              className={archiveDate ? "log dailyLog" : "inside"}
+              style={archiveDate ? { fontFamily: db.font, fontSize: db.size } : undefined}
+            >
+              {archiveDate && dailyMessages.map((m, i) =>
+                chatLine(m, dailyMessages[i - 1], false, i, true)
+              )}
               {(panel === "角色中心" || panel === "更多") && (
                 <>
                   <div className="profileEntry">
@@ -850,7 +917,6 @@ function App() {
                   <div className="options">
                     {(panel === "角色中心"
                       ? ([
-                          ["他的视角", ScanLine],
                           ["角色人设", UserRound],
                           ["人格与记忆", BookHeart],
                           ["长期记忆", Pin],
@@ -858,8 +924,7 @@ function App() {
                       : ([
                           ["美化中心", Palette],
                           ["我的人设", Pencil],
-                          ["聊天记录", Search],
-                          ["设置", Settings],
+                          ["API 与模型设置", Settings],
                         ] as const)
                     ).map(([target, Icon]) => (
                       <button
@@ -868,10 +933,10 @@ function App() {
                         onClick={() => navigate(target)}
                       >
                         <Icon />
-                        <span>{target === "设置" ? "API 与模型设置" : target}</span>
+                        <span>{target}</span>
                         <span className="spacer" />
                         {target === "角色人设" && <small aria-hidden="true">主动消息</small>}
-                        {target === "设置" && (
+                        {target === "API 与模型设置" && (
                           <small>{db.endpoint ? db.model : "本地演示"}</small>
                         )}
                         <ChevronRight size={17} />
@@ -894,6 +959,21 @@ function App() {
                     </div>
                   )}
                 </>
+              )}
+              {panel === "更多" && (
+                <button
+                  className="scorePreference"
+                  role="switch"
+                  aria-checked={db.autoExpandScore}
+                  onClick={() => {
+                    db.autoExpandScore = !db.autoExpandScore;
+                    save();
+                  }}
+                >
+                  <Music2 size={19} />
+                  谱曲时自动展开
+                  <span aria-hidden="true" />
+                </button>
               )}
               {panel === "人格与记忆" && (
                 <MindPanel
@@ -918,26 +998,6 @@ function App() {
                   p={p}
                   start={shotStart}
                   renderLine={(m, prev) => chatLine(m, prev, true)}
-                />
-              )}
-              {panel === "聊天记录" && (
-                <Records
-                  screenshot={() => screenshot()}
-                  p={p}
-                  jump={(i) => {
-                    open("");
-                    requestAnimationFrame(() => {
-                      const m = document.getElementById("msg-" + i);
-                      m?.scrollIntoView({ block: "center" });
-                      m?.animate(
-                        [
-                          { background: "#96d2ff7a" },
-                          { background: "transparent" },
-                        ],
-                        1300,
-                      );
-                    });
-                  }}
                 />
               )}
               {panel === "转账" && (
@@ -1011,7 +1071,7 @@ function App() {
                 />
               )}
               {panel === "美化中心" && <Studio />}
-              {panel === "设置" && (
+              {panel === "API 与模型设置" && (
                 <ModelPanel
                   close={() => open("")}
                   beforeSave={stopReplies}
@@ -1078,6 +1138,51 @@ function App() {
         </div>
       )}
     </main>
+  );
+}
+
+function ChatIdentity({ partner, signature }: { partner: Person; signature: string }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [draft, edit] = state("");
+  const name = partner.nickname || partner.name;
+  return (
+    <>
+      <button
+        className="who chatIdentity"
+        title="设置对方昵称"
+        aria-label={`设置对方昵称，${name}，${signature}`}
+        onClick={() => {
+          edit(partner.nickname ?? "");
+          dialog.current?.showModal();
+        }}
+      >
+        <span><strong>{name}</strong><Pencil aria-hidden="true" /></span>
+        <small>{signature.trim() || "暂无个性签名"}</small>
+      </button>
+      <dialog className="nicknameDialog" ref={dialog} aria-labelledby="nicknameTitle">
+        <form onSubmit={(event) => {
+          event.preventDefault();
+          partner.nickname = draft.trim();
+          save();
+          dialog.current?.close();
+        }}>
+          <h3 id="nicknameTitle">设置对方昵称</h3>
+          <p>{partner.name} · {signature.trim() || "暂无个性签名"}</p>
+          <input
+            aria-label="对方昵称"
+            placeholder={partner.name}
+            maxLength={24}
+            value={draft}
+            onChange={(event) => edit(event.target.value)}
+          />
+          <small>仅在本机聊天顶部显示，留空恢复原名。</small>
+          <div className="row">
+            <button type="button" onClick={() => dialog.current?.close()}>取消</button>
+            <button className="primary" type="submit">保存</button>
+          </div>
+        </form>
+      </dialog>
+    </>
   );
 }
 
@@ -1209,44 +1314,6 @@ function Profile({
       >
         保存
       </button>
-    </div>
-  );
-}
-function Records({
-  p,
-  jump,
-  screenshot,
-}: {
-  p: Person;
-  jump: (i: number) => void;
-  screenshot: () => void;
-}) {
-  const [query, search] = state("");
-  const rows = p.messages
-    .map((m, i) => ({ m, i }))
-    .filter(({ m }) => m.text.includes(query))
-    .reverse();
-  return (
-    <div className="form">
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => search(e.target.value)}
-        placeholder="搜索聊天记录"
-      />
-      <button className="soft" onClick={screenshot}>
-        <ScanLine size={17} />
-        他的视角 · 记录截图
-      </button>
-      <small>共 {rows.length} 条，点击定位</small>
-      {rows.map(({ m, i }) => (
-        <button key={i} className="record" onClick={() => jump(i)}>
-          <small>
-            {m.me ? db.me.name : p.name} · {date(m.t)} {clock(m.t)}
-          </small>
-          <span>{m.text}</span>
-        </button>
-      ))}
     </div>
   );
 }
@@ -1582,7 +1649,7 @@ function Feed({ view, owner }: { view: (s: string) => void; owner?: number }) {
                 className="feedHeart"
                 aria-pressed={m.like}
                 onClick={(event) => {
-                  if(!m.like && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                  if(!isSwing(db.look) && !m.like && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
                     const target = event.currentTarget;
                     target.querySelector("svg")?.animate([
                       {transform:"scale(.78)"},{transform:"scale(1.35) rotate(-9deg)",offset:.42},

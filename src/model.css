@@ -218,9 +218,6 @@
   color: var(--deep);
   font-size: 13px;
 }
-.modChoices.roles {
-  max-height: none;
-}
 .modBody details[open] > * + * {
   margin-top: 8px;
 }

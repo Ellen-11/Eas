@@ -15,8 +15,10 @@ with sync_playwright() as w:
  def send(s):
   p.get_by_placeholder('发消息…').fill(s);a('发送')
  def mind():
+  a('打开侧边栏')
   a('角色中心');a('人格与记忆')
  def settings(gateway):
+  a('打开侧边栏')
   a('更多');p.locator('.menu',has_text='API 与模型设置').click()
   if gateway:
    a('参数');p.get_by_text('兼容旧版',exact=True).click();a('旧版网关连接')
@@ -54,7 +56,7 @@ with sync_playwright() as w:
  settings(True);send('跨平台第一句');send('接着第二句');check_reply(3)
  assert req[-1][1]['messages']==[{'role':'user','content':'跨平台第一句\n接着第二句'}],req[-1]
  assert req[-1][0]=='https://mock.test/v1/chat/completions' and req[-1][2]=='Bearer fake'
- p.reload();a("更多");p.locator('.menu',has_text='API 与模型设置').click()
+ p.reload();a("打开侧边栏");a("更多");p.locator('.menu',has_text='API 与模型设置').click()
  expect(p.locator('.modBody')).to_contain_text("当前仍使用旧版网关")
  a("参数");p.get_by_text('兼容旧版',exact=True).click();a("旧版网关连接")
  assert p.locator('[type=password]').input_value()==''

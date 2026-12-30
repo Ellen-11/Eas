@@ -80,6 +80,7 @@ with sync_playwright() as w:
     tray()
     expect(p.locator('.reactionGrid img')).to_have_count(1)
     tap('表情')
+    tap('打开侧边栏')
     tap('更多')
     p.locator('.menu',has_text='API 与模型设置').tap()
     tap('添加站点')

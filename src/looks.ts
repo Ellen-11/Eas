@@ -87,7 +87,31 @@ const ocean = {
   wall: "dolphin",
   headImg: "dolphin",
 };
-export const base = { ...ocean, ...partnerDefaults(ocean) };
+const swing = {
+  ...ocean,
+  name: "秋千虚空",
+  paper: "#ffffff",
+  header: "#ffffff",
+  bar: "#f6f9fd",
+  accent: "#7aa0cc",
+  ink: "#20344d",
+  ownText: "#44709d",
+  mine: "#f0f5fb",
+  radius: 0,
+  outline: false,
+  framed: false,
+  group: false,
+  avatar: 32,
+  line: 1.85,
+  gap: 10,
+  padding: 18,
+  wall: "swingScene",
+  headImg: "swingScene",
+};
+export const base = { ...swing, ...partnerDefaults(swing) };
+export function isSwing(look: Look) {
+  return look.wall === "swingScene" || look.headImg === "swingScene";
+}
 export type Look = typeof base;
 export function upgradeLook(saved: Partial<Look>): Look {
   const l = { ...original, ...saved };
@@ -106,11 +130,13 @@ export function migrateDefaultLook(look: Look) {
 }
 
 export function paperClass(wall: string) {
-  if (wall === "sea" || wall === "dolphin") return "paper " + wall;
+  if (wall === "sea" || wall === "dolphin" || wall === "swingScene")
+    return "paper " + wall;
   return wall ? "paper custom" : "paper";
 }
 
 export const themes: Look[] = [
+  swing,
   ocean,
   original,
   {
@@ -202,7 +228,10 @@ export function parseLook(value: unknown): Look {
         artKeys.includes(key as Slot) &&
         s &&
         !(key === "wall" && s === "sea") &&
-        !((key === "wall" || key === "headImg") && s === "dolphin") &&
+        !(
+          (key === "wall" || key === "headImg") &&
+          (s === "dolphin" || s === "swingScene")
+        ) &&
         !(key === "frame" && presetFrame(s)) &&
         !isPhoto(s)
       )
@@ -242,7 +271,13 @@ export function styles(l: Look) {
     else if (typeof v === "string" && v.startsWith("#")) props["--" + k] = v;
   }
   for (const k of artKeys)
-    if (l[k] && l[k] !== "sea" && l[k] !== "dolphin" && !(k === "frame" && presetFrame(l[k])))
+    if (
+      l[k] &&
+      l[k] !== "sea" &&
+      l[k] !== "dolphin" &&
+      l[k] !== "swingScene" &&
+      !(k === "frame" && presetFrame(l[k]))
+    )
       props["--" + k] = 'url("' + l[k] + '")';
   return props as CSSProperties;
 }
@@ -263,6 +298,7 @@ export function flags(l: Look) {
     "sendImg",
   ]
     .filter((k) => l[k as keyof Look])
+    .concat(isSwing(l) ? ["swing"] : [])
     .concat(l.headImg === "dolphin" ? ["dolphinSky"] : [])
     .concat(presetFrame(l.frame) ? [l.frame] : [])
     .join(" ");

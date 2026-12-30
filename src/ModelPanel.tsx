@@ -1,3 +1,4 @@
+import { ModelAssignment } from "./ModelAssignment";
 import { CachePanel } from "./CachePanel";
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import {
@@ -31,7 +32,6 @@ import {
   baseUrl,
   chainFor,
   lane,
-  hasBinding,
   probe,
   listModels,
   today,
@@ -572,70 +572,6 @@ function LaneList({
     </>
   );
 }
-function Assignment({
-  pool,
-  update,
-}: {
-  pool: Pool;
-  update: (v: Partial<Pool>) => void;
-}) {
-  const [task, pick] = useState<Task>("chat");
-  return (
-    <>
-      <div className="modChoices roles">
-        {taskIds.map((t) => (
-          <button key={t} aria-pressed={task === t} onClick={() => pick(t)}>
-            {tasks[t]}
-          </button>
-        ))}
-      </div>
-      <div className="modStack">
-        <strong>{tasks[task]} · 按链序多选</strong>
-        <small>
-          {task === "chat"
-            ? "优先使用第一个可用条目，失败自动顺延。"
-            : task === "vision"
-              ? "选中后，包含本轮图片的对话会交给识图模型回复。未选时只发送图片占位文字。"
-              : task === "memory"
-                ? "选中后，在自动提取开启时额外发送本轮用户原文。未选时由对话模型随回复提取。"
-                : (task === "voice"
-                    ? "分配通话中的文字回复。识别、朗读仍使用设备语音。"
-                    : "") + "未选时沿用聊天链。选中后仅使用所选条目。"}
-        </small>
-        {pool.chain.map((l) => (
-          <Toggle
-            key={l.id}
-            on={l.roles.includes(task)}
-            change={(v) =>
-              update({
-                chain: pool.chain.map((x) =>
-                  x === l
-                    ? {
-                        ...x,
-                        roles: v
-                          ? [...x.roles, task]
-                          : x.roles.filter((r) => r !== task),
-                      }
-                    : x,
-                ),
-              })
-            }
-          >
-            {pool.sites.find((s) => s.id === l.site)?.name} · {l.model}
-            {!l.enabled && "（暂停）"}
-          </Toggle>
-        ))}
-        {!pool.chain.length && <small>请先添加轮询条目</small>}
-      </div>
-      <small>
-        当前顺序　
-        {chainFor(pool, task)
-          .map((l) => l.model)
-          .join(" → ") || (hasBinding(pool, task) ? "已全部暂停" : "未启用")}
-      </small>
-    </>
-  );
-}
 function Usage({ pool }: { pool: Pool }) {
   const [now, tick] = useState(Date.now);
   useEffect(() => {
@@ -859,7 +795,7 @@ export function ModelPanel({
       return;
     }
     if (pool.enabled && !main) {
-      hint("请在轮询链中启用至少一个日常聊天模型，或关闭轮询。");
+      hint("请为日常聊天分配至少一个启用的模型，或关闭轮询。");
       return;
     }
     if (pool.chain.some((l) => !Number.isSafeInteger(l.limit) || l.limit < 0)) {
@@ -1040,7 +976,7 @@ export function ModelPanel({
           </>
         )}
         {tab === 1 && <LaneList pool={pool} update={update} />}
-        {tab === 2 && <Assignment pool={pool} update={update} />}
+        {tab === 2 && <ModelAssignment pool={pool} update={update} library={() => pick(0)} />}
         {tab === 3 && <Usage pool={pool} />}
         {tab === 4 && <CachePanel pool={pool} update={update} />}
         {tab === 5 && (
