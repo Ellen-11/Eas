@@ -1,10 +1,14 @@
 # ESE 安卓下载
 
-[下载 ESE 独立版 1.2.6](https://raw.githubusercontent.com/Ellen-11/Eas/refs/heads/android-download/ESE.apk?v=10)
+[下载 ESE 独立版 1.2.7](https://raw.githubusercontent.com/Ellen-11/Eas/refs/heads/android-download/ESE.apk?v=12)
 
-已安装独立版 1.2.1 至 1.2.5 的用户可在应用设置中检查更新，按安卓系统提示确认安装。无需卸载旧版。
+独立版用户可在「设置 → 应用更新」中检查更新，按安卓系统提示确认安装。请保留旧版，直接覆盖安装。
 
-聊天现可调用 MCP 工具。请在「＋ → MCP 设置」中手动开启所需服务。标记为只读的工具自动执行，其他工具调用前需确认。「设置 → 系统设置」新增本机时间感知，默认开启。改进模型列表拉取和报错提示。
+一起听歌新增网易云音乐和 QQ 音乐。打开播放列表，点在线音乐即可扫码登录、搜索歌曲、查看歌单和播放推荐。保留本地音乐和心动连线。
+
+[本版源码](https://github.com/Ellen-11/Eas/tree/b08bcd3a9b01dffd15cd2f78ab11a8498da3c5df) · [音乐服务与开源许可](https://github.com/Ellen-11/Eas/blob/b08bcd3a9b01dffd15cd2f78ab11a8498da3c5df/mobile/music/README.md)
+
+独立版使用 app.ese.chat.standalone 包名和单独的签名。构建时将安卓清单和 Java 源码中的 app.ese.chat 替换为该包名，将应用名称设为 ESE 独立版，并在签名校验处使用对应证书的 SHA-256 指纹。
 
 ## 原版
 
