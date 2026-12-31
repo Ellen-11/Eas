@@ -1,10 +1,10 @@
 # ESE 安卓下载
 
-[下载 ESE 独立版 1.2.4](https://raw.githubusercontent.com/Ellen-11/Eas/refs/heads/android-download/ESE.apk?v=8)
+[下载 ESE 独立版 1.2.5](https://raw.githubusercontent.com/Ellen-11/Eas/refs/heads/android-download/ESE.apk?v=9)
 
-已安装独立版 1.2.1 至 1.2.3 的用户可在应用设置中检查更新，按安卓系统提示确认安装。无需卸载旧版。
+已安装独立版 1.2.1 至 1.2.4 的用户可在应用设置中检查更新，按安卓系统提示确认安装。无需卸载旧版。
 
-设置新增全局请求日志，可筛选、复制和清空模型、联网搜索、MCP 和应用更新的记录。访问令牌、API 密钥和自定义请求头可点眼睛显示或隐藏。
+MCP 改用安卓原生 HTTPS 直连，解决网页跨域限制导致的初始化和会话读取失败。请求日志可区分域名解析、证书、连接超时、重定向和鉴权错误。
 
 ## 原版
 
