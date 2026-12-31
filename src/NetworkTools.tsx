@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Plus, Search } from "lucide-react";
+import { ChevronRight, Minus, Plus, Search } from "lucide-react";
 import { db, save } from "./store";
 import { uid } from "./routing";
 import release from "../mobile/release.json";
 import { native, readToolKey, changeToolKey } from "./updates";
+import {
+  authHeaders,
+  emptyAuth,
+  type McpAuth,
+  type McpService,
+} from "./mcpAuth";
 import "./networkTools.css";
 
 function endpoint(raw: string) {
@@ -27,10 +33,9 @@ function endpoint(raw: string) {
 
 async function post(
   url: string,
-  key: string,
+  headers: Record<string, string>,
   data: unknown,
   signal: AbortSignal,
-  headers = {},
 ) {
   const response = await fetch(endpoint(url), {
     method: "POST",
@@ -43,9 +48,16 @@ async function post(
     headers: {
       "Content-Type": "application/json",
       ...headers,
-      ...(key && { Authorization: "Bearer " + key }),
     },
   });
+  if (response.status === 401) {
+    const challenge = response.headers.get("WWW-Authenticate") ?? "";
+    if (/resource_metadata\s*=|authorization_uri\s*=/i.test(challenge))
+      throw Error("服务要求 OAuth 授权，请先获取访问令牌");
+    throw Error("鉴权失败（401），请检查鉴权方式和凭据是否有效");
+  }
+  if (response.status === 403)
+    throw Error("没有访问权限（403），请检查服务授权范围");
   if (!response.ok)
     throw Error("请求失败（" + response.status + "），请检查地址和密钥");
   return response;
@@ -89,57 +101,16 @@ function useRequest() {
   return { run, busy, status, say };
 }
 
-function useConnection(id: string, initial: string) {
-  const [url, change] = useState(initial);
-  const [secret, setSecret] = useState(readToolKey(id));
-  const fields = (
-    <>
-      <label>
-        服务地址
-        <input
-          type="url"
-          value={url}
-          autoComplete="off"
-          placeholder={
-            id === "search" ? "https://api.tavily.com/search" : "https://…/mcp"
-          }
-          onChange={(e) => {
-            change(e.target.value);
-            setSecret("");
-          }}
-        />
-      </label>
-      <label>
-        {id === "search" ? "API 密钥" : "访问令牌（可选）"}
-        <input
-          type="password"
-          autoComplete="new-password"
-          value={secret}
-          onChange={(e) => setSecret(e.target.value)}
-        />
-      </label>
-      {!native && <small>预览版的密钥仅在本次会话有效</small>}
-    </>
-  );
-  return {
-    fields,
-    url,
-    secret: secret.trim(),
-    reset() {
-      change(initial);
-      setSecret(readToolKey(id));
-    },
-  };
-}
-
-async function storeKey(id: string, secret: string) {
-  if (!(await save())) throw Error("未能保存，请检查本机存储");
-  changeToolKey(id, secret);
+function searchKey() {
+  const key = readToolKey("search");
+  return typeof key === "string" ? key : "";
 }
 
 type Result = { title: string; url: string; content: string };
 export function SearchPanel() {
-  const { fields, url, secret, reset } = useConnection("search", db.searchUrl);
+  const [url, change] = useState(db.searchUrl);
+  const [key, setKey] = useState(searchKey);
+  const secret = key.trim();
   const { run, busy, status, say } = useRequest();
   const [config, configure] = useState(!db.searchUrl || !secret);
   const [saved, setSaved] = useState(!!db.searchUrl && !!secret);
@@ -147,7 +118,12 @@ export function SearchPanel() {
   const [results, setResults] = useState<Result[]>([]);
   async function search(signal: AbortSignal) {
     setResults([]);
-    const r = await post(url, secret, { query: query.trim() }, signal);
+    const r = await post(
+      url,
+      { Authorization: "Bearer " + secret },
+      { query: query.trim() },
+      signal,
+    );
     const data = await r.json();
     if (!Array.isArray(data.results))
       throw Error("请使用兼容 Tavily 的搜索接口");
@@ -169,7 +145,8 @@ export function SearchPanel() {
             void run(async () => {
               if (!secret) throw Error("请填写 API 密钥");
               db.searchUrl = endpoint(url);
-              await storeKey("search", secret);
+              if (!(await save())) throw Error("未能保存，请检查本机存储");
+              changeToolKey("search", secret);
               setSaved(true);
               configure(false);
               return "";
@@ -181,7 +158,8 @@ export function SearchPanel() {
               type="button"
               data-swipe-back
               onClick={() => {
-                reset();
+                change(db.searchUrl);
+                setKey(searchKey());
                 configure(false);
                 say("");
               }}
@@ -190,7 +168,29 @@ export function SearchPanel() {
             </button>
           )}
           <h4>搜索 API · Tavily 兼容</h4>
-          {fields}
+          <label>
+            服务地址
+            <input
+              type="url"
+              value={url}
+              autoComplete="off"
+              placeholder="https://api.tavily.com/search"
+              onChange={(e) => {
+                change(e.target.value);
+                setKey("");
+              }}
+            />
+          </label>
+          <label>
+            API 密钥
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+            />
+          </label>
+          {!native && <small>预览版的密钥仅在本次会话有效</small>}
           <button disabled={busy}>保存</button>
         </form>
       ) : (
@@ -273,12 +273,13 @@ async function rpcResult(response: Response, id: number) {
   }
 }
 
-async function inspect(url: string, token: string, signal: AbortSignal) {
+async function inspect(url: string, auth: McpAuth, signal: AbortSignal) {
   const headers: Record<string, string> = {
+    ...authHeaders(auth),
     Accept: "application/json, text/event-stream",
   };
   const call = (method: string, id?: number, params?: object) =>
-    post(url, token, { jsonrpc: "2.0", method, id, params }, signal, headers);
+    post(url, headers, { jsonrpc: "2.0", method, id, params }, signal);
   const first = await call("initialize", 1, {
     protocolVersion: "2025-06-18",
     capabilities: {},
@@ -300,9 +301,8 @@ async function inspect(url: string, token: string, signal: AbortSignal) {
   );
 }
 
-type Service = (typeof db.mcpServices)[number];
 export function McpPanel() {
-  const [editing, pick] = useState<Service>();
+  const [editing, pick] = useState<McpService>();
   if (editing)
     return <ServiceEditor service={editing} close={() => pick(undefined)} />;
   return (
@@ -320,76 +320,220 @@ export function McpPanel() {
     </div>
   );
 }
+
+function loadAuth(service: McpService): McpAuth {
+  const secret = readToolKey(service.id);
+  // Older services have no auth setting and may have a saved Bearer token.
+  const type = service.auth ?? (secret ? "bearer" : "none");
+  if (typeof secret === "string" && type === "bearer")
+    return { type, token: secret };
+  if (typeof secret !== "string" && secret.type === type) return secret;
+  return emptyAuth(type);
+}
+
+function AuthFields({
+  auth,
+  set,
+}: {
+  auth: McpAuth;
+  set: (auth: McpAuth) => void;
+}) {
+  return (
+    <>
+      <label>
+        鉴权方式
+        <select
+          value={auth.type}
+          onChange={(e) => set(emptyAuth(e.target.value as McpAuth["type"]))}
+        >
+          <option value="none">无需鉴权</option>
+          <option value="bearer">Bearer Token</option>
+          <option value="apiKey">API Key</option>
+          <option value="headers">自定义请求头</option>
+        </select>
+      </label>
+      {auth.type === "bearer" && (
+        <label>
+          访问令牌
+          <input
+            type="password"
+            autoComplete="new-password"
+            value={auth.token}
+            onChange={(e) => set({ ...auth, token: e.target.value })}
+          />
+        </label>
+      )}
+      {(auth.type === "headers" || auth.type === "apiKey") && (
+        <>
+          {auth.fields.map((field, i) => {
+            const edit = (key: "name" | "value", value: string) => {
+              set({
+                ...auth,
+                fields: auth.fields.map((f, index) =>
+                  index === i ? { ...f, [key]: value } : f,
+                ),
+              });
+            };
+            return (
+              <div className="mcpHeader" key={i}>
+                <label>
+                  请求头名称
+                  <input
+                    value={field.name}
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    onChange={(e) => edit("name", e.target.value)}
+                  />
+                </label>
+                <label>
+                  {auth.type === "apiKey" ? "API Key" : "请求头值"}
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={field.value}
+                    onChange={(e) => edit("value", e.target.value)}
+                  />
+                </label>
+                {auth.fields.length > 1 && (
+                  <button
+                    type="button"
+                    aria-label="移除请求头"
+                    onClick={() =>
+                      set({
+                        ...auth,
+                        fields: auth.fields.filter((_, index) => index !== i),
+                      })
+                    }
+                  >
+                    <Minus size={18} />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          {auth.type === "headers" && (
+            <button
+              type="button"
+              onClick={() =>
+                set({
+                  ...auth,
+                  fields: [...auth.fields, { name: "", value: "" }],
+                })
+              }
+            >
+              <Plus size={18} />
+              添加请求头
+            </button>
+          )}
+        </>
+      )}
+      {!native && auth.type !== "none" && (
+        <small>预览版的凭据仅在本次会话有效</small>
+      )}
+    </>
+  );
+}
+
 function ServiceEditor({
   service,
   close,
 }: {
-  service: Service;
+  service: McpService;
   close: () => void;
 }) {
   const [name, rename] = useState(service.name);
-  const { url, fields, secret } = useConnection(service.id, service.url);
-  const { run, busy, status } = useRequest();
+  const [url, change] = useState(service.url);
+  const [auth, setAuth] = useState(() => loadAuth(service));
+  const { run, busy, status, say } = useRequest();
+
+  async function commit(item?: McpService) {
+    const previous = db.mcpServices;
+    const others = previous.filter((s) => s.id !== service.id);
+    db.mcpServices = item ? [...others, item] : others;
+    if (!(await save())) {
+      db.mcpServices = previous;
+      throw Error("未能保存，请检查本机存储");
+    }
+    changeToolKey(
+      service.id,
+      !item || auth.type === "none"
+        ? ""
+        : auth.type === "bearer"
+          ? auth.token.trim()
+          : auth,
+    );
+    close();
+    return "";
+  }
+
   return (
     <form
       className="networkTools"
+      onChange={() => say("")}
       onSubmit={(e) => {
         e.preventDefault();
         void run(async () => {
           if (!name.trim()) throw Error("请填写服务名称");
-          const item = {
+          const address = endpoint(url);
+          authHeaders(auth);
+          return commit({
             id: service.id,
             name: name.trim(),
-            url: endpoint(url),
-          };
-          db.mcpServices = [
-            ...db.mcpServices.filter((s) => s.id !== item.id),
-            item,
-          ];
-          await storeKey(item.id, secret);
-          close();
-          return "";
+            url: address,
+            auth: auth.type,
+          });
         });
       }}
     >
       <button type="button" data-swipe-back onClick={close}>
         返回
       </button>
-      <h4>Streamable HTTP</h4>
-      <label>
-        服务名称
-        <input value={name} onChange={(e) => rename(e.target.value)} />
-      </label>
-      {fields}
-      <div className="row">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void run((signal) => inspect(url, secret, signal))}
-        >
-          测试连接
-        </button>
-        <button disabled={busy}>保存</button>
-        {service.url && (
+      <fieldset disabled={busy}>
+        <label>
+          服务名称
+          <input value={name} onChange={(e) => rename(e.target.value)} />
+        </label>
+        <label>
+          服务地址
+          <input
+            type="url"
+            value={url}
+            autoComplete="off"
+            placeholder="https://…/mcp"
+            onChange={(e) => {
+              change(e.target.value);
+              setAuth(emptyAuth(auth.type));
+            }}
+          />
+        </label>
+        <AuthFields
+          auth={auth}
+          set={(value) => {
+            say("");
+            setAuth(value);
+          }}
+        />
+        <div className="row">
           <button
             type="button"
-            disabled={busy}
-            onClick={() => {
-              if (!confirm("移除该 MCP 服务？")) return;
-              void run(async () => {
-                db.mcpServices = db.mcpServices.filter(
-                  (s) => s.id !== service.id,
-                );
-                await storeKey(service.id, "");
-                close();
-                return "";
-              });
-            }}
+            onClick={() => void run((signal) => inspect(url, auth, signal))}
           >
-            移除
+            测试连接
           </button>
-        )}
-      </div>
+          <button>保存</button>
+          {service.url && (
+            <button
+              type="button"
+              onClick={() => {
+                if (confirm("移除该 MCP 服务？")) void run(() => commit());
+              }}
+            >
+              移除
+            </button>
+          )}
+        </div>
+      </fieldset>
       <small role="status">{busy ? "处理中…" : status}</small>
     </form>
   );

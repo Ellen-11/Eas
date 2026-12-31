@@ -1,3 +1,4 @@
+import type { McpService } from "./mcpAuth";
 import { wavInput, type VoiceClip } from "./voiceClip";
 import { coupleInstructions, coupleSnapshot, type CoupleTool, type Snapshot } from "./coupleTools";
 import { layer } from "./contextCache";
@@ -107,7 +108,7 @@ type Post = {
 };
 const initial = {
   searchUrl: "",
-  mcpServices: [] as { id: string; name: string; url: string }[],
+  mcpServices: [] as McpService[],
   reactions: reactionLibrary(),
   kaomoji: kaomojiLibrary(),
   meter: newMeter(),

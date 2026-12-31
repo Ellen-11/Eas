@@ -1,3 +1,4 @@
+import type { McpAuth } from "./mcpAuth";
 import { useSyncExternalStore } from "react";
 import { db, key, setKey, warn } from "./store";
 import { vault, type Credentials } from "./routing";
@@ -37,12 +38,13 @@ if (native)
     } else if (data.startsWith("credentials:")) restored?.(data.slice(12));
   });
 
-const toolKeys = new Map<string, {url: string; secret: string}>();
+type ToolSecret = string | McpAuth;
+const toolKeys = new Map<string, {url: string; secret: ToolSecret}>();
 export function readToolKey(id: string) {
   const entry = toolKeys.get(id);
   return entry && entry.url === toolUrl(id) ? entry.secret : "";
 }
-export function changeToolKey(id: string, secret: string) {
+export function changeToolKey(id: string, secret: ToolSecret) {
   const url = toolUrl(id);
   if (url && secret) toolKeys.set(id, {url, secret});
   else toolKeys.delete(id);
@@ -54,6 +56,7 @@ function toolUrl(id: string) {
 
 type Stored = {
   tools?: [string, string, string][];
+  mcp?: [string, string, McpAuth][];
   sites?: [string, string, Credentials][];
   gateway?: [string, string];
 };
@@ -74,6 +77,10 @@ export async function restoreKeys() {
     for (const [id, url, secret] of saved.tools ?? []) {
       if (url && toolUrl(id) === url) toolKeys.set(id, {url, secret});
     }
+    for (const [id, url, auth] of saved.mcp ?? []) {
+      if (id !== "search" && url && toolUrl(id) === url)
+        toolKeys.set(id, {url, secret: auth});
+    }
     if (db.mind.gateway && saved.gateway?.[0] === db.endpoint)
       setKey(saved.gateway[1]);
   } catch {
@@ -88,7 +95,11 @@ export function persistKeys() {
     if (credentials) saved.sites!.push([site.id, site.url, credentials]);
   }
   for (const [id, {url, secret}] of toolKeys) {
-    if (url === toolUrl(id) && secret) (saved.tools ??= []).push([id, url, secret]);
+    if (url !== toolUrl(id) || !secret) continue;
+    // Keep legacy Bearer strings readable on rollback. Never interpret a
+    // structured credential as a Bearer token in an older client.
+    if (typeof secret === "string") (saved.tools ??= []).push([id, url, secret]);
+    else (saved.mcp ??= []).push([id, url, secret]);
   }
   if (key && db.mind.gateway) saved.gateway = [db.endpoint, key];
   native("store", { value: JSON.stringify(saved) });

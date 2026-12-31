@@ -2,7 +2,15 @@
 
 适用于 GitHub 的 ESE v1.1.1（`app.ese.chat`，版本号 3）。保留原应用标识、WebView 地址 `https://appassets.androidplatform.net/ESE.html` 和 IndexedDB 的 `keyval-store/keyval/tide-duet`。不要卸载旧版，也不要清除应用数据。
 
-## 首次发布
+## 公开下载渠道
+
+当前 `android-download` 分支根目录的 `ESE.apk` 是独立版（`app.ese.chat.standalone`），原版 1.1.1 保存在 `legacy/ESE-1.1.1.apk`。两个包不能相互覆盖。独立版使用单独的应用标识、组件命名空间和签名，证书 SHA-256 为 `4b94027b42a31d7c56eee79b783c10b241fff6055f4c8f0a4f1daaf5f112ded8`。
+
+独立版从 `update.json` 验证并读取签名的 `payload`。保留顶层原版 1.1.1 的版本号、文件大小和校验值，避免向原版推送独立版。独立版的版本摘要单独放在 `standalone`。发布前核对签名、包名及摘要，并将 APK、网页文件和清单放在同一次提交中。
+
+以下构建流程针对原版。原版如需再次发布，应先分离两个渠道，避免覆盖独立版的文件。
+
+## 原版构建
 
 使用给 v1.1.1 签名的 RSA 私钥。证书 SHA-256 为 `4706f96447ed19da698de49107352029637d7e2ccb7f7ccc6454c072e6702bb7`。签名不符会停止构建。APK 里的公开证书无法代替私钥。请在有签名权限的本机或 CI 中使用密钥库，勿把密钥库和密码提交到仓库或发到聊天里。
 
@@ -14,11 +22,11 @@ npm run build
 python mobile/build.py apk
 ```
 
-在专用测试机验证升级，确认旧聊天、记忆、人设、美化、模型设置正常后，把 dist/channel 的内容合并到 Ellen-11/Eas 的 android-download 分支根目录。将 ESE.apk、web/5.html 和 update.json 放进同一个提交。若也使用 GitHub Releases 更新源，同步发布相同的 ESE.apk 和 update.json。构建命令本身不会上传文件。
+在专用测试机验证升级，确认旧聊天、记忆、人设、美化、模型设置正常。构建命令只生成本地 dist/channel 文件。
 
 ## 后续版本
 
-- 纯网页改动时，递增 mobile/release.json 里的 revision，更新 name 和 notes。ESE_CHANNEL 指向当前 android-download 分支的本地检出目录。执行 `npm run build` 和 `python mobile/build.py web`。保留原 APK，只发布新增 web 文件和更新清单。清单按原生版本选择安装包或网页。
+- 纯网页改动时，递增 mobile/release.json 里的 revision，更新 name 和 notes。ESE_CHANNEL 指向与当前包名和签名匹配的原版渠道目录。执行 `npm run build` 和 `python mobile/build.py web`。保留原 APK，只发布新增 web 文件和更新清单。清单按原生版本选择安装包或网页。
 - 改动 Java、权限或原生桥接协议时，同时递增 AndroidManifest.xml 中的 versionCode 并修改 versionName，递增 revision。运行首次发布的打包流程。所有历史原生版本和网页版本共用单调递增的 revision。
 - 网页更新需保持存档向后兼容。下载在私有目录完成，校验通过后下次冷启动试运行。30 秒内未收到界面就绪通知，或试运行中退出，下次加载恢复上一个可用页面。失败版本需要提高 revision 才能重新分发。回退页面不会回滚用户数据库。
 - 原生安装交给系统确认。下载失败、校验不通过、拒绝授权或取消安装均不卸载现有应用。系统已成功覆盖安装后的原生故障，需要发布更高版本修复。

@@ -13,7 +13,7 @@
   margin: 16px 0;
   font-size: 14px;
 }
-.stationery .modal .networkTools input {
+.stationery .modal .networkTools :is(input, select) {
   display: block;
   width: 100%;
   min-height: 44px;
@@ -56,4 +56,21 @@
 }
 .networkTools p {
   font-size: 14px;
+}
+.networkTools fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.networkTools .mcpHeader {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 16px 0;
+}
+.networkTools .mcpHeader label {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
 }
