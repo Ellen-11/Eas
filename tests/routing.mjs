@@ -79,7 +79,7 @@ handler = (url, h, body) => {
   if (url.includes("a.example")) return new Response("", { status: 503 });
   assert.equal(h.get("x-api-key"), "k3");
   assert.equal(body.system, "s");
-  assert.equal(body.messages[0].content, "u");
+  assert.match(body.messages[0].content, /^u\n\n\[当前时间：[^\n]+\]$/);
   return Response.json({ content: [{ type: "text", text: "备用" }] });
 };
 assert.deepEqual(await ask(), { text: "备用" });

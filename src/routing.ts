@@ -1,3 +1,5 @@
+import { planMcp, mcpSchemas, type McpTurn } from "./mcpTools.ts";
+import { localTimeSuffix, messageClock } from "./chatTime.ts";
 import { RequestIssue, startRequest, type RequestTrace } from "./requestLog.ts";
 import {
   coupleSchemas,
@@ -75,6 +77,7 @@ export type Turn = {
   summary?: string;
   dynamic?: string;
   coupleTools?: boolean;
+  mcp?: McpTurn;
 };
 export const blank = (): Credentials => ({ keys: [], headers: {} });
 export const today = (now = Date.now()) =>
@@ -167,7 +170,8 @@ export function baseUrl(raw: string) {
     throw Error("仅支持 HTTPS 或本机地址");
   return url.href
     .replace(/\/+$/, "")
-    .replace(/\/(chat\/completions|messages)$/, "");
+    .replace(/\/(chat\/completions|messages)$/, "")
+    .replace(/(\/v\d+(?:beta\d*)?)\/models$/, "$1");
 }
 export function validateSite(site: Site, requireModel = true) {
   if (!site.name.trim()) throw Error("请填写站点名称");
@@ -181,7 +185,7 @@ export function validateSite(site: Site, requireModel = true) {
 }
 function headers(proto: Protocol, key: string, extra: Record<string, string>) {
   const h = new Headers(extra);
-  h.set("Content-Type", "application/json");
+  if (!h.has("Accept")) h.set("Accept", "application/json");
   if (proto === "anthropic") h.set("anthropic-version", "2023-06-01");
   if (key)
     h.set(
@@ -266,12 +270,13 @@ class Failure extends RequestIssue {
 }
 function failure(e: unknown) {
   if (e instanceof Failure) return e;
-  return new Failure(
-    0,
-    e instanceof Error && e.name === "TimeoutError"
-      ? "请求超时"
-      : "连接失败，请检查网络或跨域设置",
-  );
+  if (e instanceof Error && e.name === "TimeoutError")
+    return new Failure(0, "请求超时");
+  if (typeof navigator !== "undefined" && navigator.onLine === false)
+    return new Failure(0, "设备离线");
+  if (typeof window !== "undefined" && window.self !== window.top)
+    return new Failure(0, "未收到可读取的响应。内嵌预览可能限制联网，请下载 HTML 后用浏览器打开");
+  return new Failure(0, "未收到可读取的响应，请检查网络、证书、重定向或跨域权限");
 }
 async function request(
   site: Site,
@@ -284,10 +289,16 @@ async function request(
   body?: object,
 ) {
   try {
+    if (/[^\x20-\x7e]/.test(key))
+      throw new Failure(0, "密钥含换行或非英文字符，请检查粘贴内容");
+    const fields = headers(site.protocol, key, cred.headers);
+    // GET /models has no body. Requiring Content-Type on the preflight
+    // breaks providers that only allow the authentication header.
+    if (body) fields.set("Content-Type", "application/json");
     const res = await fetch(baseUrl(site.url) + path, {
       method: body ? "POST" : "GET",
       body: body ? JSON.stringify(body) : undefined,
-      headers: headers(site.protocol, key, cred.headers),
+      headers: fields,
       signal: AbortSignal.any([signal, AbortSignal.timeout(seconds * 1000)]),
       redirect: "error",
       credentials: "omit",
@@ -315,11 +326,20 @@ async function request(
                 ? " · 请检查接口路径和模型"
                 : ""),
       );
-    return await res.json();
+    const text = await res.text();
+    try {
+      return JSON.parse(text);
+    } catch {
+      const web = /^\s*</.test(text) || res.headers.get("content-type")?.includes("text/html");
+      throw new Failure(res.status, "HTTP " + res.status + (web
+        ? " · 接口返回了网页，请检查 API 地址是否为服务商的接口地址"
+        : " · 接口未返回有效 JSON，请检查 API 地址和协议"));
+    }
   } catch (e) {
-    log.fail(e, signal);
+    const problem = failure(e);
+    log.fail(problem, signal);
     signal.throwIfAborted();
-    throw failure(e);
+    throw problem;
   }
 }
 export async function listModels(
@@ -369,12 +389,15 @@ export async function listModels(
   return [...ids];
 }
 // Conservative input estimate, leaving room for output. Keep system text and latest user turn intact.
-function fit(rows: Turn[], site: Site, pool: Pool) {
+function fit(rows: Turn[], site: Site, pool: Pool, task?: Task, shareLocalTime = () => true) {
   const system = rows.filter((r) => r.role === "system");
   const rest = rows.filter((r) => r.role !== "system");
   const prefix = {
+    clockEnabled: rest.at(-1)?.role === "user" && task && ["chat", "care", "voice", "vision"].includes(task)
+      ? shareLocalTime : undefined,
     system: system.map((r) => r.content).join("\n"),
     allowCouple: !!system[0]?.coupleTools,
+    mcp: system[0]?.mcp,
     coupleTools: !!system[0]?.coupleTools,
     cachePrefix: system.length === 1 && !!system[0].cachePrefix,
     summary: system.length === 1 ? (system[0].summary ?? "") : "",
@@ -389,8 +412,14 @@ function fit(rows: Turn[], site: Site, pool: Pool) {
     (r.image ? 1024 : 0);
   let room =
     site.window -
+    (prefix.clockEnabled?.() ? Math.ceil(new TextEncoder().encode(localTimeSuffix()).length / 2) : 0) -
     (pool.tokens || Math.min(1024, Math.floor(site.window / 4))) -
     system.reduce((s, r) => s + cost(r), 0);
+  if (prefix.mcp && rest.length) {
+    const overhead = Math.ceil(JSON.stringify(prefix.mcp.definitions).length / 2);
+    if (room - overhead >= cost(rest.at(-1)!)) room -= overhead;
+    else prefix.mcp = undefined;
+  }
   if (prefix.coupleTools && rest.length) {
     const overhead = Math.ceil(
       JSON.stringify(coupleSchemas(site.protocol)).length / 2,
@@ -475,8 +504,8 @@ async function invoke(
     else if (site.protocol !== "gemini")
       rest[last] = { ...rest[last], content: dynamic + current };
   }
-  let path = "/chat/completions",
-    body: object;
+  let path = "/chat/completions";
+  let body;
   const opts = {
     ...(pool.temperature === null ? {} : { temperature: pool.temperature }),
     ...(pool.topP === null ? {} : { top_p: pool.topP }),
@@ -584,9 +613,16 @@ async function invoke(
     };
   }
   const native = input.coupleTools && !withoutTools;
-  if (native) Object.assign(body, { tools: coupleSchemas(site.protocol) });
-  const trace = report
-    ? await beginReceipt(body, {
+  const lastMessage = "contents" in body ? body.contents.at(-1) : body.messages.at(-1);
+  const stamp = input.clockEnabled?.() && lastMessage ? messageClock(lastMessage) : undefined;
+  let suffix = stamp ? localTimeSuffix() : "";
+  stamp?.(suffix);
+  const mcp = withoutTools || input.mcp?.used ? undefined : input.mcp;
+  const local = native ? coupleSchemas(site.protocol) : [];
+  const tools = mcp ? mcpSchemas(mcp, site.protocol, local) : local;
+  if (tools.length) Object.assign(body, { tools });
+  const receipt = (payload: object) => report
+    ? beginReceipt(payload, {
         strategy,
         mode,
         protocol: site.protocol,
@@ -595,16 +631,42 @@ async function invoke(
         fixed,
         summary,
         history,
-        current,
+        current: current + suffix,
         dynamic,
       })
     : undefined;
+  let trace = await receipt(body);
   signal.throwIfAborted();
   let json;
-  const log = startRequest("模型", (role ? tasks[role] : "测试连接") + " · " + site.protocol, "POST");
+  const label = (role ? tasks[role] : "测试连接") + " · " + site.protocol;
+  let log = startRequest("模型", label, "POST");
   try {
     json = await request(site, cred, key, path, signal, pool.timeout, log, body);
     signal.throwIfAborted();
+    if (mcp && tools.length > local.length) {
+      const execute = planMcp(mcp, site.protocol, body, json, signal);
+      if (execute) {
+        log.ok();
+        if (trace && report) {
+          trace.ms = Date.now() - trace.start;
+          report(site, model, json, trace);
+        }
+        trace = undefined;
+        json = undefined;
+        const follow = await execute();
+        signal.throwIfAborted();
+        if (stamp) {
+          // The user can turn time sharing off while a tool is running.
+          suffix = input.clockEnabled?.() ? localTimeSuffix() : "";
+          stamp(suffix);
+        }
+        trace = await receipt({ MCP: "已省略工具参数和结果" });
+        log = startRequest("模型", label + " · MCP 回复", "POST");
+        signal.throwIfAborted();
+        json = await request(site, cred, key, path, signal, pool.timeout, log, follow);
+        signal.throwIfAborted();
+      }
+    }
     let result =
       site.protocol === "gemini"
         ? json.candidates?.[0]?.content?.parts
@@ -643,6 +705,7 @@ async function invoke(
     log.fail(err, signal);
     const problem = failure(err);
     if (trace) trace.status = signal.aborted ? "已取消" : problem.message;
+    if (input.mcp?.used) throw err;
     if (
       !signal.aborted &&
       blocks.length &&
@@ -662,7 +725,7 @@ async function invoke(
         withoutTools,
       );
     // Some compatible APIs reject function definitions. Keep the JSON path.
-    if (!signal.aborted && native && [400, 422].includes(problem.code))
+    if (!signal.aborted && tools.length && [400, 422].includes(problem.code))
       return invoke(
         site,
         model,
@@ -733,6 +796,7 @@ export async function route(
   persist: () => void | Promise<boolean>,
   signal = new AbortController().signal,
   report?: Report,
+  shareLocalTime = () => true,
 ) {
   if (rows.some((r) => r.image) && role !== "vision")
     throw Error("图片只能发送给已分配的识图模型");
@@ -786,7 +850,7 @@ export async function route(
       // the daily quota or put this lane on cooldown for a shorter request.
       let input: ReturnType<typeof fit>;
       try {
-        input = fit(rows, site, pool);
+        input = fit(rows, site, pool, role, shareLocalTime);
       } catch (err) {
         reason = site.name + " · " + failure(err).message;
         continue;
@@ -831,6 +895,12 @@ export async function route(
           } catch (e) {
             signal.throwIfAborted();
             last = failure(e);
+            // Never rotate the key or model and replay a tool that may have run.
+            if (input.mcp?.used) {
+              count.failed++;
+              count.last = "MCP 调用后未收到模型回复，请先检查请求日志";
+              throw Error(count.last);
+            }
             if (![401, 402, 403, 429].includes(last.code)) break;
           }
         }

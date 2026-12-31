@@ -10,6 +10,7 @@ export type McpService = {
   name: string;
   url: string;
   auth?: McpAuth["type"];
+  enabled?: boolean;
 };
 
 export function emptyAuth(type: McpAuth["type"]): McpAuth {

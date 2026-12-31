@@ -11,7 +11,7 @@ import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLException;
 import org.json.JSONObject;
 
-/** HTTPS transport for the three Streamable HTTP discovery requests only. */
+/** HTTPS transport for Streamable HTTP tool discovery and invocation. */
 final class McpTransport {
     private static final int LIMIT = 2 * 1024 * 1024;
     private static final Pattern RESERVED = Pattern.compile(
@@ -21,24 +21,26 @@ final class McpTransport {
     // A cancelled SSE read can still be unwinding when the next step starts.
     private final ExecutorService io = Executors.newFixedThreadPool(2);
     private final Consumer<String> send;
-    private Call current;
+    private final Map<Integer, Call> calls = new ConcurrentHashMap<>();
 
     McpTransport(Consumer<String> send) { this.send = send; }
 
-    // Called only on the WebView thread. Discovery sends one request at a time.
+    // Called only on the WebView thread. Different enabled services can connect concurrently.
     void start(JSONObject message) throws Exception {
-        if (current != null) current.cancel();
-        current = new Call(message.getInt("id"), message);
-        io.execute(current);
+        Call call = new Call(message.getInt("id"), message);
+        Call previous = calls.put(call.id, call);
+        if (previous != null) previous.cancel();
+        io.execute(call);
     }
 
     void cancel(int id) {
-        if (current != null && current.id == id) current.cancel();
+        Call call = calls.get(id);
+        if (call != null) call.cancel();
     }
 
     void close() {
-        if (current != null) current.cancel();
-        current = null;
+        for (Call call : calls.values()) call.cancel();
+        calls.clear();
         io.shutdownNow();
     }
 
@@ -79,6 +81,7 @@ final class McpTransport {
             catch (IOException e) { emit("error:network"); }
             catch (Exception e) { emit("error:invalid"); }
             finally {
+                calls.remove(id, this);
                 request = null;
                 active = null;
             }
@@ -92,8 +95,14 @@ final class McpTransport {
             JSONObject rpc = request.getJSONObject("rpc");
             String method = rpc.getString("method");
             boolean notification = "notifications/initialized".equals(method);
+            boolean invoke = "tools/call".equals(method);
+            if (invoke) {
+                JSONObject params = rpc.getJSONObject("params");
+                if (params.getString("name").trim().isEmpty() || params.optJSONObject("arguments") == null)
+                    throw new IllegalArgumentException();
+            }
             if (!"2.0".equals(rpc.getString("jsonrpc")) ||
-                !(notification || "initialize".equals(method) || "tools/list".equals(method)))
+                !(notification || invoke || "initialize".equals(method) || "tools/list".equals(method)))
                 throw new IllegalArgumentException();
             byte[] body = rpc.toString().getBytes(StandardCharsets.UTF_8);
             JSONObject headers = request.getJSONObject("headers");

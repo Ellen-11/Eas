@@ -54,7 +54,8 @@ with sync_playwright() as w:
  expect(p.get_by_label('手账正文')).to_have_value("收到第2轮")
  a("保存这篇");a('关闭')
  settings(True);send('跨平台第一句');send('接着第二句');check_reply(3)
- assert req[-1][1]['messages']==[{'role':'user','content':'跨平台第一句\n接着第二句'}],req[-1]
+ assert len(req[-1][1]['messages'])==1 and req[-1][1]['messages'][0]['role']=='user'
+ assert req[-1][1]['messages'][0]['content'].startswith('跨平台第一句\n接着第二句\n\n[当前时间：')
  assert req[-1][0]=='https://mock.test/v1/chat/completions' and req[-1][2]=='Bearer fake'
  p.reload();a("打开侧边栏");a("更多");p.locator('.menu',has_text='API 与模型设置').click()
  expect(p.locator('.modBody')).to_contain_text("当前仍使用旧版网关")

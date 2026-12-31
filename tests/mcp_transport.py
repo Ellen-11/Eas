@@ -1,4 +1,4 @@
-"""Local HTTPS discovery through the actual Java client and WebMessage bridge.
+"""Local HTTPS discovery and invocation through the actual Java client and WebMessage bridge.
 Run Vite on ESE_DEV_URL and set ESE_ANDROID_JSON_JAR to the Android org.json
 JVM port (com.vaadin.external.google:android-json:0.0.20131108.vaadin1).
 """
@@ -55,9 +55,13 @@ class MCP(BaseHTTPRequestHandler):
                 time.sleep(10)
             else:
                 self.wfile.write(init)
+        elif method == 'tools/call':
+            assert req['params']=={'name':'列出文件','arguments':{'folder':'test'}}
+            self.wfile.write(json.dumps(dict(id=req['id'],jsonrpc='2.0',
+                result=dict(content=[dict(type='text',text='fixture.txt')]))).encode())
         else:
             self.wfile.write(b': ping\r\n\r\n')
-            result = json.dumps({'id':2,'jsonrpc':'2.0','result':{'tools':[{'name':'列出文件'}]}},ensure_ascii=False)
+            result = json.dumps({'id':2,'jsonrpc':'2.0','result':{'tools':[{'name':'列出文件','annotations':{'readOnlyHint':True}}]}},ensure_ascii=False)
             self.wfile.write(('data: '+result+'\r\n\r\n').encode())
             self.wfile.flush()
             time.sleep(3)  # A real event stream can stay open after the response.
@@ -191,6 +195,63 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as w:
         p.get_by_label('请求头值').fill('test-auth')
         check('列出文件')
         print('Cancellation, reconnect, custom header and persistent init SSE passed')
+        address.fill(url+'/mcp')
+        p.get_by_label('请求头名称').fill('X-API-Key')
+        p.get_by_label('请求头值').fill('test-auth')
+        p.get_by_label('服务名称').fill('文件')
+        tap('保存')
+        switch=p.get_by_role('switch',name='文件')
+        expect(switch).to_have_attribute('aria-checked','false')
+        def chat(enabled):
+            seen.clear()
+            p.evaluate(r"""async enabled=>{
+              // Use the same Vite module instances, including hot-reload timestamps.
+              const appModule=path=>import(performance.getEntriesByType('resource')
+                .find(r=>new URL(r.name).pathname==='/src/'+path).name)
+              const {answer,db}=await appModule('store.ts')
+              const {migratePool}=await appModule('routing.ts')
+              const {prepareMcp}=await appModule('NetworkTools.tsx')
+              db.endpoint='https://model.invalid/v1'
+              db.pool=migratePool(db.endpoint,'fixture',false)
+              db.mind.gateway=false
+              db.people[0].messages=[{me:true,text:'查文件',t:Date.now()}]
+              const orig=window.fetch
+              window.verdict=null
+              window.fetch=async (url,opts)=>{
+                if(!String(url).startsWith(db.endpoint))return orig(url,opts)
+                const body=JSON.parse(opts.body)
+                if(/test-auth|test-session|127\.0\.0\.1/.test(opts.body))
+                  return Response.error()
+                const last=body.messages.at(-1)
+                const done=last.role==='tool'
+                if(!done && !!body.tools!==enabled)return Response.error()
+                const message=done||!enabled
+                    ? {content:JSON.stringify({lines:[done ? last.content : 'off']})}
+                    : {role:'assistant',tool_calls:[{id:'call1',type:'function',
+                       function:{name:body.tools[0].function.name,arguments:'{"folder":"test"}'}}]}
+                return Response.json({choices:[{message}]})
+              }
+              answer(db.people[0],false,new AbortController().signal,'',false,prepareMcp)
+                .then(x=>window.verdict=x.lines[0],e=>window.verdict=String(e))
+                .finally(()=>window.fetch=orig)
+            }""",enabled)
+            end=time.monotonic()+12
+            while time.monotonic()<end:
+                while not received.empty():
+                    p.evaluate('data=>fromNative(data)',received.get())
+                result=p.evaluate('window.verdict')
+                if result:break
+                p.wait_for_timeout(25)
+            assert result==('fixture.txt' if enabled else 'off'),(result,seen,errors)
+            assert seen==(['initialize','notifications/initialized','tools/list','tools/call'] if enabled else []),seen
+        chat(False)
+        switch.click()
+        expect(switch).to_be_enabled()
+        chat(True)
+        switch.click()
+        expect(switch).to_be_enabled()
+        chat(False)
+        print('Chat, switch gating, read-only execution and native tool results passed')
         tap('关闭')
         tap('打开侧边栏')
         tap('设置')

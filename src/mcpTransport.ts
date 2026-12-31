@@ -1,8 +1,8 @@
 import { RequestIssue } from "./requestLog";
 
-export type DiscoveryRequest = {
+export type McpRequest = {
   jsonrpc: "2.0";
-  method: "initialize" | "notifications/initialized" | "tools/list";
+  method: "initialize" | "notifications/initialized" | "tools/list" | "tools/call";
   id?: number;
   params?: object;
 };
@@ -11,7 +11,7 @@ type Call = {
   id: number;
   url: string;
   headers: Record<string, string>;
-  rpc: DiscoveryRequest;
+  rpc: McpRequest;
 };
 type Bridge = (message: Call | { id: number }) => void;
 
@@ -39,7 +39,7 @@ export function nativeMcpPost(
   send: Bridge,
   url: string,
   headers: Record<string, string>,
-  rpc: DiscoveryRequest,
+  rpc: McpRequest,
   signal: AbortSignal,
 ) {
   const id = ++serial;

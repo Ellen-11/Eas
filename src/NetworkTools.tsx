@@ -1,4 +1,5 @@
-import { nativeMcpPost, type DiscoveryRequest } from "./mcpTransport";
+import { mcpTurn, type McpBinding, type McpTool } from "./mcpTools";
+import { nativeMcpPost, type McpRequest } from "./mcpTransport";
 import { SecretField } from "./SecretField";
 import {
   startRequest,
@@ -7,7 +8,7 @@ import {
   httpReason,
 } from "./requestLog";
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Minus, Plus, Search } from "lucide-react";
+import { Minus, Plus, Search } from "lucide-react";
 import { db, save } from "./store";
 import { uid } from "./routing";
 import release from "../mobile/release.json";
@@ -42,7 +43,7 @@ function endpoint(raw: string) {
 async function post(
   url: string,
   headers: Record<string, string>,
-  data: DiscoveryRequest | { query: string },
+  data: McpRequest | { query: string },
   signal: AbortSignal,
   log: RequestTrace,
 ) {
@@ -312,7 +313,7 @@ async function rpcResult(response: Response, id: number) {
   }
 }
 
-async function inspect(url: string, auth: McpAuth, signal: AbortSignal) {
+async function connectMcp(url: string, auth: McpAuth, signal: AbortSignal) {
   let headers: Record<string, string>;
   try {
     endpoint(url);
@@ -325,9 +326,10 @@ async function inspect(url: string, auth: McpAuth, signal: AbortSignal) {
     throw error;
   }
   async function call(
-    method: DiscoveryRequest["method"],
+    method: McpRequest["method"],
     id?: number,
     params?: object,
+    requestSignal = signal,
   ) {
     const log = startRequest("MCP", method, "POST");
     try {
@@ -335,7 +337,7 @@ async function inspect(url: string, auth: McpAuth, signal: AbortSignal) {
         url,
         headers,
         { jsonrpc: "2.0", method, id, params },
-        signal,
+        requestSignal,
         log,
       );
       if (response.headers.get("content-type")?.includes("text/html")) {
@@ -354,10 +356,12 @@ async function inspect(url: string, auth: McpAuth, signal: AbortSignal) {
       }
       if (method === "tools/list" && !Array.isArray(result.tools))
         throw new RequestIssue("未能读取工具列表");
+      if (method === "tools/call" && result.isError)
+        throw new RequestIssue("MCP 工具执行失败");
       log.ok();
       return result;
     } catch (error) {
-      log.fail(error, signal);
+      log.fail(error, requestSignal);
       throw error;
     }
   }
@@ -367,27 +371,141 @@ async function inspect(url: string, auth: McpAuth, signal: AbortSignal) {
     clientInfo: { name: "ESE", version: release.name },
   });
   await call("notifications/initialized");
-  if (!init.capabilities?.tools) return "连接成功";
-  const result = await call("tools/list", 2);
+  if (!init.capabilities?.tools) return;
+  let id = 1;
+  const tools: McpTool[] = [];
+  const cursors = new Set<string>();
+  let cursor: string | undefined;
+  do {
+    const page = await call("tools/list", ++id, cursor ? { cursor } : undefined);
+    for (const tool of page.tools) {
+      if (typeof tool?.name === "string" && tool.name.trim()) tools.push(tool);
+    }
+    cursor = page.nextCursor;
+    if (!cursor || typeof cursor !== "string" || cursors.has(cursor)) break;
+    cursors.add(cursor);
+  } while (cursors.size < 20);
+  return {
+    tools,
+    async invoke(name: string, args: object, signal: AbortSignal) {
+      const result = await call(
+        "tools/call",
+        ++id,
+        { name, arguments: args },
+        signal,
+      );
+      const text = result.content
+        ?.filter((c: any) => c.type === "text")
+        .map((c: any) => c.text)
+        .join("\n");
+      return (
+        text || JSON.stringify(result.structuredContent ?? "已执行，无文本结果")
+      );
+    },
+  };
+}
+
+async function inspect(url: string, auth: McpAuth, signal: AbortSignal) {
+  const session = await connectMcp(url, auth, signal);
+  if (!session) return "连接成功";
   return (
-    "连接成功 · " +
-    (result.tools.map((t: { name: string }) => t.name).join("、") || "暂无工具")
+    "连接成功 · " + (session.tools.map((t) => t.name).join("、") || "暂无工具")
   );
+}
+
+// Replacing a service invalidates in-flight discovery and pending tool calls.
+const lifetimes = new WeakMap<McpService, AbortController>();
+function stopService(service: McpService) {
+  lifetimes.get(service)?.abort();
+  lifetimes.delete(service);
+}
+
+export async function prepareMcp(signal: AbortSignal) {
+  const services = db.mcpServices.filter((s) => s.enabled === true);
+  const lists = await Promise.all(
+    services.map(async (service): Promise<McpBinding[]> => {
+      const lifetime = lifetimes.get(service) ?? new AbortController();
+      lifetimes.set(service, lifetime);
+      const active = () =>
+        !lifetime.signal.aborted &&
+        db.mcpServices.includes(service) &&
+        service.enabled === true &&
+        !signal.aborted;
+      const deadline = (s: AbortSignal) =>
+        AbortSignal.any([lifetime.signal, s, AbortSignal.timeout(20000)]);
+      try {
+        const session = await connectMcp(
+          service.url,
+          loadAuth(service),
+          deadline(signal),
+        );
+        if (!session || !active()) return [];
+        return session.tools.map((tool) => ({
+          service: service.name,
+          tool,
+          active,
+          execute: (args, request) =>
+            session.invoke(tool.name, args, deadline(request)),
+        }));
+      } catch {
+        // The MCP request has its own log. An unavailable service must not block chat.
+        return [];
+      }
+    }),
+  );
+  signal.throwIfAborted();
+  return mcpTurn(lists.flat());
 }
 
 export function McpPanel() {
   const [editing, pick] = useState<McpService>();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  async function toggle(service: McpService) {
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    stopService(service);
+    const next = { ...service, enabled: service.enabled !== true };
+    db.mcpServices = db.mcpServices.map((s) => (s === service ? next : s));
+    if (!(await save())) {
+      db.mcpServices = db.mcpServices.map((s) => (s === next ? service : s));
+      setError("开关未能保存，请检查本机存储");
+    }
+    setSaving(false);
+  }
   if (editing)
     return <ServiceEditor service={editing} close={() => pick(undefined)} />;
   return (
     <div className="networkTools">
       {db.mcpServices.map((s) => (
-        <button key={s.id} className="serviceRow" onClick={() => pick(s)}>
-          {s.name}
-          <ChevronRight size={18} />
-        </button>
+        <div key={s.id} className="mcpService">
+          <button
+            type="button"
+            className="serviceRow"
+            disabled={saving}
+            onClick={() => pick(s)}
+          >
+            {s.name}
+          </button>
+          <button
+            type="button"
+            role="switch"
+            className="mcpSwitch"
+            aria-label={s.name}
+            aria-checked={s.enabled === true}
+            disabled={saving}
+            onClick={() => void toggle(s)}
+          >
+            <span aria-hidden="true" />
+          </button>
+        </div>
       ))}
-      <button onClick={() => pick({ id: uid(), name: "", url: "" })}>
+      {error && <small role="alert">{error}</small>}
+      <button
+        disabled={saving}
+        onClick={() => pick({ id: uid(), name: "", url: "" })}
+      >
         <Plus size={18} />
         添加 MCP 服务
       </button>
@@ -515,9 +633,14 @@ function ServiceEditor({
   const { run, busy, status, say } = useRequest();
 
   async function commit(item?: McpService) {
+    stopService(service);
     const previous = db.mcpServices;
     const others = previous.filter((s) => s.id !== service.id);
-    db.mcpServices = item ? [...others, item] : others;
+    db.mcpServices = !item
+      ? others
+      : service.url
+        ? previous.map((s) => (s.id === service.id ? item : s))
+        : [...previous, item];
     if (!(await save())) {
       db.mcpServices = previous;
       throw new RequestIssue("未能保存，请检查本机存储");
@@ -545,7 +668,7 @@ function ServiceEditor({
           const address = endpoint(url);
           authHeaders(auth);
           return commit({
-            id: service.id,
+            ...service,
             name: name.trim(),
             url: address,
             auth: auth.type,

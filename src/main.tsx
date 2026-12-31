@@ -35,6 +35,7 @@ import { flushSync } from "react-dom";
 import {
   ArrowLeftRight,
   ArrowRight,
+  Clock,
   ScanLine,
   ThumbsUp,
   Grid3X3,
@@ -108,7 +109,7 @@ import { styles, isSwing, flags, customStyles, paperClass } from "./looks";
 import { UpdatePanel, restoreKeys, startUpdates } from "./updates";
 import { Studio } from "./studio";
 import { VoiceMessage, RecordingHint, useVoicePress } from "./VoiceMessage";
-import { SearchPanel, McpPanel } from "./NetworkTools";
+import { SearchPanel, McpPanel, prepareMcp } from "./NetworkTools";
 import { ChatTools } from "./ChatTools";
 import { Sidebar, useSidebar, dayTitle } from "./Sidebar";
 import { SignaturePage } from "./SignaturePage";
@@ -401,6 +402,7 @@ function App() {
         job.signal,
         music.nowPlaying(),
         voice,
+        prepareMcp,
       );
       const composeMs = Date.now() - composeStart;
       if (cancelled()) return;
@@ -1142,6 +1144,7 @@ function App() {
             {panel === "美化中心" && <Studio />}
             {panel === "联网搜索" && <SearchPanel />}
             {panel === "MCP 设置" && <McpPanel />}
+            {panel === "系统设置" && <SystemSettings />}
             {panel === "请求日志" && <RequestLogPanel />}
             {panel === "应用更新" && <UpdatePanel />}
             {panel === "API 与模型设置" && (
@@ -1165,6 +1168,31 @@ function App() {
       </div>
     );
   }
+}
+
+function SystemSettings() {
+  const [saving, setSaving] = state(false);
+  async function toggleTime() {
+    const previous = db.shareLocalTime;
+    setSaving(true);
+    db.shareLocalTime = !previous;
+    if (!(await save())) db.shareLocalTime = previous;
+    setSaving(false);
+  }
+  return (
+    <button
+      type="button"
+      className="scorePreference"
+      role="switch"
+      aria-checked={db.shareLocalTime}
+      disabled={saving}
+      onClick={toggleTime}
+    >
+      <Clock size={19} />
+      本机时间感知
+      <span aria-hidden="true" />
+    </button>
+  );
 }
 
 function ChatIdentity({ partner, card, signatures }: {

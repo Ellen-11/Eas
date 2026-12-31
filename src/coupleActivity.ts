@@ -63,7 +63,7 @@ async function decide(
           表达习惯: data.表达习惯,
           禁止话术: data.禁止话术,
           情绪: data.情绪,
-          时间: data.当地时间,
+          时间: db.shareLocalTime ? data.当地时间 : undefined,
           生活: data.生活,
           相关记忆: data.记忆.slice(0, 5),
           近期聊天: recent

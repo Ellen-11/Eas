@@ -59,8 +59,8 @@ with sync_playwright() as w:
     assert payloads[0]['system']==payloads[1]['system']
     assert payloads[0]['system'][0]['cache_control']=={'type':'ephemeral'}
     assert '当地时间' not in str(payloads[1]['system'])
-    assert '当地时间' in payloads[1]['messages'][-1]['content']
-    assert payloads[1]['messages'][-1]['content'].endswith('今天过得怎么样？')
+    assert '当地时间' not in payloads[1]['messages'][-1]['content']
+    assert '今天过得怎么样？\n\n[当前时间：' in payloads[1]['messages'][-1]['content']
     assert payloads[1]['messages'][-2]['content'][0]['text']=='测试回复1'
     monitor()
     expect(p.locator('.cacheDial')).to_have_text('92.5%')

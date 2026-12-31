@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mock } from "node:test";
+import { localTimeSuffix } from "../src/chatTime.ts";
+
 import { route, newPool, lane } from "../src/routing.ts";
 import { beginReceipt, previewFor, setPreview, diagnose } from "../src/requestArchive.ts";
 import { layer, layerStats, clearLayers } from "../src/contextCache.ts";
@@ -26,20 +29,23 @@ async function send(protocol,model,mode="usage",host="test.example"){
   await route(p,"chat",rows,()=>{},undefined,(site,id,json,receipt)=>logs.push(receipt));
   return responses.at(-1);
 }
+mock.timers.enable({apis:["Date"],now:Date.UTC(2026,11,31,14,4,46)});
+const stamped = "current" + localTimeSuffix();
 let wire=await send("openai","deepseek-chat");
-assert.deepEqual(wire.messages.slice(-2),[{role:"system",content:"live:"},{role:"user",content:"current"}]);
+assert.deepEqual(wire.messages.slice(-2),[{role:"system",content:"live:"},{role:"user",content:stamped}]);
 assert.equal(logs.at(-1).strategy,"DeepSeek");
 wire=await send("gemini","gemini-test");
-assert.deepEqual(wire.contents.at(-1).parts,[{text:"live:"},{text:"current"}]);
+assert.deepEqual(wire.contents.at(-1).parts,[{text:"live:"},{text:stamped}]);
 wire=await send("openai","vendor/gemini-test");
 assert.equal(logs.at(-1).strategy,"Gemini 兼容");
-assert.equal(wire.messages.at(-1).content,"live:current");
+assert.equal(wire.messages.at(-1).content,"live:"+stamped);
 wire=await send("openai","gpt","usage","codex-proxy-fwd");
 assert.equal(wire.messages.at(-2).role,"user");
 assert.ok(wire.messages.at(-2).content.includes('live:'));
 wire=await send("anthropic","claude","per_request");
 assert.ok(wire.system.includes("live:"));
-assert.equal(wire.messages.at(-1).content,'current');
+assert.equal(wire.messages.at(-1).content,stamped);
+mock.timers.reset();
 assert.ok(!JSON.stringify(responses).includes("cache_control"));
 wire=await send("anthropic","claude");
 assert.equal(wire.system.length,2);

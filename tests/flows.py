@@ -57,7 +57,8 @@ with sync_playwright() as w:
  # Unverified suggestions stay in live context, outside the stable prefix.
  assert '测试记忆' not in requests[-1]['messages'][0]['content']
  assert '测试记忆' in requests[-1]['messages'][-2]['content']
- assert requests[-1]['messages'][-1]=={'role':'user','content':'记得吗'}
+ assert requests[-1]['messages'][-1]['role']=='user'
+ assert requests[-1]['messages'][-1]['content'].startswith('记得吗\n\n[当前时间：')
  print('model calls',len(requests),requests[0]['model']);assert len(requests)==2 and requests[0]['model']=='deepseek-chat'
  p.reload()
  a('更多功能');c('情侣空间');assert p.locator('[type=date]').input_value()=='2025-10-30'

@@ -51,6 +51,7 @@ const settingGroups = [
   [
     "应用设置",
     [
+      ["系统设置", Settings],
       ["API 与模型设置", SlidersHorizontal],
       ["美化中心", Palette],
       ["请求日志", ListFilter],

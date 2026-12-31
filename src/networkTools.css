@@ -35,9 +35,53 @@
   display: block;
   margin-block: 8px;
 }
+.networkTools .mcpService {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 56px;
+}
 .networkTools .serviceRow {
-  width: 100%;
-  justify-content: space-between;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+}
+.networkTools .mcpSwitch {
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.mcpSwitch span {
+  display: block;
+  width: 40px;
+  height: 23px;
+  box-sizing: border-box;
+  border: 1px solid var(--accent);
+  border-radius: 16px;
+  padding: 3px;
+}
+.mcpSwitch span::before {
+  content: "";
+  display: block;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.mcpSwitch[aria-checked="true"] span {
+  background: var(--accent);
+}
+.mcpSwitch[aria-checked="true"] span::before {
+  transform: translateX(17px);
+  background: white;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mcpSwitch span, .mcpSwitch span::before {
+    transition: background-color 240ms ease, transform 240ms ease;
+  }
 }
 .networkTools .row {
   gap: 22px;
