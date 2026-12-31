@@ -660,8 +660,7 @@ article > .dolphin ~ .compose {
   background-color: var(--header);
   border-color: var(--linecolor);
 }
-.stationery .note,
-.stationery .post {
+.stationery .note {
   background: var(--pale);
 }
 .stationery .love {

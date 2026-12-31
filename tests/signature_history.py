@@ -11,7 +11,7 @@ with sync_playwright() as w:
     p.set_default_timeout(8000)
     p.set_default_navigation_timeout(60000)
     url = 'http://localhost:3117/signatures.html'
-    p.route(url, lambda r: r.fulfill(path='dist/ESE-Preview.html', content_type='text/html; charset=utf-8'))
+    p.route(url, lambda r: r.fulfill(path='ESE-Motion.html', content_type='text/html; charset=utf-8'))
     p.context.set_offline(True)
     p.goto(url)
     session = p.context.new_cdp_session(p)
@@ -54,14 +54,17 @@ with sync_playwright() as w:
     expect(sheet).to_have_count(0)
     expect(profile).to_contain_text('我的第二条签名')
     tap('返回',profile)
-    tap('角色资料')
+    expect(p.locator('.sideAccount small')).to_have_text('我的第二条签名')
+    tap('设置')
+    tap('角色中心')
+    p.locator('.profileEntry').get_by_text('角色资料',exact=True).tap()
     tap('添加个性签名',profile)
     expect(history).to_have_count(0)
     publish('旧签名')
     tap('返回',sheet)
     # Simulate a pre-history card without any timestamp.
     p.evaluate("""async () => {
-      const db=await new Promise(r=>{const a=indexedDB.open('ese-swing-demo');a.onsuccess=()=>r(a.result)})
+      const db=await new Promise(r=>{const a=indexedDB.open('keyval-store');a.onsuccess=()=>r(a.result)})
       await new Promise(r=>{const tx=db.transaction('keyval','readwrite'),s=tx.objectStore('keyval'),q=s.get('tide-duet');
         q.onsuccess=()=>{const d=q.result;delete d.cards[0].signatureAt;
           d.people[0].name='测试角色';s.put(d,'tide-duet')};tx.oncomplete=r})
@@ -94,7 +97,10 @@ with sync_playwright() as w:
     expect(top).to_have_text('第三条签名')
     shot('signed-chat')
     tap('打开侧边栏')
-    tap('角色资料')
+    expect(p.locator('.sideAccount small')).to_have_text('我的第二条签名')
+    tap('设置')
+    tap('角色中心')
+    p.locator('.profileEntry').get_by_text('角色资料',exact=True).tap()
     tap('编辑资料',profile)
     profile.get_by_label('个性签名').fill('新签名' * 20)
     tap('保存',profile)

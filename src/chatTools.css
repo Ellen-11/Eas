@@ -6,7 +6,7 @@
   padding: 0;
   width: 100%;
   max-width: 560px;
-  height: clamp(278px, 41dvh, 430px);
+  height: calc(145px + clamp(52px, 8dvh, 74px) + max(12px, env(safe-area-inset-bottom)));
   max-height: calc(var(--vh, 100dvh) - env(safe-area-inset-top) - 12px);
   overflow: hidden;
   border: 0;

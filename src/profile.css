@@ -40,8 +40,7 @@
   width: 100%;
   height: 100%;
 }
-.bannerImage,
-.feedCover .art {
+.bannerImage {
   position: absolute;
   inset: 0;
 }
@@ -262,36 +261,6 @@
 }
 .profileContent .pictureGrid {
   padding: 15px 0;
-}
-.feedCover {
-  isolation: isolate;
-  position: relative;
-  overflow: hidden;
-  background: #92b5db;
-}
-.feedCover .art {
-  z-index: -2;
-}
-.feedCover:before {
-  position: absolute;
-  inset: 0;
-  content: "";
-  background: linear-gradient(transparent, #0e204476);
-  z-index: -1;
-}
-.feedCover .spaceCoverPicker {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -1;
-  background: transparent;
-  border: 0;
-  touch-action: manipulation;
-}
-.feedCover strong {
-  min-width: 0;
-  font-size: 17px;
 }
 .zoom .art {
   width: min(96vw, 135dvh);

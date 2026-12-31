@@ -48,14 +48,12 @@ import {
   UserRound,
   Pencil,
   MessageCircleMore,
-  Star,
   Palette,
   Settings,
   Plus,
   Search,
   Phone,
   Headphones,
-  Heart,
   Music2,
   Image as Pic,
   Smile,
@@ -69,7 +67,6 @@ import {
   NotebookPen,
   Sun,
   Play,
-  MessageSquare,
   Camera,
   Trash2,
   PhoneOff,
@@ -88,7 +85,6 @@ import {
   init,
   answer,
   separateMemory,
-  composeFromRecords,
   gatewayQueue,
   imageQueue,
   stamp,
@@ -513,14 +509,14 @@ function App() {
       toast("无法读取图片");
     }
   }
-  function saveMemo(text: string, shared: boolean, source?: number) {
+  function saveMemo(text: string, source?: number) {
     if (!text.trim()) return;
-    if (!remember(db, { ...fact(text, "long_term", source), shared })) {
+    if (!remember(db, fact(text, "long_term", source))) {
       toast("这条记忆已经存在");
       return;
     }
     save();
-    toast(shared ? "已加入共同回忆" : "已加入长期记忆");
+    toast("已加入长期记忆");
   }
   function screenshot(start?: Message) {
     setShotStart(start);
@@ -1093,25 +1089,19 @@ function App() {
                   <ScanLine />
                   从这里截取他的视角
                 </button>
-                {[false, true].map((b) => (
-                  <button
-                    key={+b}
-                    className="menu"
-                    onClick={() => {
-                      saveMemo(
-                        (chosen.me ? db.me.name || "我" : p.name) +
-                          "：" +
-                          chosen.text,
-                        b,
-                        chosen.t,
-                      );
-                      open("");
-                    }}
-                  >
-                    {b ? <Heart /> : <Pin />}
-                    {b ? "加入共同回忆" : "记入长期记忆"}
-                  </button>
-                ))}
+                <button
+                  className="menu"
+                  onClick={() => {
+                    saveMemo(
+                      (chosen.me ? db.me.name || "我" : p.name) + "：" + chosen.text,
+                      chosen.t,
+                    );
+                    open("");
+                  }}
+                >
+                  <Pin />
+                  记入长期记忆
+                </button>
                 <button
                   className="menu"
                   onClick={() => {
@@ -1146,10 +1136,7 @@ function App() {
               />
             )}
             {panel === "情侣空间" && <CoupleSpace p={p} view={view} />}
-            {(panel === "长期记忆" || panel === "共同回忆") && (
-              <Memories p={p} shared={panel === "共同回忆"} add={saveMemo} />
-            )}
-            {panel === "QQ 空间" && <Feed view={view} />}
+            {panel === "长期记忆" && <Memories p={p} add={saveMemo} />}
           </section>
         </div>
       </div>
@@ -1244,16 +1231,18 @@ function Profile({
         />
       </label>
       {owner !== undefined && (
+        <label>
+          个性签名
+          <textarea
+            rows={2}
+            maxLength={80}
+            value={info.signature}
+            onChange={(e) => change({ ...info, signature: e.target.value })}
+          />
+        </label>
+      )}
+      {!me && owner !== undefined && (
         <>
-          <label>
-            个性签名
-            <textarea
-              rows={2}
-              maxLength={80}
-              value={info.signature}
-              onChange={(e) => change({ ...info, signature: e.target.value })}
-            />
-          </label>
           <label>
             性别
             <select
@@ -1276,7 +1265,7 @@ function Profile({
           </label>
         </>
       )}
-      {me && (
+      {me && owner === undefined && (
         <label>
           我的人设
           <textarea
@@ -1308,7 +1297,7 @@ function Profile({
           setProfile(db, role, {
             ...getProfile(db, role),
             name: q.name,
-            bio: me ? persona : q.bio,
+            ...(!me ? { bio: q.bio } : owner === undefined ? { bio: persona } : {}),
           });
           if (!me) p.last = Date.now();
           save();
@@ -1337,7 +1326,7 @@ function CoupleSpace({ p, view }: { p: Person; view: (image: string) => void }) 
   return (
     <div className="form spacePage sharedSpace">
       <CoupleBackdrop key={db.coupleCover} src={db.coupleCover}>
-        <SpaceCoverPicker couple />
+        <SpaceCoverPicker />
         <div className="pair">
           <Avatar owner={-1} plain size={74} />
           <Avatar owner={0} plain size={74} />
@@ -1356,24 +1345,14 @@ function CoupleSpace({ p, view }: { p: Person; view: (image: string) => void }) 
   );
 }
 
-function Memories({
-  p,
-  shared,
-  add,
-}: {
-  p: Person;
-  shared: boolean;
-  add: (s: string, b: boolean) => void;
-}) {
+function Memories({ p, add }: { p: Person; add: (text: string) => void }) {
   const [s, type] = state("");
-  const notes = p.notes
-    .filter((n) => n.shared === shared && active(n))
-    .reverse();
+  const notes = p.notes.filter((n) => active(n)).reverse();
   return (
     <div className="form">
       <div className="row">
         <input
-          placeholder={shared ? "写下我们的故事…" : "让对方记住…"}
+          placeholder="让对方记住…"
           value={s}
           onChange={(e) => type(e.target.value)}
         />
@@ -1381,7 +1360,7 @@ function Memories({
           className="primary"
           disabled={!s.trim()}
           onClick={() => {
-            add(s, shared);
+            add(s);
             type("");
           }}
         >
@@ -1419,8 +1398,7 @@ function profileCover(owner: number) {
   return cover?.startsWith("@") ? "" : cover;
 }
 
-function SpaceCoverPicker({ couple = false }: { couple?: boolean }) {
-  const field = couple ? "coupleCover" : "spaceCover";
+function SpaceCoverPicker() {
   const picker = useRef<HTMLInputElement>(null);
   const last = useRef(-Infinity);
   const [busy, setBusy] = state(false);
@@ -1429,7 +1407,7 @@ function SpaceCoverPicker({ couple = false }: { couple?: boolean }) {
       <button
         type="button"
         className="spaceCoverPicker"
-        aria-label={couple ? "更换情侣空间背景" : "更换我的空间背景"}
+        aria-label="更换情侣空间背景"
         title="双击更换空间背景"
         disabled={busy}
         onClick={(e) => {
@@ -1452,10 +1430,10 @@ function SpaceCoverPicker({ couple = false }: { couple?: boolean }) {
           setBusy(true);
           try {
             const image = await photo(file, 1800);
-            const previous = db[field];
-            db[field] = image;
+            const previous = db.coupleCover;
+            db.coupleCover = image;
             if (!(await save())) {
-              db[field] = previous;
+              db.coupleCover = previous;
               alert("空间背景未保存，请检查本机存储空间");
             }
           } catch {
@@ -1469,238 +1447,6 @@ function SpaceCoverPicker({ couple = false }: { couple?: boolean }) {
   );
 }
 
-function SpacePhotos({ posts, view }: {
-  posts: { img?: string; t: number }[];
-  view: (image: string) => void;
-}) {
-  const photos = posts.filter(post => post.img);
-  if (!photos.length) return <p>还没有照片</p>;
-  return (
-    <div className="spacePhotos">
-      {photos.map((post, index) => (
-        <button key={post.t} onClick={() => view(post.img!)}>
-          <img src={post.img} alt={`照片 ${index + 1}`} />
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function Feed({ view, owner }: { view: (s: string) => void; owner?: number }) {
-  const author = owner ?? -1,
-    person = ownerOf(author),
-    role = author >= 0;
-  const [tab, setTab] = state("动态");
-  const editor = useRef<HTMLTextAreaElement>(null);
-  const posts = db.posts.filter((m) => owner === undefined || m.id === owner);
-  const [s, type] = state(""),
-    [pic, image] = state(""),
-    [writing, setWriting] = state(false),
-    [problem, setProblem] = state(""),
-    [index, comment] = state(-1),
-    [text, write] = state("");
-  return (
-    <div className="form spacePage personalSpace">
-      <div className="cover feedCover">
-        <Art src={(!role && db.spaceCover) || profileCover(author)} />
-        {!role && <SpaceCoverPicker />}
-      </div>
-      <div className="spaceIdentity">
-        <Avatar owner={author} size={66} plain={owner !== undefined} />
-        <button className="writeStatus" onClick={() => {
-          setTab("动态");
-          requestAnimationFrame(() => editor.current?.focus());
-        }}><Plus size={16}/>写说说</button>
-        <div>
-          <strong>{person.name || (role ? "角色" : "我")}</strong>
-          {cardFor(author).signature && <small>{cardFor(author).signature}</small>}
-        </div>
-      </div>
-      <div className="spaceTabs" role="group" aria-label="空间内容">
-        {["动态", "媒体", "喜欢"].map(label => (
-          <button key={label} aria-pressed={tab === label} onClick={() => {
-            setTab(label);
-            comment(-1);
-          }}>{label}</button>
-        ))}
-      </div>
-      {tab === "媒体" && <SpacePhotos posts={posts} view={view}/>}
-      <div className="statusComposer" hidden={tab !== "动态"}>
-      {role && db.pool.enabled && !db.mind.gateway && (
-        <>
-          <button
-            className="soft"
-            disabled={writing || !!s.trim()}
-            onClick={async () => {
-              setWriting(true);
-              setProblem("");
-              try {
-                type(
-                  await composeFromRecords(
-                    "space",
-                    db.people[0].messages.slice(-12).map((m) => m.t),
-                    "你是" +
-                      person.name +
-                      "，" +
-                      db.people[0].bio +
-                      "。根据对话写一条适合 QQ 空间的简短近况，不要泄露隐私",
-                  ),
-                );
-              } catch (e) {
-                setProblem(e instanceof Error ? e.message : "生成失败");
-              } finally {
-                setWriting(false);
-              }
-            }}
-          >
-            {writing ? "正在写…" : "让他写一条说说"}
-          </button>
-          <small>
-            {problem ||
-              "发送他的设定和最近 12 条可用文字，生成草稿后由你决定是否发布。"}
-          </small>
-        </>
-      )}
-      <textarea
-        ref={editor}
-        rows={1}
-        disabled={writing}
-        placeholder={role ? "为" + person.name + "写一条说说…" : "说点什么吧…"}
-        value={s}
-        onChange={(e) => type(e.target.value)}
-      />
-      <div className="row">
-        <UploadPic done={image}>
-          <Pic />
-          照片
-        </UploadPic>
-        {pic && (
-          <button onClick={() => image("")}>
-            <img width="40" src={pic} />
-            <X size={14} />
-          </button>
-        )}
-        <span className="spacer" />
-        <small>仅本机可见</small>
-        <button
-          className="primary"
-          disabled={!s.trim() && !pic}
-          onClick={() => {
-            db.posts.unshift({
-              id: author,
-              t: Date.now(),
-              text: s,
-              img: pic,
-              like: false,
-              comments: [],
-            });
-            type("");
-            image("");
-            comment(-1);
-            save();
-          }}
-        >
-          {role ? "代角色发布" : "发布"}
-        </button>
-      </div>
-      </div>
-      {tab === "动态" && !posts.length && <p>还没有说说</p>}
-      {tab === "喜欢" && !posts.some(m => m.like) && <p>还没有喜欢的动态</p>}
-      {tab !== "媒体" && posts.map((m, i) => {
-        if (tab === "喜欢" && !m.like) return null;
-        const a = db.people[m.id] || db.me;
-        return (
-          <div className="post timelineItem" key={m.t}>
-            <div className="row">
-              <Avatar owner={m.id} size={36} plain={owner !== undefined} />
-              <strong>{a.name || (m.id < 0 ? "我" : "角色")}</strong>
-              <time>{stamp(m.t)}</time>
-            </div>
-            <div>{m.text}</div>
-            {m.img && (
-              <button onClick={() => view(m.img!)}>
-                <img src={m.img} />
-              </button>
-            )}
-            <div className="row">
-              <button
-                className="feedHeart"
-                aria-pressed={m.like}
-                onClick={(event) => {
-                  if(!isSwing(db.look) && !m.like && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-                    const target = event.currentTarget;
-                    target.querySelector("svg")?.animate([
-                      {transform:"scale(.78)"},{transform:"scale(1.35) rotate(-9deg)",offset:.42},
-                      {transform:"scale(.96)",offset:.77},{transform:"scale(1)"}
-                    ],{duration:390,easing:"ease-out"});
-                    target.querySelectorAll("i").forEach((dot,i)=>{
-                      const a = (i/7)*Math.PI*2, r = i%2 ? 18 : 24;
-                      dot.animate([
-                        {transform:"scale(.2)",opacity:0},
-                        {transform:"translate("+Math.cos(a)*10+"px,"+Math.sin(a)*10+"px)",opacity:1,offset:.23},
-                        {transform:"translate("+Math.cos(a)*r+"px,"+Math.sin(a)*r+"px) scale(.3)",opacity:0}
-                      ],{duration:420,delay:i%2*35,easing:"cubic-bezier(.18,.74,.24,1)"});
-                    });
-                  }
-                  m.like = !m.like;
-                  save();
-                }}
-              >
-                <span className="heartIcon"><Heart size={18} fill={m.like ? "currentColor" : "none"} />{Array.from({length:7},(_,idx)=><i key={idx}/>)}</span>
-                {m.like ? "已赞" : "点赞"}
-              </button>
-              <button
-                onClick={() => {
-                  comment(index === i ? -1 : i);
-                  write("");
-                }}
-              >
-                <MessageSquare size={18} />
-                评论
-              </button>
-              <span className="spacer" />
-              <Button
-                title="删除说说"
-                click={() => {
-                  db.posts.splice(db.posts.indexOf(m), 1);
-                  comment(-1);
-                  save();
-                }}
-              >
-                <Trash2 size={16} />
-              </Button>
-            </div>
-            {m.comments.map((x, j) => (
-              <div key={j}>
-                {db.me.name || "我"}：{x}
-              </div>
-            ))}
-            {index === i && (
-              <div className="row writeComment">
-                <input
-                  placeholder="写评论…"
-                  value={text}
-                  onChange={(e) => write(e.target.value)}
-                />
-                <button
-                  disabled={!text.trim()}
-                  onClick={() => {
-                    m.comments.push(text);
-                    write("");
-                    comment(-1);
-                    save();
-                  }}
-                >
-                  提交
-                </button>
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 function Voice({
   music,
   p,
@@ -2008,7 +1754,6 @@ function ProfilePage({
     person = ownerOf(owner),
     card = cardFor(owner),
     cover = profileCover(owner);
-  const count = db.posts.filter((m) => m.id === owner).length;
   const list = useRef<HTMLDivElement>(null);
   const back = () => (page === "个人资料" ? close() : setPage("个人资料"));
   const swipeBack = useSwipeBack(back);
@@ -2114,37 +1859,30 @@ function ProfilePage({
                 <span>{card.signature || "添加个性签名"}</span>
                 <ChevronRight />
               </button>
-              <button className="detailLine attributes" onClick={edit}>
-                <span>
-                  {card.gender === "女" ? (
-                    <Venus color="#648ddd" />
-                  ) : card.gender === "男" ? (
-                    <Mars color="#439fff" />
-                  ) : (
-                    <UserRound />
-                  )}
-                  {card.gender || "保密"}
-                  {card.location && (
-                    <>
-                      <em />
-                      <MapPin />
-                      {card.location}
-                    </>
-                  )}
-                </span>
-                <ChevronRight />
-              </button>
+              {!me && (
+                <button className="detailLine attributes" onClick={edit}>
+                  <span>
+                    {card.gender === "女" ? (
+                      <Venus color="#648ddd" />
+                    ) : card.gender === "男" ? (
+                      <Mars color="#439fff" />
+                    ) : (
+                      <UserRound />
+                    )}
+                    {card.gender || "保密"}
+                    {card.location && (
+                      <>
+                        <em />
+                        <MapPin />
+                        {card.location}
+                      </>
+                    )}
+                  </span>
+                  <ChevronRight />
+                </button>
+              )}
             </div>
             <div className="spaceBlock">
-              <button className="profileRow" onClick={() => setPage("QQ 空间")}>
-                <Star />
-                QQ 空间
-                <span className="spacer" />
-                <small>
-                  {me ? "分享新鲜事" : count ? count + " 条说说" : "进入空间"}
-                </small>
-                <ChevronRight />
-              </button>
               <button
                 className="profileRow"
                 onClick={() => setPage("精选照片")}
@@ -2191,7 +1929,6 @@ function ProfilePage({
                   done={back}
                 />
               )}
-              {page === "QQ 空间" && <Feed owner={owner} view={view} />}
               {page === "精选照片" && (
                 <>
                   <p>最多展示 9 张照片，前三张显示在资料页。</p>

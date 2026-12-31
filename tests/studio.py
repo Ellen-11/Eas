@@ -43,7 +43,7 @@ with sync_playwright() as w:
  entry = p.locator('.entry').bounding_box()
  a('更多功能')
  tools = p.locator('.extraTools')
- expect(tools.locator('.toolActions button')).to_have_text(['联网搜索','MCP 设置','模型','他的视角','情侣空间','QQ 空间','共同回忆'])
+ expect(tools.locator('.toolActions button')).to_have_text(['联网搜索','MCP 设置','模型','他的视角','情侣空间'])
  tools.evaluate("el => Promise.all(el.getAnimations().map(a => a.finished))")
  box = tools.bounding_box()
  assert box['width'] == p.viewport_size['width']

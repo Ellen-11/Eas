@@ -27,11 +27,6 @@ with sync_playwright() as w:
         expect(p.locator(".sharedSpace")).not_to_contain_text("两人动态")
         expect(p.locator(".sharedSpace")).not_to_contain_text("共同回忆")
 
-    def memories():
-        click("关闭")
-        click("更多功能")
-        click("共同回忆")
-
     def capture(title):
         if '--capture' in sys.argv:
             p.wait_for_timeout(350)
@@ -118,15 +113,8 @@ with sync_playwright() as w:
     posts.first.locator('textarea').fill('来啦')
     click('发送',posts.first)
     expect(posts.first.locator('.coupleComment strong')).to_have_text('我')
-    memories()
-    p.get_by_placeholder('写下我们的故事…').fill('海边的约定')
-    click('添加')
-    click('关闭')
+    click("关闭")
     p.reload()
-    click("更多功能")
-    click("QQ 空间")
-    expect(p.locator('.inside')).not_to_contain_text('给你留了靠窗的位置。')
-    click('关闭')
     space()
     expect(posts).to_have_count(2)
     expect(posts.last.locator('.coupleComment')).to_have_count(2)
@@ -140,8 +128,6 @@ with sync_playwright() as w:
     date.tap()
     click("清除",calendar)
     expect(date).to_have_text("设置纪念日")
-    memories()
-    expect(p.locator('.inside')).to_contain_text("海边的约定")
     click("关闭")
     space()
     expect(posts.last.locator('img')).to_be_visible()
@@ -164,4 +150,4 @@ with sync_playwright() as w:
     expect(posts).to_have_count(2)
     expect(posts.first.locator(".couplePhoto")).to_be_visible()
     assert not errors, errors
-    print('Couple posts, photos, comments, replies, anniversary calendar, memories and QQ isolation passed')
+    print('Couple posts, photos, comments, replies, anniversary calendar and persistence passed')

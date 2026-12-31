@@ -659,11 +659,6 @@ function Facts({
             onChange={(e) => edit({ ...x, expires: e.target.value })}
           />
         </label>
-        <Toggle
-          label="收藏为共同回忆"
-          value={x.shared}
-          on={(shared) => edit({ ...x, shared })}
-        />
         <button
           className="primary"
           disabled={!x.text.trim()}
@@ -771,10 +766,7 @@ function Facts({
       {rows.map((n) => (
         <div className="mindCard" key={n.t}>
           <div className="mindActions">
-            <strong>
-              {layers[n.layer]}
-              {n.shared ? " · 共同回忆" : ""}
-            </strong>
+            <strong>{layers[n.layer]}</strong>
             <small>
               {active(n)
                 ? "热度 " + heat(n)

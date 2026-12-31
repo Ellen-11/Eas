@@ -124,6 +124,7 @@ const initial = {
   me: { name: "", face: "" },
   couplePosts: [] as CouplePost[],
   coupleAI: false,
+  // Preserve legacy personal posts and cover when saving existing archives.
   posts: [] as Post[],
   spaceCover: "",
   coupleCover: "",
@@ -437,7 +438,7 @@ export async function generate(
   return result.text;
 }
 export async function composeFromRecords(
-  task: "summary" | "growth" | "space",
+  task: "summary" | "growth",
   refs: number[],
   instruction: string,
   signal?: AbortSignal,

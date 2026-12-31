@@ -158,7 +158,7 @@
     var(--glints), linear-gradient(160deg, #fff, #eef8ff 38%, #dceefa 92%);
 }
 .stationery .hasSidePaper .sideList,
-.stationery .hasSidePaper .sidePair {
+.stationery .hasSidePaper .sideAccount {
   box-shadow: var(--frost-line);
   backdrop-filter: blur(1px);
 }
@@ -195,7 +195,6 @@
     .mindBlank,
     .entryLink,
     .localNotice,
-    .post,
     .note,
     .coupleComposer,
     .coupleThread,

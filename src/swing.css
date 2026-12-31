@@ -40,7 +40,7 @@
     h4,
     .who strong,
     .sideMenu button,
-    .sidePair strong,
+    .sideAccount strong,
     .historyMeta strong,
     .profileEntry strong,
     .profileName,
@@ -460,15 +460,6 @@
   background: none;
   height: 98px;
 }
-.swing .sideMenu .sidePair {
-  width: 65%;
-  margin: clamp(6px, 2.3dvh, 24px) auto 0;
-  gap: 12px;
-}
-.swing .sidePair .sideHeart {
-  fill: none;
-  color: var(--accent);
-}
 .swing
   .sideMenu
   :is(button, .sideIcon, .sideFoot) {
@@ -539,7 +530,7 @@
 .swing .sideMenu.hasSidePaper {
   background: white;
 }
-.swing .sideMenu.hasSidePaper :is(.sidePair, .sideList, .sideHeading, .archiveFoot) {
+.swing .sideMenu.hasSidePaper :is(.sideAccount, .sideList, .sideHeading, .archiveFoot) {
   background: transparent;
   backdrop-filter: none;
 }
@@ -670,7 +661,6 @@
     .menu,
     .profileEntry,
     .note,
-    .post,
     .love,
     .glassSwitch,
     .scorePreference,
@@ -712,7 +702,6 @@
   :is(
     .menu,
     .note,
-    .post,
     .mindCard,
     .entryLink,
     .couplePost,

@@ -8,7 +8,7 @@ with sync_playwright() as w:
     p.on('pageerror', lambda e: errors.append(str(e)))
     p.set_default_timeout(7000)
     url = 'http://localhost:3117/chat-tools.html'
-    p.route(url,lambda r:r.fulfill(path='dist/ESE-Preview.html',content_type='text/html; charset=utf-8'))
+    p.route(url,lambda r:r.fulfill(path='ESE-Motion.html',content_type='text/html; charset=utf-8'))
     p.context.set_offline(True)
     p.goto(url, timeout=60000)
     sheet = p.locator('dialog.extraTools')
@@ -32,11 +32,11 @@ with sync_playwright() as w:
 
     show()
     box = sheet.bounding_box()
-    assert 0.39 < box['height']/844 < 0.43
+    assert 0.23 < box['height']/844 < 0.29
     assert box['width']==390 and abs(box['y']+box['height']-844)<1
     assert composer.bounding_box()==initial and p.locator('.log').bounding_box()==chat
     expect(sheet.locator('.toolShortcuts button')).to_have_text(['联网搜索','MCP 设置','模型','他的视角'])
-    expect(sheet.locator('.toolActions > button')).to_have_text(['情侣空间','QQ 空间','共同回忆'])
+    expect(sheet.locator('.toolActions > button')).to_have_text(['情侣空间'])
     assert len(set(b.bounding_box()['y'] for b in sheet.locator('.toolShortcuts button').all())) == 1
     p.touchscreen.tap(180,130)
     closed()
@@ -74,8 +74,8 @@ with sync_playwright() as w:
     p.get_by_role('button',name='关闭',exact=True).first.tap()
     p.set_viewport_size({'width':640,'height':320})
     show()
-    sheet.get_by_text('共同回忆').tap()
+    sheet.get_by_text('情侣空间').tap()
     closed()
-    expect(p.locator('.modal h3')).to_have_text('共同回忆')
+    expect(p.locator('.modal h3')).to_have_text('情侣空间')
     assert not errors,errors
     print('Chat tool sheet, dismissal, draft, shortcuts and compact layouts passed')

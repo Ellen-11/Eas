@@ -78,42 +78,38 @@
   border-radius: 50%;
   background: #ffffffbb;
 }
-.sidePair {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  width: 52%;
-  margin: clamp(16px, 3vh, 28px) 0 0 4%;
-  padding: 6px;
-  border-radius: 20px;
+.sideAccount {
+  align-self: center;
+  justify-content: flex-start;
+  width: calc(100% - 40px);
+  gap: 16px;
+  text-align: left;
+  color: var(--ink);
 }
-.sidePair button {
-  flex-direction: column;
-  flex: 1;
+.sideAccount .face {
+  border-radius: 50%;
+}
+.sideAccount > span {
+  display: grid;
   min-width: 0;
   gap: 6px;
 }
-.sidePair .face {
-  box-shadow:
-    0 0 0 3px white,
-    0 3px 12px #356a9c44;
-}
-.sidePair strong {
-  max-width: 100%;
-  text-overflow: ellipsis;
+.sideAccount strong {
+  font-size: 19px;
+  line-height: 1.45;
   white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sideAccount small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--muted);
   font-size: 14px;
-  text-shadow:
-    0 0 5px white,
-    0 1px 3px white;
-}
-.sideHeart {
-  color: var(--accent);
-  margin-bottom: 25px;
-}
-.sidePair button:last-of-type {
-  order: 1;
+  line-height: 1.5;
 }
 .sideList {
   container: side-list / size;
@@ -153,7 +149,10 @@
 }
 .sideShared {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
+}
+.sideShared .sharedDate:empty {
+  display: none;
 }
 .sideShared .sharedDate {
   min-height: 1lh;
@@ -180,12 +179,6 @@
   width: 23px;
   height: 23px;
   fill: #ffffff38;
-}
-.sideShared button:nth-of-type(2) .sideIcon {
-  background: linear-gradient(145deg, #b7cdff, #778deb);
-}
-.sideShared button:nth-of-type(3) .sideIcon {
-  background: linear-gradient(145deg, #90e2ee, #36aec6);
 }
 .sideShared .sideRow:is([aria-current], :hover) .sideIcon {
   outline: 2px solid var(--linecolor);
@@ -245,7 +238,7 @@
 .hasSidePaper .sideBanner {
   background: none;
 }
-.hasSidePaper .sidePair {
+.hasSidePaper .sideAccount {
   background: #ffffffb8;
 }
 .hasSidePaper .sideList {
@@ -275,9 +268,6 @@
     height: 116px;
     background-size: 100% 100%;
   }
-  .sidePair {
-    margin-top: 10px;
-  }
 }
 @container side-list (max-height: 450px) {
   .sideRoles {
@@ -306,12 +296,9 @@
     background-size: 100% auto;
     background-position: center 45%;
   }
-  .sidePair {
-    margin-top: 0;
-  }
-  .sidePair .face {
-    width: 34px !important;
-    height: 34px !important;
+  .sideAccount .face {
+    width: 56px !important;
+    height: 56px !important;
   }
   .sideFoot button {
     min-height: 40px;
@@ -549,9 +536,6 @@
 }
 .swing .sideMenu .dayIndex .sideGroup :is(h4, .sharedDate) {
   margin-block: 14px 7px;
-}
-.stationery .sideMenu .dayIndex .sidePair {
-  margin: 3px auto 0;
 }
 .sideMenu .dayIndex .sideRow,
 .sideMenu .settingsList .sideRow {

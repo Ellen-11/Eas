@@ -20,7 +20,7 @@ export const tasks = {
   diary: "日记与周月年记",
   secret: "秘密日记",
   dream: "梦境",
-  space: "QQ 空间动态",
+  space: "情侣空间互动",
 };
 export type Task = keyof typeof tasks;
 export type Protocol = "openai" | "anthropic" | "gemini";

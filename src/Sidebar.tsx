@@ -16,7 +16,6 @@ import {
   Search,
   ChevronLeft,
   SlidersHorizontal,
-  Star,
   UserRound,
   X,
   ChevronRight,
@@ -24,15 +23,12 @@ import {
   ListFilter,
 } from "lucide-react";
 import { Face } from "./avatar";
+import { cardFor } from "./cards";
 import { db } from "./store";
 import { day, ymd } from "./mind";
 import "./sidebar.css";
 
-export const sharedLinks = [
-  ["情侣空间", Heart],
-  ["QQ 空间", Star],
-  ["共同回忆", BookHeart],
-] as const;
+export const sharedLinks = [["情侣空间", Heart]] as const;
 
 const homeGroups = [["我们的空间", sharedLinks]] as const;
 
@@ -228,6 +224,7 @@ export function Sidebar({
     if (drawer) dismiss.current?.focus({ preventScroll: true });
   }, [drawer]);
 
+  const signature = cardFor(-1).signature?.trim();
   const partner = db.people[0];
   const days = 1 + (Date.parse(ymd()) - Date.parse(partner.anniversary)) / day;
   const label = drawer ? "关闭侧边栏" : "收起侧边栏";
@@ -303,25 +300,22 @@ export function Sidebar({
           className={"sideList " + (settings ? "settingsList" : "dayIndex")}
         >
           {!settings && (
-            <>
-              <div className="sideBanner">
-                {dismissButton}
-                <div className="sidePair">
-                  {[partner, db.me].map((person, index) => (
-                    <button
-                      key={index}
-                      onClick={() => profile(index ? -1 : 0)}
-                      aria-label={index ? "我的资料" : "角色资料"}
-                      title={person.name}
-                    >
-                      <Face p={person} size={46} />
-                      <strong>{person.name || (index ? "我" : "角色")}</strong>
-                    </button>
-                  ))}
-                  {partner.anniversary && <Heart className="sideHeart" size={16} fill="currentColor" />}
-                </div>
-              </div>
-            </>
+            <div className="sideBanner">
+              {dismissButton}
+              <button
+                type="button"
+                className="sideAccount"
+                onClick={() => profile(-1)}
+                aria-label="我的资料"
+                aria-description={[db.me.name, signature].filter(Boolean).join("，")}
+              >
+                <Face p={db.me} size={72} />
+                <span>
+                  <strong>{db.me.name || "我"}</strong>
+                  {signature && <small>{signature}</small>}
+                </span>
+              </button>
+            </div>
           )}
           {(settings ? settingGroups : homeGroups).map(([heading, links]) => (
             <div

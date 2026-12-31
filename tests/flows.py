@@ -27,11 +27,10 @@ with sync_playwright() as w:
  expect(p.locator('.note')).to_contain_text('夏天')
  close()
  a('更多功能');c('情侣空间')
- p.locator('[type=date]').fill('2025-10-30')
- fill('写下我们的故事…','看海');c('添加')
- close()
- a('更多功能');c('QQ 空间');fill('说点什么吧…','你好，世界');c('发布')
- c('点赞');c('评论');fill('写评论…','早！');c('提交')
+ a('编辑动态')
+ p.get_by_label('动态内容').fill('看海')
+ a('发布')
+ expect(p.locator('.couplePost').first).to_contain_text('看海')
  close()
  p.locator('.song').click()
  p.wait_for_timeout(1450)
@@ -61,9 +60,9 @@ with sync_playwright() as w:
  assert requests[-1]['messages'][-1]['content'].startswith('记得吗\n\n[当前时间：')
  print('model calls',len(requests),requests[0]['model']);assert len(requests)==2 and requests[0]['model']=='deepseek-chat'
  p.reload()
- a('更多功能');c('情侣空间');assert p.locator('[type=date]').input_value()=='2025-10-30'
- expect(t('看海')).to_be_visible()
- close();a('更多功能');c('QQ 空间');expect(t('小满：早！')).to_be_visible();close()
+ a('更多功能');c('情侣空间')
+ expect(p.locator('.couplePost').first).to_contain_text('看海')
+ close()
  a('打开侧边栏')
  a('更多');p.locator('.menu',has_text='API 与模型设置').click();a('编辑');assert p.locator('[type=password]').input_value()==''
  print('passed',errors)

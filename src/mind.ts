@@ -250,7 +250,7 @@ export function remember(d: Book, value: Fact, replace?: Fact) {
   if (
     !replace &&
     p.notes.some(
-      (n) => active(n) && n.text === value.text && n.shared === value.shared,
+      (n) => active(n) && n.text === value.text,
     )
   )
     return;
@@ -270,7 +270,7 @@ export function remember(d: Book, value: Fact, replace?: Fact) {
   record(
     d.mind,
     value.t,
-    value.shared ? "收藏共同回忆" : "写入" + layers[value.layer],
+    "写入" + layers[value.layer],
     value.origin,
   );
   return value;
@@ -396,7 +396,6 @@ export function resolve(
   remember(d, {
     ...fact(result, "long_term", source),
     origin: item.kind + "结果",
-    shared: true,
   });
 }
 function learnFact(
@@ -791,12 +790,6 @@ export function compose(
             "」",
         )
         .join("\n");
-    const refs = new Set(rows.map((m) => m.t));
-    const stories = p.notes.filter(
-      (n) => active(n) && n.shared && refs.has(n.source || n.t),
-    );
-    if (stories.length)
-      text += "\n\n一起收藏了 " + stories.length + " 段回忆。";
   }
   return {
     period: key,
@@ -996,7 +989,7 @@ export function care(d: Book, now = Date.now()) {
   const choices = recall(d, "", now, blocked).filter(
     (x) => !previous.has("回忆 · " + x.text),
   );
-  const n = choices.find((x) => x.shared) || choices[0];
+  const n = choices[0];
   if (cal.includes("今天是纪念日") && !previous.has(cal))
     return {
       label: cal,
@@ -1085,10 +1078,7 @@ export function contextFor(
       纪念: calendar(p, now),
       情绪: emotion(b, now),
       交流倾向: b.depth,
-      记忆: picked.map((n) => [
-        n.shared ? "共同回忆" : layers[n.layer],
-        n.text,
-      ]),
+      记忆: picked.map((n) => [layers[n.layer], n.text]),
       阶段观察: growth.map((g) => [g.period, g.ai, g.user]),
       用户印象仅供参考: b.insights
         .filter((i) => i.state !== "否认" && !blocked.has(i.source))

@@ -64,14 +64,10 @@ with sync_playwright() as w:
     tap('关闭')
     expect(bar.locator('textarea')).to_have_value('保留草稿')
     tap('更多功能')
-    tap('共同回忆')
-    expect(p.locator('.extraTools')).to_be_hidden()
-    p.get_by_placeholder('写下我们的故事…').fill('约好去看花')
-    tap('添加')
-    tap('关闭')
-    tap('更多功能')
+    expect(p.locator('.toolActions > button')).to_have_text(['情侣空间'])
     tap('情侣空间')
-    expect(p.locator('.note').first).to_contain_text('约好去看花')
+    expect(p.locator('.extraTools')).to_be_hidden()
+    expect(p.locator('.coupleFeed')).to_be_visible()
     tap('关闭')
     for name in ['世界书','成长与历史','生活与情绪','日记本']:
         tap('打开侧边栏')
@@ -92,4 +88,4 @@ with sync_playwright() as w:
     for name in ['他的视角','角色人设','情侣空间','QQ 空间','共同回忆']:
         expect(p.locator('.inside')).not_to_contain_text(name)
     assert not errors, errors
-    print("Chat menus and linked memories passed")
+    print("Chat menus and couple navigation passed")

@@ -679,38 +679,11 @@ article:before {
 .love input {
   max-width: 185px;
 }
-.note,
-.post {
+.note {
   padding: 12px;
   background: #f5f9fe;
   border-radius: 14px;
   line-height: 1.7;
-}
-.post {
-  display: grid;
-  gap: 10px;
-}
-.post img {
-  max-width: 100%;
-  border-radius: 12px;
-  max-height: 280px;
-  object-fit: cover;
-}
-.post button {
-  font-size: 13px;
-}
-.cover {
-  background:
-    linear-gradient(transparent, #173d6c60),
-    var(--sea-photo) center 80% / cover;
-  border-radius: 16px;
-  color: white;
-  height: 135px;
-  display: flex;
-  align-items: flex-end;
-  padding: 15px;
-  gap: 10px;
-  font-weight: bold;
 }
 .player {
   align-items: center;
@@ -943,8 +916,7 @@ article:before {
   display: block;
   overflow-wrap: anywhere;
 }
-.note .grow,
-.post {
+.note .grow {
   white-space: pre-wrap;
 }
 .inside .row button {
