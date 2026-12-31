@@ -1,0 +1,32 @@
+.systemSettings h4 {
+  margin: 28px 4px 8px;
+  font: 400 17px/1.6 var(--serif, serif);
+  color: var(--ink);
+}
+.systemSettings .scorePreference,
+.systemSettings .idleInterval {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  min-height: 56px;
+  text-align: left;
+  color: var(--deep);
+}
+.systemSettings .scorePreference span {
+  flex: none;
+}
+.systemSettings .idleInterval {
+  padding: 0 4px;
+}
+.systemSettings .idleInterval select {
+  margin-left: auto;
+  min-height: 44px;
+  text-align: right;
+  cursor: pointer;
+}
+.systemSettings small {
+  display: block;
+  margin: 0 4px 8px 33px;
+  line-height: 1.75;
+}

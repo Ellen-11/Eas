@@ -866,29 +866,6 @@ function Relations({ tab, p }: { tab: number; p: Person }) {
           </div>
         )}
         <p>本机根据对话估计角色状态，情绪会随时间逐渐平复。</p>
-        <label>
-          主动关怀间隔
-          <select
-            value={p.auto}
-            onChange={(e) => {
-              p.auto = Number(e.target.value);
-              p.last = Date.now();
-              save();
-            }}
-          >
-            {[0, 1, 10, 30, 60, 180, 360, 720, 1440].map((t) => (
-              <option key={t} value={t}>
-                {t ? t + " 分钟" : "关闭"}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Toggle
-          label="23 点至次日 8 点免打扰"
-          value={b.quiet}
-          on={(quiet) => commit({ quiet })}
-        />
-        <p>页面在前台时生效。使用普通 API 会产生模型请求。</p>
         <details className="mindCard">
           <summary>编辑他的作息</summary>
           {["00–06", "06–09", "09–12", "12–14", "14–18", "18–21", "21–24"].map(

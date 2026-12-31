@@ -1,0 +1,140 @@
+dialog.anniversaryCalendar {
+  --rose: #973f65;
+  --ink: #20344d;
+  width: min(356px, calc(100vw - 10px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  color: var(--ink);
+  background: rgb(250 252 255 / 94%);
+  border: 1px solid rgb(255 255 255 / 86%);
+  border-radius: 22px;
+  box-shadow: 0 14px 46px rgb(41 54 86 / 12%);
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  font-variant-numeric: tabular-nums;
+}
+@supports (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  dialog.anniversaryCalendar {
+    background: rgb(255 255 255 / 51%);
+    -webkit-backdrop-filter: blur(15px) saturate(145%);
+    backdrop-filter: blur(15px) saturate(145%);
+  }
+}
+.anniversaryCalendar::backdrop {
+  background: rgb(31 49 79 / 15%);
+}
+.calendarPane {
+  padding: 10px clamp(0px, (100vw - 326px) / 2, 15px) 8px;
+}
+.calendarPane button {
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+  color: inherit;
+  transition: none;
+}
+.calendarPane button:focus-visible {
+  outline: 1px solid #4673a0;
+  outline-offset: -3px;
+  border-radius: 12px;
+}
+.calendarPane button:disabled {
+  opacity: 0.35;
+}
+.calendarPane svg {
+  stroke-width: 1.45;
+}
+.calendarTop,
+.calendarBottom {
+  display: flex;
+  align-items: center;
+}
+.calendarTop button:first-child {
+  margin-right: auto;
+  padding-left: 10px;
+  font:
+    500 18px "Noto Serif SC",
+    serif;
+  gap: 7px;
+}
+.calendarTop button:last-child {
+  color: #56677e;
+}
+.calendarDays,
+.calendarPeriods {
+  display: grid;
+  align-items: center;
+  justify-items: stretch;
+  text-align: center;
+  font-size: 16px;
+  margin: 5px 0;
+}
+.calendarDays {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.calendarDays > span {
+  color: rgb(52 72 98 / 35%);
+}
+.calendarDays > span:nth-child(-n + 7) {
+  color: #52647c;
+  font-size: 13px;
+  line-height: 36px;
+}
+.calendarDays > button {
+  min-width: 0;
+}
+.calendarPeriods {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 64px;
+}
+.calendarPane button span {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+.calendarPeriods button span {
+  padding-inline: 13px;
+  border-radius: 18px;
+}
+.calendarDays [aria-current="date"] span {
+  color: var(--rose);
+  border: 1px solid rgb(151 63 101 / 50%);
+}
+@media (hover: hover) {
+  .calendarPane button:not(:disabled):hover span {
+    background: rgb(255 255 255 / 74%);
+  }
+}
+.calendarPane button[aria-pressed="true"] span,
+.calendarPane button[aria-pressed="true"]:hover span {
+  color: white;
+  background: var(--rose);
+}
+.calendarBottom {
+  justify-content: space-between;
+  padding: 4px 6px 0;
+  color: #4e6079;
+}
+.calendarBottom button:last-child {
+  color: var(--rose);
+  font-weight: 500;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .anniversaryCalendar[open] {
+    animation: calendarAppear 180ms ease-out;
+  }
+  @keyframes calendarAppear {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}

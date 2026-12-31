@@ -1,0 +1,248 @@
+.stationery .modal:has(.spacePage) {
+  height: min(90dvh, 850px);
+}
+.stationery .spacePage {
+  gap: 14px;
+  --tide: url("./tide.svg") center bottom / cover no-repeat;
+}
+.spacePage .cover.feedCover {
+  flex: none;
+  height: clamp(108px, 16dvh, 160px);
+  margin-inline: -18px;
+  background: var(--tide), #f6f9fd;
+  border-radius: 0;
+}
+.spacePage .feedCover::before {
+  display: none;
+}
+.spacePage .feedCover .art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.spaceIdentity {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  margin: -49px 0 0;
+  position: relative;
+  pointer-events: none;
+  --avatar: 70px;
+}
+.spaceIdentity > button,
+.pair button {
+  pointer-events: auto;
+}
+.spaceIdentity > button:first-child,
+.pair button {
+  background: white;
+  border: 3px solid white;
+  border-radius: 50%;
+  justify-self: start;
+  padding: 0;
+}
+.spaceIdentity > div {
+  grid-column: 1/-1;
+  margin-top: 8px;
+}
+.spaceIdentity .writeStatus {
+  font-size: 14px;
+  color: var(--deep);
+  gap: 4px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+}
+.spaceIdentity strong,
+.spacePage .post strong {
+  font:
+    400 19px/1.6 "Noto Serif SC",
+    serif;
+  color: var(--ink);
+}
+.spaceIdentity small {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.7;
+}
+.stationery .form.sharedSpace .love {
+  background:
+    url("./orbit.svg") center / 100% 100% no-repeat,
+    #fff0f4 !important;
+  position: relative;
+  isolation: isolate;
+  justify-items: start;
+  padding: 46px 22px 24px;
+  margin-inline: -18px;
+  gap: 14px;
+  border: 0;
+  border-radius: 0;
+}
+.pairBackdrop,
+.pairBackdrop img,
+.sharedSpace .love .spaceCoverPicker {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pairBackdrop {
+  z-index: -2;
+  background-color: white;
+}
+.pairBackdrop img {
+  object-fit: cover;
+  z-index: -1;
+}
+.pairBackdrop:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: inherit;
+}
+.sharedSpace .love .spaceCoverPicker {
+  z-index: -1;
+  background: transparent;
+  border: 0;
+  touch-action: manipulation;
+}
+.pair {
+  display: flex;
+}
+.pair button + button {
+  margin-left: -13px;
+  position: relative;
+}
+.sharedSpace .love .anniversaryDate {
+  position: relative;
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  cursor: pointer;
+  margin: 0;
+  color: #232433;
+  font: 700 19px/1.2 sans-serif;
+}
+.anniversaryDate b {
+  font: 800 36px/1 sans-serif;
+  vertical-align: baseline;
+  color: var(--day-color, #bb386f);
+  margin-inline: 5px;
+}
+.spacePhotos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+}
+.spacePhotos button {
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.spacePhotos img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.statusComposer {
+  display: grid;
+  gap: 6px;
+}
+.statusComposer > .row {
+  gap: 8px;
+}
+.stationery .spacePage .post.timelineItem {
+  position: relative;
+  padding-left: 52px !important;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  --avatar: 40px;
+}
+.timelineItem > .row:first-child > button {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.timelineItem > .row:first-child strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.timelineItem time {
+  flex: none;
+}
+.timelineItem > button {
+  justify-self: start;
+  max-width: 100%;
+}
+.timelineItem > button img {
+  max-width: 100%;
+  border-radius: 12px;
+}
+.spaceTabs {
+  display: flex;
+  justify-content: space-around;
+  margin: 4px 0 10px;
+}
+.spaceTabs button {
+  font:
+    400 16px "Noto Serif SC",
+    serif;
+  color: var(--muted);
+  min-height: 44px;
+}
+.spaceTabs button[aria-pressed="true"] {
+  color: var(--ink);
+  border-bottom: 1px solid var(--deep);
+}
+.spacePage [hidden] {
+  display: none !important;
+}
+.stationery .spacePage .coupleFeed,
+.stationery .spacePage .coupleComposer,
+.stationery .spacePage .couplePost,
+.stationery .spacePage .post {
+  background: none;
+  border: 0;
+  padding: 0;
+  gap: 12px;
+}
+.stationery .spacePage :is(.post, .couplePost) {
+  margin-top: 20px;
+  line-height: 1.8;
+}
+.spacePage .post strong {
+  font-size: 16px;
+}
+.spacePage .post time {
+  margin-left: auto;
+}
+.spacePage .post > div:not(.row),
+.spacePage .coupleText {
+  white-space: pre-wrap;
+}
+.stationery .modal .spacePage textarea {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  padding: 8px 2px;
+  line-height: 1.8;
+}
+.stationery .spacePage :is(.upload, button) {
+  min-height: 44px;
+}
+.spacePage > p,
+.spacePage .coupleFeed > p {
+  text-align: center;
+  padding: 36px 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.stationery .form.spacePage {
+  margin-inline: -18px;
+  padding-inline: 18px;
+}
+.sharedSpace .love[data-dark="true"] .anniversaryDate { color: white; }

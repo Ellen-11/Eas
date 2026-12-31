@@ -74,9 +74,13 @@
 .swing *::after {
   text-shadow: none !important;
   box-shadow: none !important;
-  animation: none !important;
   transition: none !important;
   scale: none !important;
+}
+.swing :where(:not(.pulseLight, .heartGlow, .pulseMist, .heartMist)),
+.swing *::before,
+.swing *::after {
+  animation: none !important;
 }
 .swing :is(article, .sideHost) {
   background: white;
@@ -358,7 +362,7 @@
   outline: none;
   border-color: var(--accent);
 }
-.swing .entry textarea {
+.swing .entry .writeField > textarea {
   min-height: 44px;
   padding: 10px 4px;
   outline: none !important;
@@ -966,7 +970,7 @@
 .swing .remitCard .remitFoot {
   padding-inline: 0;
 }
-.swing :is(.listenStage, .callStage, .listenScrim, .heartScrim) {
+.swing :is(.listenStage, .callStage, .listenScrim) {
   background: #f6f9fdd9;
 }
 .swing :is(.voiceCall, .listenPlayer) {
@@ -1029,8 +1033,6 @@
     .listenSheet,
     .lyricView button,
     .listenTop,
-    .heartStyles button,
-    .heartSheet small,
     .queueRow
   ) {
   color: var(--deep);
@@ -1041,15 +1043,7 @@
 .swing .listenProgress input {
   accent-color: var(--deep);
 }
-.swing
-  .listenPlayer
-  :is(
-    .listenToggle,
-    .listenSheet > header,
-    .queueRow,
-    .heartStyles button,
-    .heartSheet
-  ) {
+.swing .listenPlayer :is(.listenToggle, .listenSheet > header, .queueRow) {
   background: transparent;
   border: 0;
 }
@@ -1079,8 +1073,71 @@
 .swing .lyricView section button {
   opacity: 1;
 }
-.swing .callPortrait {
-  min-width: 44px;
+.swing :is(.callIdentity, .duet) .duetFaces .plainAvatar {
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: #ffffffa6;
+}
+/* Keep the preview between the avatars legible while choosing a style. */
+.swing .listenScrim.heartScrim {
+  background: rgb(32 52 77 / 10%);
+}
+/* The original translucent strokes are intended for the dark player. */
+.swing :is(.pulseTrace, .pulseHeart, .pulseLight, .heartGlow) {
+  filter: none;
+}
+.swing .pulseTrace {
+  stroke: #527da9;
+  opacity: 1;
+  stroke-width: 1.4;
+}
+.swing .pulseHeart {
+  stroke: #345f90;
+  opacity: 1;
+  stroke-width: 1.55;
+}
+@container (height < 460px) {
+  .swing .callIdentity :is(.pulseTrace, .pulseHeart) {
+    stroke-width: 2;
+  }
+}
+.swing :is(.pulseMist, .heartMist) {
+  stroke: #508bc8;
+}
+.swing .pulseLight {
+  stroke: #457fb8;
+  stroke-width: 1.4;
+}
+.swing .pulseTip {
+  stroke: #2875c1;
+}
+.swing .heartGlow {
+  stroke: #4783be;
+  stroke-width: 1.35;
+}
+.swing :is(.voiceCall, .listenPlayer) .heartSheet {
+  background: #f6f9fdf2;
+  border: none;
+  color: var(--deep);
+}
+.swing .heartSheet :is(button, header, header button) {
+  background: transparent;
+  color: var(--deep);
+  border: none;
+}
+.swing .heartStyles b {
+  color: var(--muted);
+}
+.swing .heartStyles button > .lucide-check {
+  color: var(--deep);
+  stroke-width: 2;
+}
+.swing .heartStyles button[aria-pressed="true"] span {
+  color: var(--ink);
+  font-weight: 500;
+}
+.swing .callCaption small {
+  color: var(--muted);
 }
 .swing .sample .msg .bubble {
   padding-inline: 0;

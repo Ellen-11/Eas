@@ -111,53 +111,19 @@
   gap: clamp(9px, 1.7cqh, 17px);
   padding-top: 3cqh;
 }
-.callPortrait {
-  position: relative;
-  width: min(34cqw, 16cqh, 150px);
+.callIdentity .duetFaces .face {
+  width: clamp(44px, min(19cqw, 12cqh), 80px) !important;
+  height: auto !important;
   aspect-ratio: 1;
-  border-radius: 50%;
-  box-shadow:
-    0 0 0 2px #f9fdffed,
-    0 0 0 8px #ffffff30,
-    0 0 0 9px #f9fdffa6,
-    0 10px 46px #0c33634d;
-  margin-bottom: 14px;
+  max-width: none;
+  max-height: none;
 }
-.callPortrait .plainAvatar,
-.callPortrait .face {
-  width: 100% !important;
-  height: 100% !important;
-  border-radius: 50%;
+.callIdentity .face svg {
+  width: 56%;
+  height: auto;
 }
-.callPortrait::before {
-  content: "";
-  position: absolute;
-  inset: -18px;
-  border: 1px solid #fff6;
-  border-radius: 50%;
-  pointer-events: none;
-}
-.bows .callPortrait::after {
-  content: "";
-  position: absolute;
-  right: -7%;
-  bottom: -6%;
-  width: 44%;
-  aspect-ratio: 1.5;
-  background: url(./bow.webp) center/contain no-repeat;
-  rotate: -18deg;
-  filter: drop-shadow(0 2px 3px #59184142);
-  pointer-events: none;
-}
-.callPortrait i {
-  position: absolute;
-  width: 5px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: white;
-  box-shadow: 0 0 9px 2px #fff9;
-  left: -6%;
-  top: 16%;
+.callIdentity .heartLink {
+  width: clamp(114px, 40cqw, 180px);
 }
 .callIdentity strong {
   font-size: clamp(22px, 3.4cqh, 30px);
@@ -318,9 +284,6 @@
   .callIdentity[data-active="true"] .callWave i {
     animation: callBar 0.75s ease-in-out infinite alternate;
   }
-  .callIdentity[data-active="true"] .callPortrait::before {
-    animation: callHalo 1.65s ease-out infinite;
-  }
   .callCaption div {
     animation: callAppear 0.22s ease-out;
   }
@@ -339,16 +302,6 @@
     scale: 1 1.45;
   }
 }
-@keyframes callHalo {
-  from {
-    scale: 0.93;
-    opacity: 1;
-  }
-  to {
-    scale: 1.2;
-    opacity: 0;
-  }
-}
 @container (height < 620px) {
   .callLayout {
     grid-template-rows: 44px 41% minmax(0, 1fr) auto auto;
@@ -356,9 +309,6 @@
   }
   .callIdentity {
     gap: 6px;
-  }
-  .callPortrait {
-    margin-bottom: 8px;
   }
   .callActions {
     margin: 0 0 14px;
@@ -390,7 +340,7 @@
 }
 @container (height < 460px) {
   .callLayout {
-    grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
     padding: 6px 5% 8px;
   }
   .callTitle {
@@ -409,41 +359,29 @@
     right: 0;
     top: 22px;
   }
-  .callPortrait {
-    width: 32px;
-    margin-bottom: 0;
-    box-shadow: 0 0 0 1px #fff9;
+  .callIdentity .duetFaces .face {
+    width: 36px !important;
   }
-  .callPortrait i,
-  .callPortrait::before,
-  .bows .callPortrait::after {
-    display: none;
+  .callIdentity .heartLink {
+    width: clamp(82px, 24cqw, 132px);
   }
   .callIdentity {
     align-self: start;
     display: flex;
     align-items: center;
-    padding: 0;
-    gap: 10px;
+    padding: 0 34px 0 0;
+    gap: 8px;
   }
   .callIdentity strong {
     font-size: 17px;
-    max-width: 38cqw;
+    min-width: 0;
+    max-width: 26cqw;
   }
   .callWave {
     display: none;
   }
   .callClock time {
     font-size: 14px;
-  }
-  .callCaption {
-    grid-row: 1;
-    grid-column: 1;
-    padding: 34px 0 4px;
-  }
-  .callIdentity {
-    grid-row: 1;
-    grid-column: 1;
   }
   .callActions {
     margin: 4px 0 10px;

@@ -125,6 +125,8 @@ const initial = {
   couplePosts: [] as CouplePost[],
   coupleAI: false,
   posts: [] as Post[],
+  spaceCover: "",
+  coupleCover: "",
   sidePaper: { image: "", opacity: 80, position: 50 },
   liquidGlass: false,
   autoExpandScore: true,

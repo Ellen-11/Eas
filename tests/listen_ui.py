@@ -1,5 +1,6 @@
 """Check the bundled, offline listening UI with Chromium and the included track."""
 from pathlib import Path
+from heart_motion import check_pulse
 from playwright.sync_api import sync_playwright, expect
 
 with sync_playwright() as w:
@@ -28,10 +29,10 @@ with sync_playwright() as w:
         expect(p.locator(".turntable svg, .discChange, .soundBridge")).to_have_count(0)
         link=p.locator(".heartLink")
         expect(link).to_be_visible()
-        expect(link.locator(".pulseHeart")).to_have_css("opacity", "0.3")
+        expect(link.locator(".pulseHeart")).to_have_css("opacity", "1" if p.locator("main.swing").count() else "0.3")
         animations=link.evaluate("el=>el.getAnimations({subtree:true}).map(a=>a.animationName).sort()")
         motion=p.evaluate("matchMedia('(prefers-reduced-motion: no-preference)').matches")
-        assert animations==(["pulseBreathe","pulseSweep","traceHeart"] if motion and status else []),animations
+        assert animations==(["disperseHeart","driftMist","pulseSweep","traceHeart"] if motion else []),animations
         expect(p.locator(".duetTime")).to_contain_text("累计")
         assert p.locator(".duet").evaluate("el=>getComputedStyle(el,'::after').content") == "none"
     def upload(label, name, data, mimetype):
@@ -43,7 +44,7 @@ with sync_playwright() as w:
     def check_shape(name):
         link = p.locator(".heartLink")
         expect(link).to_have_attribute("data-heart", name)
-        paths = link.locator(".pulseLight path").evaluate_all("""paths=>paths.map(path=>{
+        paths = link.locator(".pulseTip path").evaluate_all("""paths=>paths.map(path=>{
           const length=path.getTotalLength()
           const point=d=>path.getPointAtLength(d).matrixTransform(path.getCTM())
           const wave=Array.from({length:80},(_,d)=>path.getPointAtLength(d)).filter(p=>Math.abs(p.x-77)>22).map(p=>p.y)
@@ -55,7 +56,7 @@ with sync_playwright() as w:
         assert left[1] < right[1] < right[0]
         assert link.evaluate("""svg=>{
           const arms=svg.querySelectorAll(".heartGlow path")
-          const waves=svg.querySelectorAll(".pulseLight path")
+          const waves=svg.querySelectorAll(".pulseTip path")
           const base=svg.querySelectorAll(".pulseHeart path")
           return arms.length===base.length &&
             [...arms].every((arm,i)=>arm.getAttribute("d")===base[i].getAttribute("d")) &&
@@ -68,38 +69,13 @@ with sync_playwright() as w:
         assert left[3]==right[3]==50
         assert sum(abs(a-b)>3 for a,b in zip(left[4],right[4])) >= 10, name
     check_shape("偏心")
-    def check_overlap():
-        # Seek both animations on one timeline, including a full cycle boundary.
-        samples=p.locator(".heartLink").evaluate("""svg=>{
-          const glow=svg.querySelector(".heartGlow"), light=svg.querySelector(".pulseLight")
-          const animations=[glow,light].map(el=>el.getAnimations()[0])
-          const times=animations.map(a=>a.currentTime)
-          const duration=animations[1].effect.getTiming().duration
-          const samples=[0,.64,.8,.99,1,1.08,1.32,1.55,1.64,1.8,2].map(f=>{
-            animations.forEach(a=>a.currentTime=duration*f)
-            return [glow,light].flatMap(el=>{
-              const css=getComputedStyle(el)
-              return [Number(css.opacity),parseFloat(css.strokeDashoffset)]
-            })
-          })
-          animations.forEach((a,i)=>a.currentTime=times[i])
-          return samples
-        }""")
-        start,arrival,drawing,full,peak,early,mid,late,next_tip,redraw,repeat=samples
-        assert start[0]==0 and arrival[2]>0 and abs(arrival[3]+39)<.05
-        assert 0<drawing[1]<50 and full[1]==peak[1]==0 and .55<peak[0]<.8
-        assert peak[0]>early[0]>mid[0]>late[0]>next_tip[0]
-        assert min(early[2],mid[2],late[2],next_tip[2])>.4
-        assert early[3]>mid[3]>late[3]>next_tip[3]
-        assert abs(next_tip[3]+39)<.05 and next_tip[0]<.01
-        assert abs(redraw[1]-drawing[1])<.01 and abs(repeat[0]-peak[0])<.01
     tap("心动连线")
     choices = p.locator(".heartStyles button")
     expect(choices).to_have_count(6)
     for i,name in enumerate(["偏心","云朵","绕指","落款","心叠心","丝带"]):
         choices.nth(i).tap()
         check_shape(name)
-        check_overlap()
+        check_pulse(p.locator(".heartLink"))
         expect(choices.nth(i)).to_have_attribute("aria-pressed","true")
         expect(p.locator(".listenPlayer")).to_have_attribute("data-playing","true")
     tap("取消")

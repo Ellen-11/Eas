@@ -1,5 +1,5 @@
 import { useSwipeBack } from "./useSwipeBack";
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   AudioLines,
   Check,
@@ -27,11 +27,11 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { Avatar } from "./avatar";
+import { LinkedAvatars, useHeartPicker } from "./HeartLink";
 import type { Person } from "./store";
 import { duration, parseLyrics, type Listening, type Track } from "./listening";
 import { DiscEditor } from "./DiscEditor";
-import { hearts, type HeartStyle } from "./hearts";
+import type { HeartStyle } from "./hearts";
 import "./listen.css";
 
 const modeIcons = {
@@ -108,122 +108,6 @@ function Turntable({
   );
 }
 
-// Normalize the two different pen lengths to the same animation distance.
-// The highlights reach the two ends of the heart at the same instant.
-function HeartLink({
-  heart,
-  sample = false,
-}: {
-  heart: HeartStyle;
-  sample?: boolean;
-}) {
-  const thread = useId();
-  const outline = heart.outline.map((d, index) => (
-    <path key={index} d={d} pathLength="50" />
-  ));
-  const sides = (
-    <>
-      <path d={heart.left} pathLength="50" />
-      <path d={heart.right} pathLength="50" />
-    </>
-  );
-  return (
-    <svg
-      className={sample ? "heartSample" : "heartLink"}
-      data-heart={heart.name}
-      viewBox={sample ? "10 -4 134 50" : "0 0 154 42"}
-      fill="none"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient
-          id={thread}
-          x1="0"
-          x2="154"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop stopColor="#dbfff7" stopOpacity=".04" />
-          <stop offset=".2" stopColor="#d9fff6" stopOpacity=".84" />
-          <stop offset=".36" stopColor="#f3fcff" />
-          <stop offset=".46" stopColor="#adddff" stopOpacity=".45" />
-          <stop offset=".54" stopColor="#adddff" stopOpacity=".45" />
-          <stop offset=".64" stopColor="#f3fcff" />
-          <stop offset=".8" stopColor="#d9fff6" stopOpacity=".84" />
-          <stop offset="1" stopColor="#dbfff7" stopOpacity=".04" />
-        </linearGradient>
-      </defs>
-      <g className="pulseTrace" stroke={`url(#${thread})`}>
-        {sides}
-      </g>
-      {!sample && (
-        <g className="pulseLight" stroke="#f8fdff">
-          {sides}
-        </g>
-      )}
-      <g className="pulseHeart" stroke="#c4e9ff">
-        {outline}
-      </g>
-      {!sample && (
-        <g className="heartGlow" stroke="#d1efff">
-          {outline}
-        </g>
-      )}
-    </svg>
-  );
-}
-
-function HeartPicker({
-  selected,
-  preview,
-  cancel,
-  apply,
-}: {
-  selected: HeartStyle;
-  preview: (heart: HeartStyle) => void;
-  cancel: () => void;
-  apply: () => void;
-}) {
-  return (
-    <div
-      className="listenScrim heartScrim"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) cancel();
-      }}
-    >
-      <div
-        className="listenSheet heartSheet"
-        role="dialog"
-        aria-label="心动连线"
-      >
-        <header>
-          <button onClick={cancel}>取消</button>
-          <h3>心动连线</h3>
-          <button onClick={apply}>完成</button>
-        </header>
-        <div className="heartStyles">
-          {hearts.map((heart, i) => (
-            <button
-              key={heart.name}
-              aria-pressed={heart === selected}
-              autoFocus={heart === selected}
-              onClick={() => preview(heart)}
-            >
-              <HeartLink heart={heart} sample />
-              <span>
-                <b>0{i + 1}</b>
-                {heart.name}
-              </span>
-              {heart === selected && <Check size={15} aria-hidden="true" />}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function Duet({
   heart,
   chooseHeart,
@@ -243,18 +127,7 @@ function Duet({
     duration(seconds % 3600);
   return (
     <div className="duet">
-      <div className="duetFaces">
-        <Avatar owner={-1} plain size={58} onProfile={profile} />
-        <button
-          className="chooseHeart"
-          aria-label="心动连线"
-          title="选择心动连线"
-          onClick={chooseHeart}
-        >
-          <HeartLink heart={heart} />
-        </button>
-        <Avatar owner={0} plain size={58} onProfile={profile} />
-      </div>
+      <LinkedAvatars heart={heart} chooseHeart={chooseHeart} profile={profile} />
       <div className="duetTime">
         和<span>{name}</span>累计听了 <time>{total}</time>
       </div>
@@ -336,10 +209,10 @@ export function ListenTogether({
 }: PlayerProps) {
   const { audio, playing, current, toast } = music;
   const [sheet, setSheet] = useState<"queue" | "more" | null>(null);
-  const [previewHeart, setPreviewHeart] = useState<HeartStyle>();
+  const link = useHeartPicker(music);
   function chooseHeart() {
     setSheet(null);
-    setPreviewHeart(music.heart);
+    link.open();
   }
   const [lyrics, showLyrics] = useState(false);
   const [, update] = useState(0);
@@ -372,12 +245,12 @@ export function ListenTogether({
   }, [audio]);
   function dismiss() {
     if (editing) edit(undefined);
-    else if (previewHeart) setPreviewHeart(undefined);
+    else if (link.picker) link.cancel();
     else if (sheet) setSheet(null);
     else if (lyrics) showLyrics(false);
     else close();
   }
-  const swipeBack = useSwipeBack(editing || previewHeart || sheet || lyrics ? dismiss : undefined);
+  const swipeBack = useSwipeBack(editing || link.picker || sheet || lyrics ? dismiss : undefined);
   const lyricTarget = useRef<Track | null>(null);
   const importLrc = () => {
     lyricTarget.current = current;
@@ -420,7 +293,7 @@ export function ListenTogether({
         )}
         <div
           className="listenBody"
-          inert={!!sheet || !!editing || !!previewHeart}
+          inert={!!sheet || !!editing || !!link.picker}
           hidden={!!editing}
         >
           <header
@@ -449,7 +322,7 @@ export function ListenTogether({
             </button>
           </header>
           <Duet
-            heart={previewHeart ?? music.heart}
+            heart={link.heart}
             chooseHeart={chooseHeart}
             name={person.name}
             seconds={music.seconds()}
@@ -549,17 +422,7 @@ export function ListenTogether({
             </button>
           </div>
         </div>
-        {previewHeart && (
-          <HeartPicker
-            selected={previewHeart}
-            preview={setPreviewHeart}
-            cancel={() => setPreviewHeart(undefined)}
-            apply={() => {
-              music.setHeart(previewHeart);
-              setPreviewHeart(undefined);
-            }}
-          />
-        )}
+        {link.picker}
         {sheet && (
           <div
             className="listenScrim"

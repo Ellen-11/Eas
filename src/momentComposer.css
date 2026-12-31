@@ -1,0 +1,122 @@
+.momentTools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: #44709d;
+}
+.coupleFeed .momentTools button,
+.momentTools button {
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+.momentTools button svg {
+  color: inherit;
+  stroke-width: 1.45;
+}
+.momentTools button:disabled {
+  opacity: 0.33;
+}
+.momentTools .publishMoment {
+  margin-left: auto;
+  color: #345e90;
+}
+.momentTools .publishMoment svg {
+  stroke-width: 1.7;
+}
+.momentTools .momentDraft {
+  flex: 1;
+  justify-content: start;
+  font-size: 14px;
+}
+.momentDraft span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.momentThumb {
+  position: relative;
+  padding: 4px;
+}
+.momentThumb img {
+  width: 40px;
+  height: 40px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+.momentThumb svg {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  border-radius: 50%;
+  background: white;
+  padding: 2px;
+}
+.momentTools small {
+  line-height: 1.5;
+}
+dialog.momentWindow {
+  --available: var(--vh, 100dvh);
+  top: var(--view-top, 0px);
+  bottom: calc(100% - var(--available) - var(--view-top, 0px));
+  margin: auto;
+  width: min(400px, calc(100vw - 32px));
+  max-height: calc(var(--available) - 20px);
+  border: 1px solid rgb(255 255 255 / 85%);
+  border-radius: 20px;
+  background: #f9fbff;
+  color: #20344d;
+  padding: 0;
+  box-shadow: 0 14px 46px rgb(41 54 86 / 12%);
+  overscroll-behavior: contain;
+}
+@supports (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  dialog.momentWindow {
+    background: rgb(255 255 255 / 65%);
+    -webkit-backdrop-filter: blur(22px) saturate(140%);
+    backdrop-filter: blur(22px) saturate(140%);
+  }
+}
+.momentWindow::backdrop {
+  background: rgb(31 49 79 / 17%);
+}
+.momentSheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 7px 9px 10px;
+  gap: 8px;
+}
+.momentSheet strong {
+  margin-left: auto;
+  color: #20344d;
+  font: 400 18px var(--serif, "Noto Serif SC", serif);
+}
+.momentSheet textarea {
+  width: 100%;
+  height: clamp(60px, calc(var(--available) - 162px), 158px);
+  padding: 4px 12px;
+  line-height: 1.85;
+  font-size: 16px;
+  caret-color: #44709d;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.momentSheet textarea::placeholder {
+  color: #5f7088;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .momentWindow[open] {
+    animation: momentAppear 180ms ease-out;
+  }
+  @keyframes momentAppear {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}

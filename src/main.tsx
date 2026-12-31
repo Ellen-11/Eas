@@ -1,6 +1,9 @@
+import { Anniversary } from "./Anniversary";
+import { CoupleBackdrop } from "./CoupleBackdrop";
 import { RequestLogPanel } from "./RequestLogPanel";
 import { useSwipeBack } from "./useSwipeBack";
 import { cancelCoupleActivity, commitCoupleAction } from "./coupleActivity";
+import { SystemSettings } from "./SystemSettings";
 import { CoupleFeed } from "./CoupleFeed";
 import { ReactionTray } from "./ReactionTray";
 import { ReactionArt } from "./Kitten";
@@ -35,7 +38,6 @@ import { flushSync } from "react-dom";
 import {
   ArrowLeftRight,
   ArrowRight,
-  Clock,
   HandCoins,
   ScanLine,
   ThumbsUp,
@@ -98,7 +100,8 @@ import {
   type Person,
   type Message,
 } from "./store";
-import { duration, useListening } from "./listening";
+import { LinkedAvatars, useHeartPicker } from "./HeartLink";
+import { duration, useListening, type Listening } from "./listening";
 import cat from "./cat.webp";
 import "./style.css";
 import "./profile.css";
@@ -120,6 +123,7 @@ import { GlassLens } from "./GlassLens";
 import { ScoreCard, type Reasoning } from "./ScoreCard";
 import "./glass.css";
 import "./swing.css";
+import "./spaces.css";
 
 function Button({
   title,
@@ -844,7 +848,7 @@ function App() {
         />
       )}
       {inCall && (
-        <Voice p={p} submit={send} close={() => open("")} />
+        <Voice p={p} music={music} submit={send} close={() => open("")} />
       )}
       {panel === "搜索聊天记录" && (
         <Records
@@ -995,7 +999,6 @@ function App() {
                       <Icon />
                       <span>{target}</span>
                       <span className="spacer" />
-                      {target === "角色人设" && <small aria-hidden="true">主动消息</small>}
                       {target === "API 与模型设置" && (
                         <small>{db.endpoint ? db.model : "未连接模型"}</small>
                       )}
@@ -1133,7 +1136,7 @@ function App() {
             {panel === "美化中心" && <Studio />}
             {panel === "联网搜索" && <SearchPanel />}
             {panel === "MCP 设置" && <McpPanel />}
-            {panel === "系统设置" && <SystemSettings />}
+            {panel === "系统设置" && <SystemSettings person={p} />}
             {panel === "请求日志" && <RequestLogPanel />}
             {panel === "应用更新" && <UpdatePanel />}
             {panel === "API 与模型设置" && (
@@ -1142,14 +1145,9 @@ function App() {
                 beforeSave={stopReplies}
               />
             )}
-            {["长期记忆", "共同回忆", "情侣空间"].includes(panel) && (
-              <Memories
-                p={p}
-                couple={panel === "情侣空间"}
-                shared={panel !== "长期记忆"}
-                add={saveMemo}
-                view={view}
-              />
+            {panel === "情侣空间" && <CoupleSpace p={p} view={view} />}
+            {(panel === "长期记忆" || panel === "共同回忆") && (
+              <Memories p={p} shared={panel === "共同回忆"} add={saveMemo} />
             )}
             {panel === "QQ 空间" && <Feed view={view} />}
           </section>
@@ -1157,31 +1155,6 @@ function App() {
       </div>
     );
   }
-}
-
-function SystemSettings() {
-  const [saving, setSaving] = state(false);
-  async function toggleTime() {
-    const previous = db.shareLocalTime;
-    setSaving(true);
-    db.shareLocalTime = !previous;
-    if (!(await save())) db.shareLocalTime = previous;
-    setSaving(false);
-  }
-  return (
-    <button
-      type="button"
-      className="scorePreference"
-      role="switch"
-      aria-checked={db.shareLocalTime}
-      disabled={saving}
-      onClick={toggleTime}
-    >
-      <Clock size={19} />
-      本机时间感知
-      <span aria-hidden="true" />
-    </button>
-  );
 }
 
 function ChatIdentity({ partner, card, signatures }: {
@@ -1324,23 +1297,6 @@ function Profile({
               onChange={(e) => edit({ ...q, bio: e.target.value })}
             />
           </label>
-          <label>
-            空闲后主动发消息
-            <select
-              value={q.auto}
-              onChange={(e) => edit({ ...q, auto: +e.target.value })}
-            >
-              {[0, 1, 10, 30, 60, 180, 360, 720, 1440].map((n) => (
-                <option key={n} value={n}>
-                  {n ? n + " 分钟" : "关闭"}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p>
-            仅页面在前台时生效。空闲达到设定时间后，对方可以主动聊天，开启情侣空间互动后也可以只发动态或留言。使用
-            API 时可能产生费用。
-          </p>
         </>
       )}
       <button
@@ -1354,7 +1310,7 @@ function Profile({
             name: q.name,
             bio: me ? persona : q.bio,
           });
-          if (!me) Object.assign(p, { auto: q.auto, last: Date.now() });
+          if (!me) p.last = Date.now();
           save();
           done();
         }}
@@ -1373,67 +1329,48 @@ function stopReplies() {
   gatewayQueue.clear();
   imageQueue.clear();
 }
-function Memories({
-  p,
-  couple,
-  shared,
-  view,
-  add,
-}: {
-  p: Person;
-  couple: boolean;
-  shared: boolean;
-  view: (image: string) => void;
-  add: (s: string, b: boolean) => void;
-}) {
-  const memories = useRef<HTMLHeadingElement>(null);
-  const [s, type] = state("");
+function CoupleSpace({ p, view }: { p: Person; view: (image: string) => void }) {
   const now = new Date(),
     today = new Date(Date.now() - now.getTimezoneOffset() * 60000)
       .toISOString()
       .slice(0, 10);
+  return (
+    <div className="form spacePage sharedSpace">
+      <CoupleBackdrop key={db.coupleCover} src={db.coupleCover}>
+        <SpaceCoverPicker couple />
+        <div className="pair">
+          <Avatar owner={-1} plain size={74} />
+          <Avatar owner={0} plain size={74} />
+        </div>
+        <Anniversary
+          value={p.anniversary}
+          today={today}
+          onChange={(date) => {
+            p.anniversary = date;
+            save();
+          }}
+        />
+      </CoupleBackdrop>
+      <CoupleFeed view={view} />
+    </div>
+  );
+}
+
+function Memories({
+  p,
+  shared,
+  add,
+}: {
+  p: Person;
+  shared: boolean;
+  add: (s: string, b: boolean) => void;
+}) {
+  const [s, type] = state("");
   const notes = p.notes
     .filter((n) => n.shared === shared && active(n))
     .reverse();
   return (
     <div className="form">
-      {couple && (
-        <>
-          <div className="love">
-            <div className="row">
-              <Avatar owner={-1} plain size={60} />
-              <Heart fill="var(--accent)" color="var(--accent)" />
-              <Avatar owner={0} plain size={60} />
-            </div>
-            <h3>
-              {p.anniversary
-                ? "在一起的第 " +
-                  (1 +
-                    (Date.parse(today) - Date.parse(p.anniversary)) /
-                      86400000) +
-                  " 天"
-                : "我们的纪念日"}
-            </h3>
-            <input
-              aria-label="纪念日"
-              type="date"
-              value={p.anniversary}
-              max={today}
-              onChange={(e) => {
-                if (e.target.value <= today) {
-                  p.anniversary = e.target.value;
-                  save();
-                }
-              }}
-            />
-          </div>
-          <CoupleFeed
-            view={view}
-            showMemories={() => memories.current?.scrollIntoView({ block: "start" })}
-          />
-          <h4 ref={memories}>共同回忆</h4>
-        </>
-      )}
       <div className="row">
         <input
           placeholder={shared ? "写下我们的故事…" : "让对方记住…"}
@@ -1451,9 +1388,7 @@ function Memories({
           添加
         </button>
       </div>
-      {!couple && (
-        <p>点击聊天气泡可手动收藏。可在「人格与记忆」查看原文、修订与归档。</p>
-      )}
+      <p>点击聊天气泡可手动收藏。可在「人格与记忆」查看原文、修订与归档。</p>
       {notes.map((n, i) => (
         <div className="note row" key={i}>
           <div className="grow">
@@ -1484,10 +1419,79 @@ function profileCover(owner: number) {
   return cover?.startsWith("@") ? "" : cover;
 }
 
+function SpaceCoverPicker({ couple = false }: { couple?: boolean }) {
+  const field = couple ? "coupleCover" : "spaceCover";
+  const picker = useRef<HTMLInputElement>(null);
+  const last = useRef(-Infinity);
+  const [busy, setBusy] = state(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="spaceCoverPicker"
+        aria-label={couple ? "更换情侣空间背景" : "更换我的空间背景"}
+        title="双击更换空间背景"
+        disabled={busy}
+        onClick={(e) => {
+          const now = performance.now();
+          if (e.detail === 0 || e.detail === 2 || now - last.current <= 400) {
+            last.current = -Infinity;
+            picker.current?.click();
+          } else last.current = now;
+        }}
+      />
+      <input
+        ref={picker}
+        hidden
+        type="file"
+        accept="image/*"
+        onChange={async (e) => {
+          const file = e.currentTarget.files?.[0];
+          e.currentTarget.value = "";
+          if (!file) return;
+          setBusy(true);
+          try {
+            const image = await photo(file, 1800);
+            const previous = db[field];
+            db[field] = image;
+            if (!(await save())) {
+              db[field] = previous;
+              alert("空间背景未保存，请检查本机存储空间");
+            }
+          } catch {
+            alert("无法读取图片，请换一张试试");
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
+    </>
+  );
+}
+
+function SpacePhotos({ posts, view }: {
+  posts: { img?: string; t: number }[];
+  view: (image: string) => void;
+}) {
+  const photos = posts.filter(post => post.img);
+  if (!photos.length) return <p>还没有照片</p>;
+  return (
+    <div className="spacePhotos">
+      {photos.map((post, index) => (
+        <button key={post.t} onClick={() => view(post.img!)}>
+          <img src={post.img} alt={`照片 ${index + 1}`} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Feed({ view, owner }: { view: (s: string) => void; owner?: number }) {
   const author = owner ?? -1,
     person = ownerOf(author),
     role = author >= 0;
+  const [tab, setTab] = state("动态");
+  const editor = useRef<HTMLTextAreaElement>(null);
   const posts = db.posts.filter((m) => owner === undefined || m.id === owner);
   const [s, type] = state(""),
     [pic, image] = state(""),
@@ -1496,12 +1500,32 @@ function Feed({ view, owner }: { view: (s: string) => void; owner?: number }) {
     [index, comment] = state(-1),
     [text, write] = state("");
   return (
-    <div className="form">
+    <div className="form spacePage personalSpace">
       <div className="cover feedCover">
-        <Art src={profileCover(author)} />
-        <Avatar owner={author} plain={owner !== undefined} />
-        <strong>{person.name || (role ? "角色" : "我")} 的空间</strong>
+        <Art src={(!role && db.spaceCover) || profileCover(author)} />
+        {!role && <SpaceCoverPicker />}
       </div>
+      <div className="spaceIdentity">
+        <Avatar owner={author} size={66} plain={owner !== undefined} />
+        <button className="writeStatus" onClick={() => {
+          setTab("动态");
+          requestAnimationFrame(() => editor.current?.focus());
+        }}><Plus size={16}/>写说说</button>
+        <div>
+          <strong>{person.name || (role ? "角色" : "我")}</strong>
+          {cardFor(author).signature && <small>{cardFor(author).signature}</small>}
+        </div>
+      </div>
+      <div className="spaceTabs" role="group" aria-label="空间内容">
+        {["动态", "媒体", "喜欢"].map(label => (
+          <button key={label} aria-pressed={tab === label} onClick={() => {
+            setTab(label);
+            comment(-1);
+          }}>{label}</button>
+        ))}
+      </div>
+      {tab === "媒体" && <SpacePhotos posts={posts} view={view}/>}
+      <div className="statusComposer" hidden={tab !== "动态"}>
       {role && db.pool.enabled && !db.mind.gateway && (
         <>
           <button
@@ -1538,7 +1562,8 @@ function Feed({ view, owner }: { view: (s: string) => void; owner?: number }) {
         </>
       )}
       <textarea
-        rows={2}
+        ref={editor}
+        rows={1}
         disabled={writing}
         placeholder={role ? "为" + person.name + "写一条说说…" : "说点什么吧…"}
         value={s}
@@ -1578,14 +1603,17 @@ function Feed({ view, owner }: { view: (s: string) => void; owner?: number }) {
           {role ? "代角色发布" : "发布"}
         </button>
       </div>
-      {!posts.length && <p>还没有说说</p>}
-      {posts.map((m, i) => {
+      </div>
+      {tab === "动态" && !posts.length && <p>还没有说说</p>}
+      {tab === "喜欢" && !posts.some(m => m.like) && <p>还没有喜欢的动态</p>}
+      {tab !== "媒体" && posts.map((m, i) => {
+        if (tab === "喜欢" && !m.like) return null;
         const a = db.people[m.id] || db.me;
         return (
-          <div className="post" key={m.t}>
+          <div className="post timelineItem" key={m.t}>
             <div className="row">
               <Avatar owner={m.id} size={36} plain={owner !== undefined} />
-              {a.name}
+              <strong>{a.name || (m.id < 0 ? "我" : "角色")}</strong>
               <time>{stamp(m.t)}</time>
             </div>
             <div>{m.text}</div>
@@ -1674,14 +1702,17 @@ function Feed({ view, owner }: { view: (s: string) => void; owner?: number }) {
   );
 }
 function Voice({
+  music,
   p,
   submit,
   close,
 }: {
+  music: Pick<Listening, "heart" | "setHeart">;
   p: Person;
   submit: (s: string) => void;
   close: () => void;
 }) {
+  const link = useHeartPicker(music);
   const Rec =
     (window as any).SpeechRecognition ||
     (window as any).webkitSpeechRecognition;
@@ -1810,7 +1841,7 @@ function Voice({
           if (e.key === "Escape" && help) showHelp(false);
         }}
       >
-        <div className="callLayout" onClick={() => showHelp(false)}>
+        <div className="callLayout" inert={!!link.picker} onClick={() => showHelp(false)}>
           <div className="callTitle">
             <Phone size={16} />
             语音通话
@@ -1834,11 +1865,8 @@ function Voice({
             )}
           </div>
           <div className="callIdentity" data-active={listening || speaking}>
-            <div className="callPortrait">
-              <Avatar owner={0} plain size={128} />
-              <i aria-hidden="true" />
-            </div>
-            <strong>{p.name}</strong>
+            <LinkedAvatars heart={link.heart} chooseHeart={link.open} size={80} />
+            {p.name && <strong>{p.name}</strong>}
             <div className="callClock">
               {wave}
               <time>{clockText}</time>
@@ -1917,6 +1945,7 @@ function Voice({
             </button>
           </form>
         </div>
+        {link.picker}
       </div>
     </div>
   );

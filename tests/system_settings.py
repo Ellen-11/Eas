@@ -1,4 +1,4 @@
-"""Check the time preference against a throwaway browser profile and a mock model."""
+"""Check time and autonomous interaction preferences against a throwaway browser profile and a mock model."""
 import os
 from playwright.sync_api import sync_playwright, expect
 
@@ -23,12 +23,29 @@ with sync_playwright() as w:
 
     switch = page.get_by_role('switch', name='本机时间感知', exact=True)
 
+    couple = page.get_by_role('switch', name='情侣空间互动', exact=True)
+    quiet = page.get_by_role('switch', name='23 点至次日 8 点免打扰', exact=True)
+    interval = page.get_by_label('空闲后主动发消息', exact=True)
+
+    def check_activity(enabled, minutes):
+        for control in [couple, quiet]:
+            expect(control).to_have_attribute('aria-checked', str(enabled).lower())
+        expect(interval).to_have_value(minutes)
+
+    def set_activity(enabled, minutes):
+        for control in [couple, quiet]:
+            control.tap()
+            expect(control).to_be_enabled()
+        interval.select_option(minutes)
+        expect(interval).to_be_enabled()
+        check_activity(enabled, minutes)
+
     def show(enabled):
         tap('打开侧边栏')
         tap('设置')
         tap('系统设置')
         expect(switch).to_have_attribute('aria-checked', str(enabled).lower())
-        expect(page.get_by_role('switch')).to_have_count(1)
+        expect(page.get_by_role('switch')).to_have_count(3)
         assert switch.bounding_box()['height'] >= 44
 
     def toggle(enabled):
@@ -64,17 +81,22 @@ with sync_playwright() as w:
     show(True)
     if path := os.getenv('SYSTEM_SHOT'):
         page.screenshot(path=path)
+    check_activity(False, '0')
+    set_activity(True, '30')
     toggle(False)
     tap('返回侧边栏')
     expect(page.get_by_role('button', name='系统设置', exact=True)).to_be_visible()
     page.reload(timeout=60000)
     show(False)
+    check_activity(True, '30')
+    set_activity(False, '0')
     tap('关闭')
     send('第一句', False)
     show(False)
     toggle(True)
     page.reload(timeout=60000)
     show(True)
+    check_activity(False, '0')
     tap('关闭')
     send('第二句', True)
     show(True)
