@@ -1,10 +1,10 @@
 # ESE 安卓下载
 
-[下载 ESE 独立版 1.2.2](https://raw.githubusercontent.com/Ellen-11/Eas/refs/heads/android-download/ESE.apk?v=6)
+[下载 ESE 独立版 1.2.4](https://raw.githubusercontent.com/Ellen-11/Eas/refs/heads/android-download/ESE.apk?v=8)
 
-已安装独立版 1.2.1 的用户可在应用设置中检查更新，按安卓系统提示确认安装。无需卸载旧版。
+已安装独立版 1.2.1 至 1.2.3 的用户可在应用设置中检查更新，按安卓系统提示确认安装。无需卸载旧版。
 
-1.2.2 为每个 MCP 服务增加了独立的鉴权设置，支持 Bearer Token、API Key 和自定义请求头。
+设置新增全局请求日志，可筛选、复制和清空模型、联网搜索、MCP 和应用更新的记录。访问令牌、API 密钥和自定义请求头可点眼睛显示或隐藏。
 
 ## 原版
 
