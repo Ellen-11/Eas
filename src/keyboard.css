@@ -1,0 +1,59 @@
+main.stationery {
+  position: fixed;
+  inset-inline: 0;
+  top: var(--view-top, 0px);
+}
+.stationery .shade,
+.stationery .sideDrawer {
+  top: var(--view-top, 0px);
+  height: var(--vh, 100dvh);
+  bottom: auto;
+}
+.stationery .shade {
+  grid-template-rows: minmax(0, 1fr);
+}
+.stationery .shade > :is(.profileWindow, .listenPlayer) {
+  max-height: var(--vh, 100dvh);
+}
+.stationery .shade > .modal:not(.remitModal) {
+  max-height: min(96dvh, var(--vh, 100dvh));
+}
+
+/* Let the sticker editor shrink and scroll inside the composer. */
+.stationery .compose:has(.reactionTray) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.stationery .compose > .entry {
+  flex-shrink: 0;
+}
+.stationery .reactionEditor textarea {
+  max-height: clamp(48px, calc(var(--vh, 100dvh) - 260px), 105px);
+}
+
+/* Keep room for the active control when the keyboard leaves a short viewport. */
+.stationery :is(.modal, .profileWindow) textarea {
+  max-height: max(64px, calc(var(--vh, 100dvh) - 170px));
+}
+.stationery :is(.modBody, .mindBody) textarea {
+  max-height: max(60px, calc(var(--vh, 100dvh) - 245px));
+}
+.stationery .shade > .modelModal > header {
+  padding-block: clamp(5px, calc(var(--vh, 100dvh) - 315px), 18px);
+}
+.stationery .modRoot .modBottom {
+  padding-top: clamp(4px, calc(var(--vh, 100dvh) - 320px), 10px);
+  padding-bottom: clamp(
+    4px,
+    calc(var(--vh, 100dvh) - 320px),
+    max(env(safe-area-inset-bottom), 14px)
+  );
+}
+@supports (-webkit-touch-callout: none) {
+  @media (pointer: coarse) {
+    .stationery :is(input, textarea):focus {
+      font-size: max(16px, 1em);
+    }
+  }
+}

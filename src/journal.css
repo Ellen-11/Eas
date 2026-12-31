@@ -578,6 +578,22 @@ article > .dolphin ~ .compose {
     padding-inline: 6px 3px;
   }
 }
+@media (max-width: 367px) {
+  .entry .writeField {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    justify-items: center;
+  }
+  .entry .writeField textarea {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  .entry .writeField > button {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+}
 .stationery .entry textarea {
   color: var(--ink);
 }

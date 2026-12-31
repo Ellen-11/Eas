@@ -36,6 +36,7 @@ import {
   ArrowLeftRight,
   ArrowRight,
   Clock,
+  HandCoins,
   ScanLine,
   ThumbsUp,
   Grid3X3,
@@ -103,6 +104,7 @@ import "./style.css";
 import "./profile.css";
 import "./journal.css";
 import "./motion.css";
+import { followKeyboard } from "./keyboard";
 import "./voice.css";
 import { ListenTogether, MiniPlayer } from "./ListenTogether";
 import { styles, isSwing, flags, customStyles, paperClass } from "./looks";
@@ -289,21 +291,7 @@ function App() {
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
   }, [sidePage, zoom, profile, sidebar.wide, sidebar.visible, archiveDate, parents]);
-  useEffect(() => {
-    const vv = window.visualViewport;
-    const resize = () => {
-      document.documentElement.style.setProperty(
-        "--vh",
-        (vv?.height || window.innerHeight) + "px",
-      );
-      const el = scroll.current;
-      if (el && document.activeElement === input.current)
-        el.scrollTop = el.scrollHeight;
-    };
-    resize();
-    vv?.addEventListener("resize", resize);
-    return () => vv?.removeEventListener("resize", resize);
-  }, []);
+  useEffect(followKeyboard, []);
   function toast(t: string) {
     notify(t);
     clearTimeout(timer.current);
@@ -345,8 +333,11 @@ function App() {
   ]);
   useEffect(() => {
     const log = scroll.current;
-    if (!emojis || !log) return;
-    const resize = new ResizeObserver(() => { log.scrollTop = log.scrollHeight; });
+    if (!log) return;
+    const resize = new ResizeObserver(() => {
+      if (emojis || document.activeElement === input.current)
+        log.scrollTop = log.scrollHeight;
+    });
     resize.observe(log);
     return () => resize.disconnect();
   }, [emojis]);
@@ -594,7 +585,7 @@ function App() {
               mine={mine}
               show={reverse || archived ? undefined : () => {
                 choose(m);
-                open("转账详情");
+                open(m.transfer?.request ? "收款详情" : "转账详情");
               }}
             />
           ) : reaction ? (
@@ -789,6 +780,13 @@ function App() {
               >
                 <ArrowLeftRight />
               </Button>
+              <Button title="收款" click={() => {
+                expand(false);
+                toggle(false);
+                open("收款");
+              }}>
+                <HandCoins />
+              </Button>
               <input
                 ref={album}
                 hidden
@@ -923,7 +921,7 @@ function App() {
         <div
           className={
             "modal " +
-            (panel === "转账" || panel === "转账详情"
+            (["转账", "收款", "转账详情", "收款详情"].includes(panel)
               ? "remitModal"
               : archiveDate
               ? "archiveModal"
@@ -1062,13 +1060,13 @@ function App() {
                 renderLine={(m, prev) => chatLine(m, prev, true)}
               />
             )}
-            {panel === "转账" && (
-              <TransferForm send={(transfer) => {
+            {(panel === "转账" || panel === "收款") && (
+              <TransferForm request={panel === "收款"} send={(transfer) => {
                 open("");
                 send(transferText(transfer), { transfer });
               }} />
             )}
-            {(panel === "这条消息" || panel === "转账详情") && chosen && (
+            {(panel === "这条消息" || panel === "转账详情" || panel === "收款详情") && chosen && (
               <>
                 {chosen.transfer ? (
                   <TransferDetail
@@ -1076,14 +1074,14 @@ function App() {
                     busy={pending.has(p)}
                     decide={(status) => {
                       if (chosen.me && (status !== "returned" || pending.has(p))) return;
-                      if (!p.messages.includes(chosen) || !settle(chosen, status)) return;
+                      if (!p.messages.includes(chosen) || !settle(chosen, status, !!chosen.me)) return;
                       if (chosen.me) {
                         gatewayQueue.delete(chosen.t);
                         if (chosen === p.messages.at(-1) && !errors.get(p)?.auto) errors.delete(p);
                       }
                       save();
                       open("");
-                      toast(status === "received" ? "已收款" : "已退回");
+                      toast(chosen.transfer?.request ? "已撤回收款" : status === "received" ? "已收款" : "已退回");
                     }}
                   />
                 ) : <p>{chosen.text}</p>}

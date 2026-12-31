@@ -1,6 +1,8 @@
 import type { Message } from "./store";
 
 export type Transfer = {
+  request?: boolean;
+  cancelled?: boolean;
   cents: number;
   note: string;
   status: "pending" | "received" | "returned";
@@ -34,17 +36,26 @@ export function makeTransfer(
   };
 }
 
+export function statusLabel(t: Transfer, mine = true) {
+  if (!t.request) return transferLabels[t.status];
+  if (t.cancelled) return "已撤回";
+  if (t.status === "returned") return "已拒绝";
+  if (t.status === "received") return mine ? "已收款" : "已付款";
+  return mine ? "等待对方付款" : "待付款";
+}
+
 export function transferText(t: Transfer) {
   return (
-    `[转账] ¥${money(t.cents)} · ${transferLabels[t.status]}` +
+    `[${t.request ? "收款" : "转账"}] ¥${money(t.cents)} · ${statusLabel(t)}` +
     (t.note ? " · " + t.note : "")
   );
 }
 
 // Only the original card can change state. Plain text and repeated taps have no effect.
-export function settle(m: Message, status: "received" | "returned") {
+export function settle(m: Message, status: "received" | "returned", cancelled = false) {
   const t = m.transfer;
   if (!t || t.status !== "pending") return false;
+  if (t.request && cancelled && status === "returned") t.cancelled = true;
   t.status = status;
   t.settledAt = Math.max(m.t, Date.now());
   m.text = transferText(t);

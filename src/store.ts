@@ -621,7 +621,9 @@ export async function answer(
       (photo ? "结合最后一张图片回复。" : "看不到图片内容。") +
       (allowTransfer && !photo
         ? source?.transfer
-          ? "用户刚发来一笔模拟转账，默认收下。若想退回，在回复 JSON 顶层加 returnTransfer:true。只涉及虚拟金额。"
+          ? source.transfer.request
+            ? "用户向你发起了模拟收款，默认由你付款。若拒绝付款，在回复 JSON 顶层加 returnTransfer:true。不要另发转账，不可声称真实付款。"
+            : "用户刚发来一笔模拟转账，默认收下。若想退回，在回复 JSON 顶层加 returnTransfer:true。只涉及虚拟金额。"
           : '只有用户明确请你向用户转账时，可在回复 JSON 顶层加 "transfer":{"amount":"5.20","note":"请你喝茶"}，金额按用户要求，备注最多30字。这只是聊天模拟，不可声称真实付款。'
         : "") +
       (audio || separate || !b.autoLearn || source?.reactionId ? "本轮不提取记忆，memory 必须为空。" : "") +
