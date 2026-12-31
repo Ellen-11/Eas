@@ -36,6 +36,7 @@ import type { Person } from "./store";
 import { duration, parseLyrics, type Listening, type Track } from "./listening";
 import { DiscEditor } from "./DiscEditor";
 import type { HeartStyle } from "./hearts";
+import { useListeningScene } from "./ListeningScene";
 import "./listen.css";
 
 const modeIcons = {
@@ -46,8 +47,9 @@ const modeIcons = {
 };
 
 function Cover({ src }: { src?: string }) {
-  return src ? (
-    <img className="listenCover" src={src} alt="" />
+  const [failed, setFailed] = useState<string>();
+  return src && src !== failed ? (
+    <img className="listenCover" src={src} alt="" onError={() => setFailed(src)} />
   ) : (
     <span className="listenCover" />
   );
@@ -221,6 +223,9 @@ export function ListenTogether({
   chat,
 }: PlayerProps) {
   const { audio, playing, current, toast } = music;
+  const { backdrop, colors } = useListeningScene(
+    current.cover?.src ?? current.online?.cover,
+  );
   const [sheet, setSheet] = useState<"queue" | "more" | "online" | null>(null);
   const link = useHeartPicker(music);
   function chooseHeart() {
@@ -290,9 +295,7 @@ export function ListenTogether({
         aria-label="一起听歌"
         data-playing={playing}
       >
-        <div aria-hidden="true" className="listenScenery">
-          <Cover src={current.cover?.src ?? current.online?.cover} />
-        </div>
+        {backdrop}
         {editing && (
           <DiscEditor
             key={editing.image.src}
@@ -309,6 +312,8 @@ export function ListenTogether({
         )}
         <div
           className="listenBody"
+          data-cover-tone={colors?.tone}
+          style={colors && ({ "--accent": colors.accent } as CSSProperties)}
           inert={!!sheet || !!editing || !!link.picker}
           hidden={!!editing}
         >

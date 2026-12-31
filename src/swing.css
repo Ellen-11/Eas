@@ -1005,12 +1005,9 @@
 .swing .listenScenery {
   background:
     linear-gradient(#ffffffc9, #ffffffc9),
-    var(--swing-scene) center/100% 100%;
+    var(--swing-scene) center/100% 100% white;
 }
-.swing .listenScenery .listenCover {
-  opacity: 0.045;
-  filter: blur(16px) saturate(0.3);
-}
+.swing .listenScenery .listenCover,
 .swing .listenScenery::after {
   display: none;
 }

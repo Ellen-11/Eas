@@ -37,7 +37,21 @@ with sync_playwright() as w:
         assert p.locator(".duet").evaluate("el=>getComputedStyle(el,'::after').content") == "none"
     def upload(label, name, data, mimetype):
         p.get_by_label(label,exact=True).set_input_files({"name": name, "mimeType": mimetype, "buffer":data})
+    p.evaluate("""() => {
+        window.coverFades = 0;
+        document.addEventListener('animationstart', e => {
+            if (e.animationName === 'coverFade') window.coverFades++;
+        });
+    }""")
     tap("一起听歌")
+    expect(p.locator(".listenScenery")).to_be_visible()
+    def backdrop():
+        expect(p.locator('.listenBody[data-cover-tone]')).to_be_visible()
+        expect(p.locator('.sceneFade')).to_have_count(0)
+        bg=p.locator(".discScenery img")
+        expect(bg).to_be_visible()
+        assert bg.evaluate("el => getComputedStyle(el).filter.startsWith('blur(')")
+        return bg.get_attribute('src')
     tap("播放或暂停")
     playing(True)
     # Compare only the outer waves. Asymmetric hearts can hide a mirrored
@@ -133,6 +147,8 @@ with sync_playwright() as w:
     tap("完成")
     expect(p.locator('.labelArt img')).to_be_visible()
     expect(p.locator('.wax')).to_have_attribute("data-full","true")
+    custom_background=backdrop()
+    assert p.evaluate('window.coverFades') > 0
     custom=p.locator('.labelArt img').get_attribute('src')
     tap("上一曲")
     expect(p.locator('.labelArt span.listenCover')).to_be_visible()
@@ -141,11 +157,13 @@ with sync_playwright() as w:
     chooser.value.set_files("src/sea.webp")
     tap("保留黑胶")
     tap("完成")
+    assert backdrop()!=custom_background
     first=p.locator('.labelArt img').get_attribute('src')
     assert first != custom
     expect(p.locator('.wax')).to_have_attribute("data-full","false")
     tap("下一曲")
     expect(p.locator('.labelArt img')).to_have_attribute("src",custom)
+    assert backdrop()==custom_background
     dim = p.locator(".labelArt").bounding_box()
     assert abs(dim['width']-dim['height']) < 1
     expect(p.locator(".lyricView")).to_have_count(0)
@@ -231,5 +249,7 @@ with sync_playwright() as w:
     tap("听歌选项")
     tap("恢复默认唱片")
     expect(p.locator('.labelArt span.listenCover')).to_be_visible()
+    expect(p.locator(".discScenery")).to_have_count(0)
+    expect(p.locator(".listenScenery")).to_be_visible()
     assert not errors, errors
     print("Passed listening session, playback & seek, queue, decorative heart, cover, lyrics, mini controls, reduced motion and 6 sizes.")

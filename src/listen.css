@@ -25,11 +25,47 @@
     box-shadow: 0 23px 75px #0d32585c;
   }
 }
-.listenScenery {
-  position: absolute;
+.listenBackdrop {
   z-index: -1;
+  pointer-events: none;
+}
+.listenBackdrop,
+.listenScenery,
+.discScenery,
+.sceneFade {
+  position: absolute;
   inset: 0;
   overflow: hidden;
+}
+.discScenery {
+  background: #12141a;
+}
+.discScenery img {
+  position: absolute;
+  inset: -16%;
+  width: 132%;
+  height: 132%;
+  object-fit: cover;
+  filter: blur(7cqmin);
+}
+.discScenery[data-unsampled] img {
+  opacity: 0.32;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .listenBackdrop .sceneFade {
+    animation-name: coverFade !important;
+    animation-timing-function: ease-in-out !important;
+    animation-fill-mode: both !important;
+    animation-duration: var(--cover-fade) !important;
+  }
+}
+@keyframes coverFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 .listenCover {
   display: block;
@@ -991,4 +1027,69 @@ span.listenCover {
   .discTools {
     gap: 4px;
   }
+}
+
+/* Keep artwork colours local to the player, outside the editor and sheets. */
+.listenPlayer .listenBody[data-cover-tone] {
+  --ink: #211f23;
+  --deep: var(--accent);
+  --blue: var(--accent);
+  --muted: #353339;
+  --milk: var(--muted);
+  --border: rgb(23 20 27 / 20%);
+  color: var(--ink);
+  color-scheme: light;
+  text-shadow: none;
+}
+.listenPlayer .listenBody[data-cover-tone="dark"] {
+  --ink: #fff;
+  --muted: #f3f2f4;
+  --border: rgb(255 255 255 / 30%);
+  color-scheme: dark;
+}
+.listenPlayer
+  .listenBody[data-cover-tone]
+  :is(.listenTop, .duetTime, .duetTime time, .lyricView button) {
+  color: var(--deep);
+  text-shadow: none;
+  opacity: 1;
+}
+.listenPlayer
+  .listenBody[data-cover-tone]
+  .lyricView
+  button[aria-current="true"] {
+  color: var(--ink);
+}
+.listenPlayer .listenBody[data-cover-tone] .lucide {
+  color: var(--accent);
+}
+.listenPlayer .listenBody[data-cover-tone] .listenProgress input {
+  --bar: linear-gradient(
+    to right,
+    var(--accent) var(--progress),
+    var(--border) var(--progress)
+  );
+  accent-color: var(--accent);
+}
+.listenBody[data-cover-tone] .listenProgress input::-webkit-slider-thumb {
+  background: var(--accent);
+}
+.listenBody[data-cover-tone] .listenProgress input::-moz-range-thumb {
+  background: var(--accent);
+}
+.listenBody[data-cover-tone]
+  .heartLink
+  :is(
+    .pulseTrace,
+    .pulseHeart,
+    .pulseLight,
+    .pulseTip,
+    .pulseMist,
+    .heartMist,
+    .heartGlow
+  ) {
+  stroke: var(--accent);
+}
+.listenBody[data-cover-tone="dark"] .duet .duetFaces .plainAvatar {
+  background: rgb(0 0 0 / 20%);
 }
