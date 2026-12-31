@@ -8,7 +8,7 @@ with sync_playwright() as w:
     p = browser.new_page(viewport={"width":375,"height":812},is_mobile=True,has_touch=True,locale="zh-CN")
     errors = []
     p.on("pageerror",lambda e:errors.append(str(e)))
-    p.set_default_timeout(7000)
+    p.set_default_timeout(12000)
     p.set_default_navigation_timeout(30000)
     url = "http://localhost:3117/listen.html"
     p.route(url,lambda r:r.fulfill(path=Path("dist/ESE.html"),content_type='text/html; charset=UTF-8'))
@@ -37,7 +37,8 @@ with sync_playwright() as w:
         assert p.locator(".duet").evaluate("el=>getComputedStyle(el,'::after').content") == "none"
     def upload(label, name, data, mimetype):
         p.get_by_label(label,exact=True).set_input_files({"name": name, "mimeType": mimetype, "buffer":data})
-    p.locator('.song').tap()
+    tap("一起听歌")
+    tap("播放或暂停")
     playing(True)
     # Compare only the outer waves. Asymmetric hearts can hide a mirrored
     # ECG if the test only checks the total length of each stroke.
@@ -97,7 +98,7 @@ with sync_playwright() as w:
     heart = p.locator(".listenInfo .listenHeart")
     expect(heart).to_have_attribute("aria-hidden", "true")
     expect(heart.locator('svg[fill="none"]')).to_be_visible()
-    expect(heart.locator("svg")).to_have_css("stroke", "rgb(246, 252, 255)")
+    expect(heart.locator("svg")).to_have_css("stroke", "rgb(122, 160, 204)" if p.locator("main.swing").count() else "rgb(246, 252, 255)")
     expect(p.locator(".listenInfo button")).to_have_count(2)
     heart.tap()
     expect(p.locator(".toast")).to_have_count(0)

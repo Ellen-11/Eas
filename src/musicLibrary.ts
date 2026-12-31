@@ -1,3 +1,4 @@
+import type { Platform } from "./musicProtocol";
 import { delMany, get, getMany, promisifyRequest, set } from "idb-keyval";
 import { store } from "./persistence";
 
@@ -10,6 +11,8 @@ export type Track = {
   cover?: DiscCover;
   lyrics?: Lyric[];
   local?: StoredSong;
+  online?: { source: Platform; id: string; cover?: string };
+  trial?: { start: number; end: number };
   temporary?: boolean;
   temporaryLyrics?: boolean;
 };

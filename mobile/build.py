@@ -9,6 +9,7 @@ mode = sys.argv[1] if len(sys.argv) == 2 else ""
 if mode not in ("test", "apk", "web"):
     sys.exit("Usage: python mobile/build.py test|apk|web")
 test = mode == "test"
+preview = test and os.environ.get("ESE_MUSIC_PREVIEW") == "1"
 out = root / "dist" / ("test-channel" if test else "channel")
 if out.exists():
     sys.exit("Run npm run build first. Output already exists.")
@@ -59,14 +60,31 @@ with tempfile.TemporaryDirectory(dir=root/"dist") as folder:
             sys.exit("APK mismatch")
         shutil.copyfile(prior/"ESE.apk", apk)
     else:
+        run("npm", "run", "build:music")
+        for item in ("music.html", "music-notices.txt"):
+            shutil.copyfile(root / "dist" / item, assets / item)
         shutil.copyfile(web, assets/"ESE.html")
         shutil.copyfile("mobile/release.json", assets/"release.json")
+        manifest = Path("mobile/AndroidManifest.xml")
+        sources = list(Path("mobile/src").glob("*.java"))
+        if preview:
+            # Never reuse the installed ESE app or its FileProvider authority in a side-by-side test.
+            original = attrs["package"]
+            attrs["package"] += ".musicpreview"
+            for path in [manifest, *sources]:
+                text = path.read_text().replace(original, attrs["package"])
+                if path == manifest:
+                    text = text.replace('android:label="ESE"', 'android:label="ESE 音乐预览"')
+                    text = text.replace('<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>', '')
+                (work/path.name).write_text(text)
+            sources = [work/path.name for path in sources]
+            manifest = work/manifest.name
         classes = work/"classes"
         classes.mkdir()
         run("java","-m","jdk.compiler/com.sun.tools.javac.Main","-source","8","-target","8",
-            "-classpath",jar,"-d",classes,*Path("mobile/src").glob("*.java"))
+            "-classpath",jar,"-d",classes,*sources)
         run(tools/"d8","--min-api","26","--lib",jar,"--output",work,*classes.rglob("*.class"))
-        run(tools/"aapt","package","-f","-M","mobile/AndroidManifest.xml","-S","mobile/res",
+        run(tools/"aapt","package","-f","-M",manifest,"-S","mobile/res",
             "-A",assets,"-I",jar,"-F",work/"base.apk")
         with zipfile.ZipFile(work/"base.apk","a") as z:
             z.write(work/"classes.dex","classes.dex",zipfile.ZIP_DEFLATED)

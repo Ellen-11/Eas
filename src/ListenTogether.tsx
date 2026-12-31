@@ -1,3 +1,5 @@
+import { OnlineMusic } from "./OnlineMusic";
+import { platforms } from "./musicProtocol";
 import { useSwipeBack } from "./useSwipeBack";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
@@ -12,6 +14,8 @@ import {
   ImagePlus,
   RotateCcw,
   ListMusic,
+  Library,
+  LoaderCircle,
   ListOrdered,
   LogOut,
   MessageCircle,
@@ -101,7 +105,9 @@ function Turntable({
     >
       <span className="wax" data-full={!!music.current.cover?.full}>
         <span className="labelArt" key={music.index}>
-          <Cover src={music.current.cover?.src} />
+          <Cover
+            src={music.current.cover?.src ?? music.current.online?.cover}
+          />
         </span>
       </span>
     </button>
@@ -127,7 +133,11 @@ function Duet({
     duration(seconds % 3600);
   return (
     <div className="duet">
-      <LinkedAvatars heart={heart} chooseHeart={chooseHeart} profile={profile} />
+      <LinkedAvatars
+        heart={heart}
+        chooseHeart={chooseHeart}
+        profile={profile}
+      />
       <div className="duetTime">
         和<span>{name}</span>累计听了 <time>{total}</time>
       </div>
@@ -144,12 +154,15 @@ function LyricView({
   back: () => void;
   importLrc: () => void;
 }) {
-  const rows = music.current.lyrics;
+  const preview = music.current.trial;
+  const rows = music.current.lyrics?.filter(
+    (line) => !preview || (line.at >= preview.start && line.at < preview.end),
+  );
   let index = -1;
   if (rows)
     while (
       index + 1 < rows.length &&
-      rows[index + 1].at <= music.audio.currentTime
+      rows[index + 1].at <= music.audio.currentTime + (preview?.start ?? 0)
     )
       index++;
   const ref = useRef<HTMLButtonElement>(null);
@@ -160,10 +173,10 @@ function LyricView({
         ? "instant"
         : "smooth",
     });
-  }, [index, rows]);
+  }, [index, music.current.lyrics, preview]);
   return (
     <div className="lyricView">
-      {rows ? (
+      {rows?.length ? (
         <section>
           {rows.map((line, i) => (
             <button
@@ -171,7 +184,7 @@ function LyricView({
               ref={i === index ? ref : null}
               aria-current={index === i}
               onClick={() => {
-                music.audio.currentTime = line.at;
+                music.audio.currentTime = line.at - (preview?.start ?? 0);
                 if (music.audio.paused) music.play();
               }}
             >
@@ -208,7 +221,7 @@ export function ListenTogether({
   chat,
 }: PlayerProps) {
   const { audio, playing, current, toast } = music;
-  const [sheet, setSheet] = useState<"queue" | "more" | null>(null);
+  const [sheet, setSheet] = useState<"queue" | "more" | "online" | null>(null);
   const link = useHeartPicker(music);
   function chooseHeart() {
     setSheet(null);
@@ -246,11 +259,14 @@ export function ListenTogether({
   function dismiss() {
     if (editing) edit(undefined);
     else if (link.picker) link.cancel();
+    else if (sheet === "online") setSheet("queue");
     else if (sheet) setSheet(null);
     else if (lyrics) showLyrics(false);
     else close();
   }
-  const swipeBack = useSwipeBack(editing || link.picker || sheet || lyrics ? dismiss : undefined);
+  const swipeBack = useSwipeBack(
+    editing || link.picker || sheet || lyrics ? dismiss : undefined,
+  );
   const lyricTarget = useRef<Track | null>(null);
   const importLrc = () => {
     lyricTarget.current = current;
@@ -275,7 +291,7 @@ export function ListenTogether({
         data-playing={playing}
       >
         <div aria-hidden="true" className="listenScenery">
-          <Cover src={current.cover?.src} />
+          <Cover src={current.cover?.src ?? current.online?.cover} />
         </div>
         {editing && (
           <DiscEditor
@@ -351,6 +367,12 @@ export function ListenTogether({
             >
               <strong>{current.name}</strong>
               <span>
+                {music.resolving
+                  ? "正在连接… · "
+                  : current.trial
+                    ? "试听 · "
+                    : ""}
+                {current.online && platforms[current.online.source] + " · "}
                 {current.artist}
                 {current.temporary
                   ? " · 仅本次可用"
@@ -408,7 +430,9 @@ export function ListenTogether({
               title={playing ? "暂停" : "播放"}
               onClick={music.toggle}
             >
-              {playing ? (
+              {music.resolving ? (
+                <LoaderCircle size={25} />
+              ) : playing ? (
                 <Pause size={27} fill="currentColor" />
               ) : (
                 <Play size={27} fill="currentColor" />
@@ -430,147 +454,170 @@ export function ListenTogether({
               if (e.target === e.currentTarget) setSheet(null);
             }}
           >
-            <div
-              className="listenSheet"
-              role="dialog"
-              aria-label={sheet === "queue" ? "播放列表" : "听歌选项"}
-            >
-              <header>
-                <h3>
-                  {sheet === "queue" ? (
-                    <>
-                      播放列表 <span>({music.tracks.length})</span>
-                    </>
-                  ) : (
-                    "一起听"
-                  )}
-                </h3>
-                <button
-                  className="importTrack"
-                  disabled={music.loading || music.busy}
-                  onClick={() => files.current?.click()}
-                >
-                  <Plus size={16} />
-                  {music.loading
-                    ? "读取中…"
-                    : music.busy
-                      ? "处理中…"
-                      : "导入歌曲"}
-                </button>
-                <button
-                  aria-label="收起"
-                  autoFocus
-                  onClick={() => setSheet(null)}
-                >
-                  <X size={21} />
-                </button>
-              </header>
-              {sheet === "queue" ? (
-                music.tracks.map((item, n) => (
-                  <div className="queueRow" key={item.coverKey}>
-                    <button
-                      className="queueTrack"
-                      aria-current={n === music.index}
-                      onClick={() => {
-                        music.play(n, true);
-                        setSheet(null);
-                      }}
-                    >
-                      <Cover src={item.cover?.src} />
-                      <span>
-                        <strong>{item.name}</strong>
-                        <span>
-                          {item.artist}
-                          {item.temporary
-                            ? " · 仅本次可用"
-                            : item.temporaryLyrics
-                              ? " · 歌词未保存"
-                              : ""}
-                        </span>
-                      </span>
-                      {n === music.index &&
-                        (playing ? (
-                          <AudioLines size={20} />
-                        ) : (
-                          <Check size={19} />
-                        ))}
-                    </button>
-                    {item.local && (
-                      <button
-                        className="removeTrack"
-                        aria-label={"移除歌曲 " + item.name}
-                        disabled={music.busy}
-                        onClick={() => {
-                          if (
-                            confirm(
-                              "从本机音乐库移除《" +
-                                item.name +
-                                "》及其封面和歌词？原文件不受影响。",
-                            )
-                          )
-                            void music.remove(item);
-                        }}
-                      >
-                        <Trash2 size={17} />
-                      </button>
+            {sheet === "online" ? (
+              <OnlineMusic
+                music={music}
+                close={() => setSheet(null)}
+                back={() => setSheet("queue")}
+              />
+            ) : (
+              <div
+                className="listenSheet"
+                role="dialog"
+                aria-label={sheet === "queue" ? "播放列表" : "听歌选项"}
+              >
+                <header>
+                  <h3>
+                    {sheet === "queue" ? (
+                      <>
+                        播放列表 <span>({music.tracks.length})</span>
+                      </>
+                    ) : (
+                      "一起听"
                     )}
-                  </div>
-                ))
-              ) : (
-                <>
-                  <button onClick={chooseCover}>
-                    <ImagePlus size={20} />
-                    自定义唱片图片
-                  </button>
-                  {current.cover && (
-                    <button
-                      onClick={() => {
-                        void music.setCover(current);
-                        setSheet(null);
-                      }}
-                    >
-                      <RotateCcw size={20} />
-                      恢复默认唱片
-                    </button>
-                  )}
-                  <button onClick={chooseHeart}>
-                    <HeartPulse size={20} />
-                    心动连线
-                  </button>
-                  <button onClick={importLrc}>
-                    <FileMusic size={20} />
-                    导入 LRC 歌词
+                  </h3>
+                  <button
+                    className="importTrack"
+                    disabled={music.loading || music.busy}
+                    onClick={() => files.current?.click()}
+                  >
+                    <Plus size={16} />
+                    {music.loading
+                      ? "读取中…"
+                      : music.busy
+                        ? "处理中…"
+                        : "导入歌曲"}
                   </button>
                   <button
-                    onClick={() => {
-                      showLyrics(!lyrics);
-                      setSheet(null);
-                    }}
+                    aria-label="收起"
+                    autoFocus
+                    onClick={() => setSheet(null)}
                   >
-                    <Music2 size={20} />
-                    {lyrics ? "返回唱片" : "查看歌词"}
+                    <X size={21} />
                   </button>
-                  {music.joined && (
+                </header>
+                {window.eseMusic && (
+                  <button
+                    className="catalogOpen"
+                    aria-label="在线音乐"
+                    onClick={() => setSheet("online")}
+                  >
+                    <Library size={19} />
+                    在线音乐 <small>网易云 · QQ 音乐</small>
+                  </button>
+                )}
+                {sheet === "queue" ? (
+                  music.tracks.map((item, n) => (
+                    <div className="queueRow" key={item.coverKey}>
+                      <button
+                        className="queueTrack"
+                        aria-current={n === music.index}
+                        onClick={() => {
+                          music.play(n, true);
+                          setSheet(null);
+                        }}
+                      >
+                        <Cover src={item.cover?.src ?? item.online?.cover} />
+                        <span>
+                          <strong>{item.name}</strong>
+                          <span>
+                            {item.online &&
+                              platforms[item.online.source] + " · "}
+                            {item.artist}
+                            {item.temporary
+                              ? " · 仅本次可用"
+                              : item.temporaryLyrics
+                                ? " · 歌词未保存"
+                                : ""}
+                          </span>
+                        </span>
+                        {n === music.index &&
+                          (playing ? (
+                            <AudioLines size={20} />
+                          ) : (
+                            <Check size={19} />
+                          ))}
+                      </button>
+                      {(item.local || item.online) && (
+                        <button
+                          className="removeTrack"
+                          aria-label={"移除歌曲 " + item.name}
+                          disabled={music.busy}
+                          onClick={() => {
+                            if (
+                              item.online ||
+                              confirm(
+                                "从本机音乐库移除《" +
+                                  item.name +
+                                  "》及其封面和歌词？原文件不受影响。",
+                              )
+                            )
+                              void music.remove(item);
+                          }}
+                        >
+                          <Trash2 size={17} />
+                        </button>
+                      )}
+                    </div>
+                  ))
+                ) : (
+                  <>
+                    <button onClick={chooseCover}>
+                      <ImagePlus size={20} />
+                      自定义唱片图片
+                    </button>
+                    {current.cover && (
+                      <button
+                        onClick={() => {
+                          void music.setCover(current);
+                          setSheet(null);
+                        }}
+                      >
+                        <RotateCcw size={20} />
+                        恢复默认唱片
+                      </button>
+                    )}
+                    <button onClick={chooseHeart}>
+                      <HeartPulse size={20} />
+                      心动连线
+                    </button>
+                    <button onClick={importLrc}>
+                      <FileMusic size={20} />
+                      导入 LRC 歌词
+                    </button>
                     <button
                       onClick={() => {
-                        music.end();
-                        close();
+                        showLyrics(!lyrics);
+                        setSheet(null);
                       }}
                     >
-                      <LogOut size={20} />
-                      结束一起听
+                      <Music2 size={20} />
+                      {lyrics ? "返回唱片" : "查看歌词"}
                     </button>
-                  )}
-                </>
-              )}
-              <p>
-                {music.tracks.some((t) => t.temporary || t.temporaryLyrics)
-                  ? "部分内容未保存，请检查本机空间后重新导入"
-                  : music.busy
-                    ? "正在更新本机音乐库，请稍候"
-                    : "歌曲、歌词和唱片图片保存在本机"}
-              </p>
-            </div>
+                    {music.joined && (
+                      <button
+                        onClick={() => {
+                          music.end();
+                          close();
+                        }}
+                      >
+                        <LogOut size={20} />
+                        结束一起听
+                      </button>
+                    )}
+                  </>
+                )}
+                <p>
+                  {music.tracks.some((t) => t.temporary || t.temporaryLyrics)
+                    ? "部分内容未保存，请检查本机空间后重新导入"
+                    : music.busy
+                      ? "正在更新本机音乐库，请稍候"
+                      : music.tracks.some((t) => t.online)
+                        ? "本地曲目保存在本机，在线曲目仅本次排队"
+                        : "歌曲、歌词和唱片图片保存在本机"}
+                </p>
+              </div>
+            )}
           </div>
         )}
         <input
@@ -660,7 +707,7 @@ export function MiniPlayer({
       data-full={music.current.cover?.full}
     >
       <button className="miniName" onClick={expand} aria-label="展开一起听">
-        <Cover src={music.current.cover?.src} />
+        <Cover src={music.current.cover?.src ?? music.current.online?.cover} />
         <span>一起听 · {music.current.name}</span>
       </button>
       <button

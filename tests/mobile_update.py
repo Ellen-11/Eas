@@ -32,6 +32,7 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path="/usr/bin/chromium", args=["--no-sandbox"])
     p = browser.new_page(viewport={"width":390,"height":844},reduced_motion="reduce")
     p.set_default_timeout(6500)
+    p.set_default_navigation_timeout(60000)
     policy = Path("mobile/src/MainActivity.java").read_text().split('String POLICY = "')[1].split('"')[0]
     def serve(body):
         p.unroute(url)

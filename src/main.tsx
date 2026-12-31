@@ -532,7 +532,7 @@ function App() {
     toggle(false);
     sidebar.setDrawer(false);
     if (sidePage && nested) setSideTarget(target);
-    if (target === "语音通话") music.audio.pause();
+    if (target === "语音通话") music.pause();
     if (target === "他的视角") return screenshot();
     if (["世界书", "成长与历史", "生活与情绪", "日记本", "人格与记忆"].includes(target)) {
       setMindTab(target === "人格与记忆" ? "" : target);

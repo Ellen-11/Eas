@@ -20,7 +20,7 @@ import org.json.JSONObject;
 public final class MainActivity extends Activity {
     static final String ORIGIN = "https://appassets.androidplatform.net";
     static final String URL = ORIGIN + "/ESE.html";
-    static final String POLICY = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' blob:; img-src data: blob: https:; font-src data: blob:; media-src data: blob:; connect-src https: blob: data:; base-uri 'none'; form-action 'none'";
+    static final String POLICY = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' blob:; img-src data: blob: https:; font-src data: blob:; media-src data: blob: https://*.music.126.net https://*.qq.com https://*.qqmusic.com; connect-src https: blob: data:; base-uri 'none'; form-action 'none'";
     final ExecutorService worker = Executors.newSingleThreadExecutor();
     final ExecutorService network = Executors.newSingleThreadExecutor();
     final AtomicBoolean busy = new AtomicBoolean();
@@ -32,6 +32,7 @@ public final class MainActivity extends Activity {
     final McpTransport mcp = new McpTransport(this::send);
     Updates updates;
     Secrets secrets;
+    MusicService music;
     ValueCallback<Uri[]> selection;
     TextToSpeech speech;
     String export;
@@ -54,6 +55,7 @@ public final class MainActivity extends Activity {
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         web.setWebViewClient(new WebViewClient() {
@@ -153,6 +155,10 @@ public final class MainActivity extends Activity {
         } catch (Exception ignored) {}
     }
     void check() {
+        if (getPackageName().endsWith(".musicpreview")) {
+            status("音乐预览版不接收正式更新", null, false);
+            return;
+        }
         if (updates == null || !busy.compareAndSet(false, true)) return;
         network.execute(() -> {
             try { updates.check(); }
@@ -174,6 +180,10 @@ public final class MainActivity extends Activity {
                 worker.execute(() -> {
                     try { secrets.write(value); } catch (Exception e) { toast("密钥未能保存"); }
                 });
+                break;
+            case "music":
+                if (music == null) music = new MusicService(this);
+                music.submit(m.getString("value"));
                 break;
             case "mcp": mcp.start(m); break;
             case "cancelMcp": mcp.cancel(m.getInt("id")); break;
@@ -272,6 +282,7 @@ public final class MainActivity extends Activity {
         port = null;
         if (speech != null) speech.shutdown();
         mcp.close();
+        if (music != null) music.close();
         network.shutdownNow();
         worker.shutdown();
         web.destroy();

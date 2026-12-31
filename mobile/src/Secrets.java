@@ -9,9 +9,10 @@ import javax.crypto.spec.GCMParameterSpec;
 import static android.security.keystore.KeyProperties.*;
 
 final class Secrets {
-    private static final String NAME = "ese.credentials.v1";
+    private final String NAME;
     private final SharedPreferences prefs;
-    Secrets(Context c) { prefs = c.getSharedPreferences(NAME, 0); }
+    Secrets(Context c) { this(c, "ese.credentials.v1"); }
+    Secrets(Context c, String name) { NAME = name; prefs = c.getSharedPreferences(NAME, 0); }
 
     private SecretKey key(boolean create) throws Exception {
         KeyStore ks = KeyStore.getInstance("AndroidKeyStore");

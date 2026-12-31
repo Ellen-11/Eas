@@ -1,3 +1,5 @@
+import { musicRequest } from "./musicClient";
+import type { Platform, Song } from "./musicProtocol";
 import { useEffect, useRef, useState } from "react";
 import { del, set } from "idb-keyval";
 import { store } from "./persistence";
@@ -207,29 +209,127 @@ export function useListening(toast: (msg: string) => void) {
       audio.removeEventListener("timeupdate", clock.tick);
       document.removeEventListener("visibilitychange", clock.checkpoint);
       window.removeEventListener("pagehide", clock.checkpoint);
+      generation.current++;
       audio.pause();
       if (objectURL.current) URL.revokeObjectURL(objectURL.current);
     };
   }, [audio, tracks, clock]);
 
+  const generation = useRef(0);
+  const [resolving, setResolving] = useState(false);
+  function pause() {
+    generation.current++;
+    setResolving(false);
+    audio.pause();
+  }
   function selectSource(n: number) {
+    pause();
     clock.stop();
     const previous = objectURL.current;
-    const local = tracks[n].local;
-    objectURL.current = local ? URL.createObjectURL(local.audio) : "";
-    audio.src = objectURL.current || builtIn;
+    const track = tracks[n];
+    objectURL.current = track.local
+      ? URL.createObjectURL(track.local.audio)
+      : "";
+    if (track.online) {
+      audio.removeAttribute("src");
+      audio.load();
+    } else audio.src = objectURL.current || builtIn;
     if (previous) URL.revokeObjectURL(previous);
     selected.current = n;
     select(n);
   }
+  async function stream(track: Track) {
+    const { source, id } = track.online!;
+    const ticket = ++generation.current;
+    setResolving(true);
+    // Cover and lyrics chosen by the listener override platform defaults.
+    void restoreArtAndLyrics([track])
+      .catch(() => {})
+      .then(async () => {
+        if (!track.lyrics && ticket === generation.current) {
+          const rows = await musicRequest(source, "lyrics", { id });
+          if (rows.length && !track.lyrics) track.lyrics = rows;
+        }
+        if (tracks.includes(track)) repaint((n) => n + 1);
+      })
+      .catch(() => {});
+    try {
+      const result = await musicRequest(source, "stream", { id });
+      if (ticket !== generation.current) return;
+      track.trial = result.trial;
+      audio.src = result.url;
+      if (result.trial) toast("当前账号仅可试听这首歌的部分片段");
+      await audio.play();
+    } catch (e) {
+      if (ticket === generation.current)
+        toast(
+          e instanceof Error && e.name === "Error"
+            ? e.message
+            : "无法播放，请重新点播放或换一首",
+        );
+    } finally {
+      if (ticket === generation.current) setResolving(false);
+    }
+  }
   function play(n = selected.current, restart = false) {
     interacted.current = true;
-    if (selected.current !== n) selectSource(n);
-    else if (restart || audio.ended) audio.currentTime = 0;
-    void saveSelected(tracks[n]).catch(() => {});
+    const track = tracks[n];
+    if (!track) return;
+    if (selected.current !== n || (restart && track.online)) selectSource(n);
+    if (
+      track.online &&
+      (restart || !audio.hasAttribute("src") || audio.error || audio.ended)
+    ) {
+      void stream(track);
+      return;
+    }
+    if (restart || audio.ended) audio.currentTime = 0;
+    if (!track.online) void saveSelected(track).catch(() => {});
     audio.play().catch((e) => {
       if (e.name !== "AbortError") toast("无法播放，请检查音频格式");
     });
+  }
+  function enqueue(source: Platform, songs: Song[], start?: Song) {
+    const known = new Map(tracks.map((t) => [t.coverKey, t]));
+    const before = tracks.length;
+    const key = (song: Song) => `ese-disc:${source}:${song.id}`;
+    for (const song of songs) {
+      const coverKey = key(song);
+      if (known.has(coverKey)) continue;
+      const track: Track = {
+        name: song.title,
+        artist: song.artist,
+        coverKey,
+        online: { source, id: song.id, cover: song.cover },
+      };
+      known.set(coverKey, track);
+      tracks.push(track);
+    }
+    // For “play all”, keep the loaded page contiguous even if a song was
+    // already queued earlier. Preserve every unrelated local or online track.
+    if (start && songs.length > 1) {
+      const block = new Set(songs.map((song) => known.get(key(song))!));
+      const previous = tracks[selected.current];
+      const others = tracks.filter((t) => !block.has(t));
+      tracks.splice(0, tracks.length, ...others, ...block);
+      selected.current = tracks.indexOf(previous);
+      select(selected.current);
+    }
+    repaint((n) => n + 1);
+    if (start) play(tracks.indexOf(known.get(key(start))!), true);
+    else toast(before === tracks.length ? "已在播放列表中" : "已加入播放列表");
+  }
+  function forget(source: Platform) {
+    if (tracks[selected.current].online?.source === source) {
+      end();
+      selectSource(0);
+    }
+    const previous = tracks[selected.current];
+    const kept = tracks.filter((t) => t.online?.source !== source);
+    tracks.splice(0, tracks.length, ...kept);
+    selected.current = tracks.indexOf(previous);
+    select(selected.current);
+    repaint((n) => n + 1);
   }
   function skip(direction: number) {
     const index = selected.current;
@@ -302,21 +402,26 @@ export function useListening(toast: (msg: string) => void) {
     );
     setBusy(false);
   }
+  function detach(track: Track) {
+    const n = tracks.indexOf(track);
+    if (selected.current === n) {
+      end();
+      selectSource(0);
+      void saveSelected(tracks[0]).catch(() => {});
+    } else if (selected.current > n) {
+      selected.current--;
+      select(selected.current);
+    }
+    tracks.splice(n, 1);
+    repaint((n) => n + 1);
+  }
   async function remove(track: Track) {
+    if (track.online && tracks.includes(track)) return detach(track);
     if (!track.local || busy || loading || !tracks.includes(track)) return;
     setBusy(true);
     try {
       if (!track.temporary) await removeSong(track);
-      const n = tracks.indexOf(track);
-      if (selected.current === n) {
-        end();
-        selectSource(0);
-        void saveSelected(tracks[0]).catch(() => {});
-      } else if (selected.current > n) {
-        selected.current--;
-        select(selected.current);
-      }
-      tracks.splice(n, 1);
+      detach(track);
       toast("已从音乐库移除");
     } catch {
       toast("移除失败，请重试");
@@ -325,7 +430,7 @@ export function useListening(toast: (msg: string) => void) {
     }
   }
   function end() {
-    audio.pause();
+    pause();
     audio.currentTime = 0;
     clock.stop();
     setPlaying(false);
@@ -350,6 +455,10 @@ export function useListening(toast: (msg: string) => void) {
     cycle,
     play,
     skip,
+    pause,
+    resolving,
+    enqueue,
+    forget,
     add,
     loading,
     busy,
@@ -360,7 +469,7 @@ export function useListening(toast: (msg: string) => void) {
     toast,
     // Replies can finish after a track change or a minimized player.
     nowPlaying: () => (audio.paused ? "" : tracks[selected.current].name),
-    toggle: () => (audio.paused ? play() : audio.pause()),
+    toggle: () => (audio.paused && !resolving ? play() : pause()),
   };
 }
 

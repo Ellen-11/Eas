@@ -6,6 +6,7 @@
     serial = 0;
   const queue = [];
   window.eseNative = send;
+  window.eseMusic = value => send("music", { value });
   function send(action, options = {}) {
     const message = JSON.stringify({ action, ...options });
     if (port) port.postMessage(message);
@@ -15,7 +16,9 @@
     if (port || event.data !== "ese" || !event.ports[0]) return;
     port = event.ports[0];
     port.onmessage = ({ data }) => {
-      if (data === "mcp:ready") {
+      if (data.startsWith("music:")) {
+        window.dispatchEvent(new CustomEvent("eseMusicResult", { detail: data.slice(6) }));
+      } else if (data === "mcp:ready") {
         window.eseMcp = (request) => send(request.rpc ? "mcp" : "cancelMcp", request);
       } else if (data.startsWith("mcp:")) {
         window.dispatchEvent(new CustomEvent("eseMcpResponse", { detail: data }));
@@ -109,6 +112,10 @@
       "button.zoom",
       ".profileWindow [aria-label='返回资料']",
       ".profileWindow [aria-label='返回']",
+      ".listenScrim [data-login-cancel]",
+      ".listenScrim [data-catalog-back]",
+      ".listenScrim [data-music-back]",
+      ".listenScrim [aria-label=收起]",
       ".listenTop [aria-label='关闭']",
       ".callEnd",
       ".modal [data-swipe-back]",
