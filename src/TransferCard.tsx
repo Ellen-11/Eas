@@ -8,35 +8,36 @@ import {
 } from "lucide-react";
 import { Avatar } from "./avatar";
 import { clock, date, db, type Message } from "./store";
-import { makeTransfer, money, transferLabels, type Transfer } from "./transfer";
+import { makeTransfer, money, statusLabel, type Transfer } from "./transfer";
 import "./transfer.css";
 
-export function TransferForm({ send }: { send: (value: Transfer) => void }) {
+export function TransferForm({ request, send }: { request: boolean; send: (value: Transfer) => void }) {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const value = makeTransfer(amount, note);
+  const action = request ? "收款" : "转账";
   return (
     <form
       className="remitForm"
       onSubmit={(e) => {
         e.preventDefault();
-        if (value) send(value);
+        if (value) send(request ? { ...value, request } : value);
       }}
     >
       <div className="remitTo">
         <Avatar owner={0} size={44} plain />
         <div>
-          <small>转账给</small>
+          <small>{request ? "向对方收款" : "转账给"}</small>
           <strong>{db.people[0].name}</strong>
         </div>
         <Heart size={17} fill="currentColor" />
       </div>
       <label className="remitAmount">
-        转账金额
+        {action}金额
         <span>
           ¥
           <input
-            aria-label="转账金额"
+            aria-label={action + "金额"}
             inputMode="decimal"
             autoComplete="off"
             placeholder="0.00"
@@ -62,7 +63,7 @@ export function TransferForm({ send }: { send: (value: Transfer) => void }) {
         ))}
       </div>
       <label className="remitNote">
-        转账备注
+        {action}备注
         <input
           value={note}
           maxLength={30}
@@ -71,7 +72,7 @@ export function TransferForm({ send }: { send: (value: Transfer) => void }) {
         />
       </label>
       <button className="primary" disabled={!value}>
-        确认转账{value && " ¥" + money(value.cents)}
+        {request ? "发起收款" : "确认转账"}{value && " ¥" + money(value.cents)}
       </button>
     </form>
   );
@@ -106,15 +107,15 @@ export function TransferCard({
         </span>
         <span>
           <strong>¥{money(value.cents)}</strong>
-          <span>{value.note || (mine ? "转给对方" : "转给你")}</span>
+          <span>{value.note || (value.request ? (mine ? "向对方收款" : "向你收款") : mine ? "转给对方" : "转给你")}</span>
         </span>
       </span>
       <span className="remitFoot">
-        转账
+        {value.request ? "收款" : "转账"}
         <span>
-          {value.status === "pending" && mine
+          {value.status === "pending" && mine && !value.request
             ? "等待对方收款"
-            : transferLabels[value.status]}
+            : statusLabel(value, mine)}
           <ChevronRight size={13} />
         </span>
       </span>
@@ -137,21 +138,21 @@ export function TransferDetail({
     <div className="remitDetail">
       <Avatar owner={0} size={48} plain />
       <span>
-        {message.me ? "转给 " : "来自 "}
+        {t.request ? "收款对象 · " : message.me ? "转给 " : "来自 "}
         {peer}
       </span>
       <strong>¥{money(t.cents)}</strong>
       {t.note && <span>{t.note}</span>}
       <b>
-        {message.me && t.status === "pending"
+        {message.me && !t.request && t.status === "pending"
           ? "等待对方收款"
-          : transferLabels[t.status]}
+          : statusLabel(t)}
       </b>
       <small>
         发起于 {date(message.t)} {clock(message.t)}
         {t.settledAt &&
           " · " +
-            transferLabels[t.status] +
+            statusLabel(t) +
             " " +
             date(t.settledAt) +
             " " +
@@ -170,7 +171,7 @@ export function TransferDetail({
         ) : (
           !busy && (
             <button className="soft" onClick={() => decide("returned")}>
-              撤回转账
+              {t.request ? "撤回收款" : "撤回转账"}
             </button>
           )
         ))}

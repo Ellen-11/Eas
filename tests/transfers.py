@@ -78,12 +78,24 @@ with sync_playwright() as w:
     tap("从这里截取他的视角")
     expect(p.locator(".shotModal .mine .remitCard").first).to_contain_text("等待对方收款")
     tap("关闭")
+    tap("收款")
+    p.get_by_label("收款金额", exact=True).fill("8.88")
+    p.get_by_label("收款备注").fill("早餐")
+    tap("发起收款 ¥8.88")
+    expect(cards.last).to_contain_text("等待对方付款")
+    expect(cards.last).to_contain_text("已收款")
+    p.reload()
+    expect(cards.last).to_contain_text("早餐")
+    cards.last.tap()
+    expect(p.locator(".remitDetail")).to_contain_text("收款对象")
+    tap("关闭")
     # Route every model request to a local stub. No keys or third-party services.
     p.set_viewport_size({"width":375, "height":812})
     responses = [
         {"lines":["留着自己用吧"],"returnTransfer":True},
         {"lines":["午饭我请"],"transfer":{"amount":"12.30","note":"吃点好的"}},
         {"lines":["这次先不转了"],"transfer":{"amount":"-8"}},
+        {"lines":["这次先不付啦"],"returnTransfer":True},
     ]
     def mock(route):
         content = json.dumps(responses.pop(0))
@@ -102,15 +114,20 @@ with sync_playwright() as w:
     open_form()
     tap("520")
     confirm.tap()
-    expect(cards).to_have_count(5)
+    expect(cards).to_have_count(6)
     expect(cards.last).to_have_attribute("data-status", "returned")
     say("给我转12.30")
-    expect(cards).to_have_count(6)
+    expect(cards).to_have_count(7)
     expect(cards.last).to_contain_text("吃点好的")
     expect(cards.last).to_contain_text("¥12.30")
     say("再给我转一笔")
     expect(p.get_by_text("这次先不转了",exact=True)).to_be_visible()
-    expect(cards).to_have_count(6)
+    expect(cards).to_have_count(7)
+    tap("收款")
+    tap("52")
+    confirm.tap()
+    expect(cards).to_have_count(8)
+    expect(cards.last).to_contain_text("已拒绝")
     assert not responses
     assert not errors, errors
     browser.close()

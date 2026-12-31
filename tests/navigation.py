@@ -19,8 +19,8 @@ with sync_playwright() as w:
             p.wait_for_timeout(350)
             p.screenshot(path='/tmp/nav-'+key+'.png')
     bar=p.locator('.writeField')
-    expect(bar.locator('button')).to_have_count(3)
-    assert bar.locator("button").evaluate_all("buttons => buttons.map(b=>b.title)")==['转账','相册','表情']
+    expect(bar.locator('button')).to_have_count(4)
+    assert bar.locator("button").evaluate_all("buttons => buttons.map(b=>b.title)")==['转账','收款','相册','表情']
     assert bar.locator("textarea").bounding_box()["width"]>=80
     shot('bar')
     bar.locator("textarea").fill("保留草稿")

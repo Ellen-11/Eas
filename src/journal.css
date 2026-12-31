@@ -511,6 +511,10 @@ article > .dolphin ~ .compose {
   .writeField {
     padding-inline: 6px 3px;
   }
+  .writeField > button {
+    width: 27px;
+    padding: 0;
+  }
 }
 .stationery .entry textarea {
   color: var(--ink);
