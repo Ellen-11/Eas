@@ -111,9 +111,11 @@ final class Updates {
         finishRequest(null);
         httpStatus = 0;
         logging = true;
-        app.send("request:start:" + (path.equals("update.json") ? "manifest"
+        boolean manualManifest = path.startsWith("update.json?check=");
+        app.send("request:start:" + (manualManifest || path.equals("update.json") ? "manifest"
                 : path.startsWith("web/") ? "web" : "apk"));
         HttpURLConnection c = (HttpURLConnection)new URL(ROOT + path).openConnection();
+        if (manualManifest) c.setRequestProperty("Cache-Control", "no-cache");
         c.setInstanceFollowRedirects(false);
         c.setUseCaches(false);
         c.setConnectTimeout(12000);
@@ -161,9 +163,9 @@ final class Updates {
         if (!installed.packageName.equals(info.getString("package"))) throw new SecurityException();
         return info;
     }
-    void check() throws Exception {
+    void check(boolean manual) throws Exception {
         try {
-            checkChannel();
+            checkChannel(manual);
         } catch (Exception error) {
             finishRequest(error);
             throw error;
@@ -171,22 +173,34 @@ final class Updates {
             finishRequest(null);
         }
     }
-    private void checkChannel() throws Exception {
+    private void checkChannel(boolean manual) throws Exception {
         File[] pages = dir.listFiles((folder, name) -> name.matches("page-[0-9]+[.]html"));
-        int pending = new JSONObject(prefs.getString("pending", "{}")).optInt("revision", -1);
+        JSONObject pendingInfo = new JSONObject(prefs.getString("pending", "{}"));
+        int pending = pendingInfo.optInt("revision", -1);
         if (pages != null) for (File old : pages) {
             if (!old.equals(page(running)) && !old.getName().equals("page-" + pending + ".html"))
                 old.delete();
         }
         app.status("正在检查更新", null, false);
-        JSONObject raw = new JSONObject(read(fetch("update.json")));
+        // A manual check must not reuse the CDN's cached startup response.
+        String manifest = manual ? "update.json?check=" + System.currentTimeMillis() : "update.json";
+        JSONObject raw = new JSONObject(read(fetch(manifest)));
         if (!raw.has("payload") && raw.getInt("versionCode") <= 3) {
             app.status("暂无新版本", null, false);
             return;
         }
         JSONObject next = verify(raw);
         int revision = next.getInt("revision");
-        if (revision <= running.getInt("revision") || revision < pending) {
+        int current = running.getInt("revision");
+        if (pending > current && revision <= pending) {
+            app.status("已下载，下次启动自动更新", pendingInfo, false);
+            return;
+        }
+        if (revision < current) {
+            app.status("更新清单版本较旧，请稍后重试", null, false);
+            return;
+        }
+        if (revision == current) {
             app.status("已是最新版本", null, false);
             return;
         }

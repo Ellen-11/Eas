@@ -154,14 +154,14 @@ public final class MainActivity extends Activity {
                 .put("label", label).put("next", next).put("install", install));
         } catch (Exception ignored) {}
     }
-    void check() {
+    void check(boolean manual) {
         if (getPackageName().endsWith(".musicpreview")) {
             status("音乐预览版不接收正式更新", null, false);
             return;
         }
         if (updates == null || !busy.compareAndSet(false, true)) return;
         network.execute(() -> {
-            try { updates.check(); }
+            try { updates.check(manual); }
             catch (SecurityException e) { status("更新校验失败，已保留当前版本", null, false); }
             catch (Exception e) { status("更新失败，请稍后重试", null, false); }
             finally { busy.set(false); }
@@ -197,9 +197,9 @@ public final class MainActivity extends Activity {
                 if (ready) return;
                 updates.ready();
                 ready = true;
-                check();
+                check(false);
                 break;
-            case "updates": if (ready) check(); break;
+            case "updates": if (ready) check(true); break;
             case "install": if (ready && !busy.get()) updates.install(true); break;
             case "save":
                 export = m.getString("data");
