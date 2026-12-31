@@ -2,5 +2,16 @@
   "versionCode": 3,
   "versionName": "1.1.1",
   "size": 2748980,
-  "sha256": "eca32e5337d9b1bb66f26530ad70f848a9b28e63f943b46f729956c5fd0cf35e"
+  "sha256": "eca32e5337d9b1bb66f26530ad70f848a9b28e63f943b46f729956c5fd0cf35e",
+  "legacyApk": "legacy/ESE-1.1.1.apk",
+  "standalone": {
+    "package": "app.ese.chat.standalone",
+    "versionCode": 6,
+    "versionName": "1.2.2",
+    "revision": 6,
+    "size": 3641949,
+    "sha256": "f5831ede757f2b0be9c3423cdee1278a34b2908593bd6b867699a1885e107a4a"
+  },
+  "payload": "eyJwYWNrYWdlIjogImFwcC5lc2UuY2hhdC5zdGFuZGFsb25lIiwgInZlcnNpb25Db2RlIjogNiwgInZlcnNpb25OYW1lIjogIjEuMi4yIiwgInJldmlzaW9uIjogNiwgInNpemUiOiAzNjQxOTQ5LCAic2hhMjU2IjogImY1ODMxZWRlNzU3ZjJiMGJlOWMzNDIzY2RlZTEyNzhhMzRiMjkwODU5M2JkNmI4Njc2OTlhMTg4NWUxMDdhNGEiLCAibmFtZSI6ICIxLjIuMiIsICJub3RlcyI6ICLmr4/kuKogTUNQIOacjeWKoeWPr+WNleeLrOmAieaLqSBCZWFyZXIg5Luk54mM44CBQVBJIEtleSDmiJboh6rlrprkuYnor7fmsYLlpLTjgILmtYvor5Xov57mjqXml7blj6/mn6XnnIvpibTmnYPlkozmnYPpmZDplJnor6/jgIIiLCAid2ViIjogeyJzaXplIjogNTY2MjUwMSwgInNoYTI1NiI6ICJlMWIyY2I0N2IwMzJiYzEwMjUwMGVjZmU5MzcxZjY2ODI3NDczMzc3YTI0NDI0OGU1MWJjMzQwZGQ3ZTI5ZGZkIn19",
+  "signature": "YJBj5vdhqTJ6T5+zdBZ4OQxEXn3XWgZg1hQL3e7z0jvUYf7Y0weC0a/6itA18tVUMEyvKpJJRxLikpyn6kXhmVCGarFV8qgZheDD7hmDrBl5w3cwddSrEVZx47senAhkwSJop/ZF/LfF1II5YjAozNCdOM36dt3WT4c2A+IXq0GwjFFdxF7a7DG+jjWA/dFHJfcL278HSg87zfqIOCASXkGO5KlcRLkLZdq+0PDnyRWYdd28KzNcwfiVD92LLm6XiiTAbjWEkvom9Qp9NqrI+SBK4hgpbP9hxXYw7+JkfLHfGoAJuKDz3WIjGQv26h3sjv+4nX6+2lLWx7Q8aUqUfRQE/lfqdIglLxY7zsSfTCTRhB+9QB5F8TwM8ep96ah50gOVpKw1/4mHwFlbRpLnpG4uh2MD19P250tV+ttt9bl/6M9zUcHZfhYfhniTa34uQe3lt6Ua7pV8Git4sirot4XFSzbNA78BI3S9nljitWAqGo/kZ6gG4nPb9+SC1/6j"
 }
