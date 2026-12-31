@@ -1,3 +1,4 @@
+import { RequestIssue, startRequest, type RequestTrace } from "./requestLog.ts";
 import {
   coupleSchemas,
   readCoupleTool,
@@ -256,7 +257,7 @@ export function parseMemory(raw: string) {
   return { quote: data.quote, layer: data.layer };
 }
 
-class Failure extends Error {
+class Failure extends RequestIssue {
   code: number;
   constructor(code: number, message: string) {
     super(message);
@@ -279,6 +280,7 @@ async function request(
   path: string,
   signal: AbortSignal,
   seconds: number,
+  log: RequestTrace,
   body?: object,
 ) {
   try {
@@ -292,6 +294,7 @@ async function request(
       referrerPolicy: "no-referrer",
       cache: "no-store",
     });
+    log.response(res);
     if (
       (res.status === 400 || res.status === 422) &&
       site.protocol === "anthropic" &&
@@ -314,6 +317,7 @@ async function request(
       );
     return await res.json();
   } catch (e) {
+    log.fail(e, signal);
     signal.throwIfAborted();
     throw failure(e);
   }
@@ -326,6 +330,7 @@ export async function listModels(
   const ids = new Set<string>();
   let page = "";
   for (let n = 0; n < 20; n++) {
+    const log = startRequest("模型", "模型列表 · " + site.protocol, "GET");
     const data = await request(
       site,
       cred,
@@ -333,9 +338,14 @@ export async function listModels(
       "/models" + page,
       signal,
       20,
+      log,
     );
     const rows = Array.isArray(data) ? data : data?.data || data?.models;
-    if (!Array.isArray(rows)) throw Error("没有识别到模型列表，可手动输入 ID");
+    if (!Array.isArray(rows)) {
+      const err = new RequestIssue("没有识别到模型列表，可手动输入 ID");
+      log.fail(err);
+      throw err;
+    }
     for (const x of rows) {
       const value = typeof x === "string" ? x : x?.id || x?.name;
       if (typeof value === "string" && value.trim())
@@ -346,6 +356,9 @@ export async function listModels(
           ).trim(),
         );
     }
+    if (!ids.size && !data?.nextPageToken && !data?.has_more)
+      log.fail(new RequestIssue("没有返回模型，可手动添加"));
+    else log.ok();
     if (site.protocol === "gemini" && data.nextPageToken)
       page = "?pageToken=" + encodeURIComponent(data.nextPageToken);
     else if (site.protocol === "anthropic" && data.has_more && data.last_id)
@@ -588,8 +601,9 @@ async function invoke(
     : undefined;
   signal.throwIfAborted();
   let json;
+  const log = startRequest("模型", (role ? tasks[role] : "测试连接") + " · " + site.protocol, "POST");
   try {
-    json = await request(site, cred, key, path, signal, pool.timeout, body);
+    json = await request(site, cred, key, path, signal, pool.timeout, log, body);
     signal.throwIfAborted();
     let result =
       site.protocol === "gemini"
@@ -623,8 +637,10 @@ async function invoke(
     if (role && ["chat", "voice", "care", "vision"].includes(role))
       parseReply(result, input.allowCouple);
     if (role === "memory") parseMemory(result);
+    log.ok();
     return { text: result.trim(), ...(reasoning?.trim() ? { reasoning: reasoning.trim() } : {}) };
   } catch (err) {
+    log.fail(err, signal);
     const problem = failure(err);
     if (trace) trace.status = signal.aborted ? "已取消" : problem.message;
     if (

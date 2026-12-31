@@ -16,7 +16,7 @@ globalThis.fetch=async(url,init)=>{
   const wire=JSON.parse(init.body);
   responses.push(wire);
   if (reject && seq++===0) return new Response("cache_control unsupported",{status:400});
-  return Response.json({choices:[{message:{content:"ok"}}],content:[{text:"ok"}],candidates:[{content:{parts:[{text:"ok"}]}}]});
+  return Response.json({choices:[{message:{content:"ok"}}],content:[{type:"text",text:"ok"}],candidates:[{content:{parts:[{text:"ok"}]}}]});
 };
 async function send(protocol,model,mode="usage",host="test.example"){
   const p=newPool();

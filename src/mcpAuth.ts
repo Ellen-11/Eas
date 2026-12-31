@@ -1,3 +1,4 @@
+import { RequestIssue } from "./requestLog";
 type Field = { name: string; value: string };
 export type McpAuth =
   | { type: "none" }
@@ -38,7 +39,7 @@ export function authHeaders(auth: McpAuth): Record<string, string> {
     case "bearer": {
       const token = auth.token.trim();
       if (!token || /[^\x21-\x7e]/.test(token))
-        throw Error("请填写有效的访问令牌");
+        throw new RequestIssue("请填写有效的访问令牌");
       return { Authorization: "Bearer " + token };
     }
     case "apiKey":
@@ -47,11 +48,12 @@ export function authHeaders(auth: McpAuth): Record<string, string> {
       for (const field of auth.fields) {
         const name = field.name.trim().toLowerCase();
         if (!/^[a-z0-9_-]+$/.test(name) || reserved.test(name))
-          throw Error("请填写可用于鉴权的请求头名称");
-        if (Object.hasOwn(headers, name)) throw Error("请求头名称重复");
+          throw new RequestIssue("请填写可用于鉴权的请求头名称");
+        if (Object.hasOwn(headers, name))
+          throw new RequestIssue("请求头名称重复");
         const value = field.value.trim();
         if (!value || /[^\x20-\x7e]/.test(value))
-          throw Error(
+          throw new RequestIssue(
             auth.type === "apiKey"
               ? "请填写有效的 API Key"
               : "请填写有效的请求头值",

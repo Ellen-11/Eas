@@ -15,7 +15,7 @@
     if (port || event.data !== "ese" || !event.ports[0]) return;
     port = event.ports[0];
     port.onmessage = ({ data }) => {
-      if (data.startsWith("status:") || data.startsWith("credentials:")) {
+      if (data.startsWith("request:") || data.startsWith("status:") || data.startsWith("credentials:")) {
         window.dispatchEvent(new CustomEvent("eseMessage", { detail: data }));
       } else if (data.startsWith("voice:") && recognition) {
         const current = recognition;

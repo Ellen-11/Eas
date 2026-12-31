@@ -21,6 +21,7 @@ import {
   X,
   ChevronRight,
   RefreshCw,
+  ListFilter,
 } from "lucide-react";
 import { Face } from "./avatar";
 import { db } from "./store";
@@ -52,6 +53,7 @@ const settingGroups = [
     [
       ["API 与模型设置", SlidersHorizontal],
       ["美化中心", Palette],
+      ["请求日志", ListFilter],
       ["应用更新", RefreshCw],
       ["我的人设", Pencil],
       ["更多", Ellipsis],

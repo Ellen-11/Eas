@@ -1,3 +1,4 @@
+import { RequestLogPanel } from "./RequestLogPanel";
 import { useSwipeBack } from "./useSwipeBack";
 import { cancelCoupleActivity, commitCoupleAction } from "./coupleActivity";
 import { CoupleFeed } from "./CoupleFeed";
@@ -1141,6 +1142,7 @@ function App() {
             {panel === "美化中心" && <Studio />}
             {panel === "联网搜索" && <SearchPanel />}
             {panel === "MCP 设置" && <McpPanel />}
+            {panel === "请求日志" && <RequestLogPanel />}
             {panel === "应用更新" && <UpdatePanel />}
             {panel === "API 与模型设置" && (
               <ModelPanel

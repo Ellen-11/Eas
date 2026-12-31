@@ -1,3 +1,4 @@
+import { startRequest, RequestIssue } from "./requestLog";
 import type { McpService } from "./mcpAuth";
 import { wavInput, type VoiceClip } from "./voiceClip";
 import { coupleInstructions, coupleSnapshot, type CoupleTool, type Snapshot } from "./coupleTools";
@@ -351,6 +352,7 @@ async function gatewayComplete(
   });
   signal.throwIfAborted();
   let json;
+  const log = startRequest("模型", "网关聊天", "POST");
   try {
     const res = await fetch(url, {
       method: "POST",
@@ -365,20 +367,23 @@ async function gatewayComplete(
       referrerPolicy: "no-referrer",
       cache: "no-store",
     });
+    log.response(res);
     if (!res.ok)
       throw Error("接口返回 " + res.status + "，请检查地址、密钥和模型");
     json = await res.json();
     signal.throwIfAborted();
     const raw = json.choices?.[0]?.message?.content?.trim();
-    if (!raw) throw Error("没有收到文字回复");
+    if (!raw) throw new RequestIssue("没有收到文字回复");
     const thought =
       json.choices?.[0]?.message?.reasoning_content ||
       json.choices?.[0]?.message?.reasoning;
     if (typeof thought === "string" && thought.trim())
       onReasoning?.(thought.trim());
     parseReply(raw);
+    log.ok();
     return raw;
   } catch (err) {
+    log.fail(err, signal);
     trace.status = signal.aborted ? "已取消" : "网关请求失败";
     throw err;
   } finally {

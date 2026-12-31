@@ -1,3 +1,10 @@
+import { SecretField } from "./SecretField";
+import {
+  startRequest,
+  RequestIssue,
+  type RequestTrace,
+  httpReason,
+} from "./requestLog";
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Minus, Plus, Search } from "lucide-react";
 import { db, save } from "./store";
@@ -18,7 +25,7 @@ function endpoint(raw: string) {
   try {
     url = new URL(raw);
   } catch {
-    throw Error(problem);
+    throw new RequestIssue(problem);
   }
   if (
     url.protocol !== "https:" ||
@@ -27,7 +34,7 @@ function endpoint(raw: string) {
     url.search ||
     url.hash
   )
-    throw Error(problem);
+    throw new RequestIssue(problem);
   return url.href;
 }
 
@@ -36,6 +43,7 @@ async function post(
   headers: Record<string, string>,
   data: unknown,
   signal: AbortSignal,
+  log: RequestTrace,
 ) {
   const response = await fetch(endpoint(url), {
     method: "POST",
@@ -50,16 +58,19 @@ async function post(
       ...headers,
     },
   });
+  log.response(response);
   if (response.status === 401) {
     const challenge = response.headers.get("WWW-Authenticate") ?? "";
     if (/resource_metadata\s*=|authorization_uri\s*=/i.test(challenge))
-      throw Error("服务要求 OAuth 授权，请先获取访问令牌");
-    throw Error("鉴权失败（401），请检查鉴权方式和凭据是否有效");
+      throw new RequestIssue("服务要求 OAuth 授权，请先获取访问令牌");
+    throw new RequestIssue("鉴权失败（401），请检查鉴权方式和凭据是否有效");
   }
   if (response.status === 403)
-    throw Error("没有访问权限（403），请检查服务授权范围");
+    throw new RequestIssue("没有访问权限（403），请检查服务授权范围");
   if (!response.ok)
-    throw Error("请求失败（" + response.status + "），请检查地址和密钥");
+    throw new RequestIssue(
+      "请求失败（" + response.status + "）" + httpReason(response.status),
+    );
   return response;
 }
 
@@ -118,23 +129,31 @@ export function SearchPanel() {
   const [results, setResults] = useState<Result[]>([]);
   async function search(signal: AbortSignal) {
     setResults([]);
-    const r = await post(
-      url,
-      { Authorization: "Bearer " + secret },
-      { query: query.trim() },
-      signal,
-    );
-    const data = await r.json();
-    if (!Array.isArray(data.results))
-      throw Error("请使用兼容 Tavily 的搜索接口");
-    const items = data.results.filter(
-      (row: Result) =>
-        typeof row?.title === "string" &&
-        typeof row.url === "string" &&
-        /^https?:\/\//i.test(row.url),
-    );
-    setResults(items);
-    return items.length ? "" : "没有找到结果";
+    const log = startRequest("联网搜索", "搜索网页", "POST");
+    try {
+      const r = await post(
+        url,
+        { Authorization: "Bearer " + secret },
+        { query: query.trim() },
+        signal,
+        log,
+      );
+      const data = await r.json();
+      if (!Array.isArray(data.results))
+        throw new RequestIssue("请使用兼容 Tavily 的搜索接口");
+      const items = data.results.filter(
+        (row: Result) =>
+          typeof row?.title === "string" &&
+          typeof row.url === "string" &&
+          /^https?:\/\//i.test(row.url),
+      );
+      log.ok();
+      setResults(items);
+      return items.length ? "" : "没有找到结果";
+    } catch (error) {
+      log.fail(error, signal);
+      throw error;
+    }
   }
   return (
     <div className="networkTools">
@@ -143,9 +162,10 @@ export function SearchPanel() {
           onSubmit={(e) => {
             e.preventDefault();
             void run(async () => {
-              if (!secret) throw Error("请填写 API 密钥");
+              if (!secret) throw new RequestIssue("请填写 API 密钥");
               db.searchUrl = endpoint(url);
-              if (!(await save())) throw Error("未能保存，请检查本机存储");
+              if (!(await save()))
+                throw new RequestIssue("未能保存，请检查本机存储");
               changeToolKey("search", secret);
               setSaved(true);
               configure(false);
@@ -181,15 +201,7 @@ export function SearchPanel() {
               }}
             />
           </label>
-          <label>
-            API 密钥
-            <input
-              type="password"
-              autoComplete="new-password"
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-            />
-          </label>
+          <SecretField key={url} label="API 密钥" value={key} onChange={setKey} />
           {!native && <small>预览版的密钥仅在本次会话有效</small>}
           <button disabled={busy}>保存</button>
         </form>
@@ -237,12 +249,28 @@ export function SearchPanel() {
   );
 }
 
+function rpcError(code: unknown) {
+  const descriptions: Record<number, string> = {
+    [-32700]: "服务无法解析请求",
+    [-32600]: "请求格式无效",
+    [-32601]: "服务不支持此方法",
+    [-32602]: "参数无效",
+    [-32603]: "服务内部错误",
+  };
+  if (typeof code !== "number" || !Number.isSafeInteger(code))
+    return new RequestIssue("MCP 服务返回错误");
+  return new RequestIssue(
+    "JSON-RPC " + code + " · " + (descriptions[code] ?? "MCP 服务返回错误"),
+  );
+}
+
 // Streamable HTTP may return a JSON-RPC result or a stream of SSE messages.
 async function rpcResult(response: Response, id: number) {
   if (!response.headers.get("content-type")?.includes("text/event-stream")) {
     const json = await response.json();
-    if (json.id === id && json.result) return json.result;
-    throw Error("MCP 请求未成功，请检查服务配置");
+    if (json?.error) throw rpcError(json.error.code);
+    if (json?.id === id && json.result) return json.result;
+    throw new RequestIssue("MCP 请求未成功，请检查服务配置");
   }
   const reader = response
     .body!.pipeThrough(new TextDecoderStream())
@@ -262,11 +290,13 @@ async function rpcResult(response: Response, id: number) {
           .join("\n");
         if (!payload) continue;
         const msg = JSON.parse(payload);
+        if (msg?.error && (msg.id === id || msg.id == null))
+          throw rpcError(msg.error.code);
         if (msg.id !== id) continue;
-        if (!msg.result) throw Error("MCP 服务返回错误");
+        if (!msg.result) throw new RequestIssue("MCP 服务返回错误");
         return msg.result;
       }
-      if (done) throw Error("MCP 服务未返回结果");
+      if (done) throw new RequestIssue("MCP 服务未返回结果");
     }
   } finally {
     void reader.cancel().catch(() => {});
@@ -274,27 +304,54 @@ async function rpcResult(response: Response, id: number) {
 }
 
 async function inspect(url: string, auth: McpAuth, signal: AbortSignal) {
-  const headers: Record<string, string> = {
-    ...authHeaders(auth),
-    Accept: "application/json, text/event-stream",
-  };
-  const call = (method: string, id?: number, params?: object) =>
-    post(url, headers, { jsonrpc: "2.0", method, id, params }, signal);
-  const first = await call("initialize", 1, {
+  let headers: Record<string, string>;
+  try {
+    endpoint(url);
+    headers = {
+      ...authHeaders(auth),
+      Accept: "application/json, text/event-stream",
+    };
+  } catch (error) {
+    startRequest("MCP", "检查配置", "本地").fail(error);
+    throw error;
+  }
+  async function call(method: string, id?: number, params?: object) {
+    const log = startRequest("MCP", method, "POST");
+    try {
+      const response = await post(
+        url,
+        headers,
+        { jsonrpc: "2.0", method, id, params },
+        signal,
+        log,
+      );
+      if (response.headers.get("content-type")?.includes("text/html"))
+        throw new RequestIssue("收到网页，请检查 MCP 接口地址或登录要求");
+      const result = id ? await rpcResult(response, id) : undefined;
+      if (method === "initialize") {
+        if (!/^\d{4}-\d\d-\d\d$/.test(result.protocolVersion))
+          throw new RequestIssue("服务未返回有效的 MCP 协议版本");
+        headers["MCP-Protocol-Version"] = result.protocolVersion;
+        const session = response.headers.get("Mcp-Session-Id");
+        if (session) headers["Mcp-Session-Id"] = session;
+      }
+      if (method === "tools/list" && !Array.isArray(result.tools))
+        throw new RequestIssue("未能读取工具列表");
+      log.ok();
+      return result;
+    } catch (error) {
+      log.fail(error, signal);
+      throw error;
+    }
+  }
+  const init = await call("initialize", 1, {
     protocolVersion: "2025-06-18",
     capabilities: {},
     clientInfo: { name: "ESE", version: release.name },
   });
-  const init = await rpcResult(first, 1);
-  if (!/^\d{4}-\d\d-\d\d$/.test(init.protocolVersion))
-    throw Error("服务未返回有效的 MCP 协议版本");
-  headers["MCP-Protocol-Version"] = init.protocolVersion;
-  const session = first.headers.get("Mcp-Session-Id");
-  if (session) headers["Mcp-Session-Id"] = session;
   await call("notifications/initialized");
   if (!init.capabilities?.tools) return "连接成功";
-  const result = await rpcResult(await call("tools/list", 2), 2);
-  if (!Array.isArray(result.tools)) throw Error("未能读取工具列表");
+  const result = await call("tools/list", 2);
   return (
     "连接成功 · " +
     (result.tools.map((t: { name: string }) => t.name).join("、") || "暂无工具")
@@ -353,15 +410,11 @@ function AuthFields({
         </select>
       </label>
       {auth.type === "bearer" && (
-        <label>
-          访问令牌
-          <input
-            type="password"
-            autoComplete="new-password"
-            value={auth.token}
-            onChange={(e) => set({ ...auth, token: e.target.value })}
-          />
-        </label>
+        <SecretField
+          label="访问令牌"
+          value={auth.token}
+          onChange={(token) => set({ ...auth, token })}
+        />
       )}
       {(auth.type === "headers" || auth.type === "apiKey") && (
         <>
@@ -386,15 +439,12 @@ function AuthFields({
                     onChange={(e) => edit("name", e.target.value)}
                   />
                 </label>
-                <label>
-                  {auth.type === "apiKey" ? "API Key" : "请求头值"}
-                  <input
-                    type="password"
-                    autoComplete="new-password"
-                    value={field.value}
-                    onChange={(e) => edit("value", e.target.value)}
-                  />
-                </label>
+                <SecretField
+                  key={auth.type + auth.fields.length}
+                  label={auth.type === "apiKey" ? "API Key" : "请求头值"}
+                  value={field.value}
+                  onChange={(value) => edit("value", value)}
+                />
                 {auth.fields.length > 1 && (
                   <button
                     type="button"
@@ -453,7 +503,7 @@ function ServiceEditor({
     db.mcpServices = item ? [...others, item] : others;
     if (!(await save())) {
       db.mcpServices = previous;
-      throw Error("未能保存，请检查本机存储");
+      throw new RequestIssue("未能保存，请检查本机存储");
     }
     changeToolKey(
       service.id,
@@ -474,7 +524,7 @@ function ServiceEditor({
       onSubmit={(e) => {
         e.preventDefault();
         void run(async () => {
-          if (!name.trim()) throw Error("请填写服务名称");
+          if (!name.trim()) throw new RequestIssue("请填写服务名称");
           const address = endpoint(url);
           authHeaders(auth);
           return commit({
@@ -508,6 +558,7 @@ function ServiceEditor({
           />
         </label>
         <AuthFields
+          key={url}
           auth={auth}
           set={(value) => {
             say("");

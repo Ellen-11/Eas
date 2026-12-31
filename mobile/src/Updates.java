@@ -90,13 +90,36 @@ final class Updates {
             return out.toString("UTF-8");
         }
     }
-    static InputStream fetch(String path) throws IOException {
+    private boolean logging;
+    private int httpStatus;
+    private void finishRequest(Exception error) {
+        if (!logging) return;
+        logging = false;
+        String reason = "";
+        if (error != null) {
+            if (error instanceof SocketTimeoutException) reason = "timeout";
+            else if (error instanceof UnknownHostException) reason = "dns";
+            else if (error instanceof javax.net.ssl.SSLException) reason = "tls";
+            else if (error instanceof SecurityException) reason = "verify";
+            else if (error instanceof org.json.JSONException) reason = "manifest";
+            else if (httpStatus > 0 && httpStatus != 200) reason = "http";
+            else reason = "network";
+        }
+        app.send("request:end:" + httpStatus + ":" + reason);
+    }
+    private InputStream fetch(String path) throws IOException {
+        finishRequest(null);
+        httpStatus = 0;
+        logging = true;
+        app.send("request:start:" + (path.equals("update.json") ? "manifest"
+                : path.startsWith("web/") ? "web" : "apk"));
         HttpURLConnection c = (HttpURLConnection)new URL(ROOT + path).openConnection();
         c.setInstanceFollowRedirects(false);
         c.setUseCaches(false);
         c.setConnectTimeout(12000);
         c.setReadTimeout(30000);
-        if (c.getResponseCode() != 200) { c.disconnect(); throw new IOException(); }
+        httpStatus = c.getResponseCode();
+        if (httpStatus != 200) { c.disconnect(); throw new IOException(); }
         return c.getInputStream();
     }
     static boolean matches(File file, JSONObject meta) throws Exception {
@@ -139,6 +162,16 @@ final class Updates {
         return info;
     }
     void check() throws Exception {
+        try {
+            checkChannel();
+        } catch (Exception error) {
+            finishRequest(error);
+            throw error;
+        } finally {
+            finishRequest(null);
+        }
+    }
+    private void checkChannel() throws Exception {
         File[] pages = dir.listFiles((folder, name) -> name.matches("page-[0-9]+[.]html"));
         int pending = new JSONObject(prefs.getString("pending", "{}")).optInt("revision", -1);
         if (pages != null) for (File old : pages) {

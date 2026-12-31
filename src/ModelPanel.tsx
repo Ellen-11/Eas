@@ -1,3 +1,4 @@
+import { SecretField } from "./SecretField";
 import { ModelAssignment } from "./ModelAssignment";
 import { CachePanel } from "./CachePanel";
 import { native, persistKeys } from "./updates";
@@ -235,14 +236,14 @@ function SiteEditor({
           </div>
           {keys.map((k, i) => (
             <div className="modLine" key={i}>
-              <input
-                type="password"
-                autoComplete="off"
-                aria-label={"密钥 " + (i + 1)}
+              <SecretField
+                key={s.url + ":" + keys.length}
+                label={"密钥 " + (i + 1)}
+                hideLabel
                 placeholder={i ? "备用密钥" : "本机服务可留空"}
                 value={k}
-                onChange={(e) => {
-                  setKeys(keys.map((v, j) => (i === j ? e.target.value : v)));
+                onChange={(value) => {
+                  setKeys(keys.map((v, j) => (i === j ? value : v)));
                   hint("");
                 }}
               />
@@ -272,16 +273,14 @@ function SiteEditor({
               onChange={(e) => patch({ window: Number(e.target.value) })}
             />
           </label>
-          <label>
-            附加请求头 · JSON
-            <textarea
-              autoComplete="off"
-              rows={3}
-              value={headers}
-              placeholder={'{"X-Client":"ESE"}'}
-              onChange={(e) => setHeaders(e.target.value)}
-            />
-          </label>
+          <SecretField
+            key={s.url}
+            label="附加请求头 · JSON"
+            multiline
+            value={headers}
+            placeholder={'{"X-Client":"ESE"}'}
+            onChange={setHeaders}
+          />
         </details>
         <div className="modBetween">
           <strong>站点模型 · {s.models.length}</strong>

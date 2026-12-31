@@ -1,0 +1,69 @@
+.stationery .modal .requestLog {
+  padding: 0 6px 28px;
+  color: var(--ink);
+  line-height: 1.7;
+  font-size: 15px;
+}
+.stationery .modal .requestLog :is(button, select) {
+  min-height: 44px;
+  min-width: 44px;
+  width: auto;
+  padding: 0;
+  color: var(--deep);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font-size: 14px;
+}
+.requestFilters,
+.requestCopy,
+.requestRow,
+.requestRow span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.stationery .modal .requestFilters [aria-pressed="true"] {
+  border-bottom: 1px solid currentColor;
+  color: var(--ink);
+}
+.requestLog ul {
+  list-style: none;
+  padding: 0;
+  margin: 18px 0;
+}
+.requestLog li {
+  margin: 0 0 18px;
+}
+.stationery .modal .requestLog .requestRow {
+  width: 100%;
+  text-align: left;
+  font-size: 15px;
+}
+.requestRow span:first-child {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.requestRow span:last-child {
+  flex-shrink: 0;
+}
+.requestText {
+  user-select: text;
+  -webkit-user-select: text;
+}
+.requestLog small,
+.requestCopy,
+.requestLog > p {
+  color: var(--deep);
+  font-size: 13px;
+}
+.requestLog p {
+  margin: 4px 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.requestLog > p {
+  margin: 36px 0;
+  text-align: center;
+}

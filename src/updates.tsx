@@ -1,3 +1,4 @@
+import { updateEvent } from "./requestLog";
 import type { McpAuth } from "./mcpAuth";
 import { useSyncExternalStore } from "react";
 import { db, key, setKey, warn } from "./store";
@@ -32,6 +33,7 @@ let restored: ((value: string) => void) | undefined;
 if (native)
   window.addEventListener("eseMessage", (e) => {
     const data = (e as CustomEvent<string>).detail;
+    if (data.startsWith("request:")) return updateEvent(data.slice(8));
     if (data.startsWith("status:")) {
       status = JSON.parse(data.slice(7));
       listeners.forEach((fn) => fn());

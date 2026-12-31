@@ -57,6 +57,10 @@ with sync_playwright() as pw:
             const {action}=JSON.parse(data);
             actions.push(action);
             if(action==='restore') channel.port1.postMessage('credentials:{}');
+            if(action==='ready'){
+                channel.port1.postMessage('request:start:manifest');
+                channel.port1.postMessage('request:end:200:');
+            }
             if(action==='ready'||action==='updates') channel.port1.postMessage('status:'+JSON.stringify({
                 current,label:action==='ready'?'已是最新版本':'已下载，等待系统确认',install:action==='updates'
             }));
@@ -78,6 +82,10 @@ with sync_playwright() as pw:
     tap("继续安装")
     p.wait_for_timeout(200)
     assert p.evaluate("actions")==["restore","ready","updates","install"]
+    tap("返回侧边栏")
+    tap("请求日志")
+    expect(p.locator(".requestLog")).to_contain_text("检查版本")
+    expect(p.locator(".requestLog")).to_contain_text("HTTP 200")
     assert not errors, errors
     browser.close()
     print("Mobile update channel passed")
