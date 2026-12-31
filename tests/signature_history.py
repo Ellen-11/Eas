@@ -1,0 +1,130 @@
+"""Both owners, previous-format cards, nickname isolation and return navigation."""
+import os
+from playwright.sync_api import sync_playwright, expect
+
+with sync_playwright() as w:
+    b = w.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
+    p = b.new_page(viewport=dict(width=390, height=844), has_touch=True,
+                   is_mobile=True, reduced_motion='reduce')
+    errors = []
+    p.on('pageerror', lambda err: errors.append(str(err)))
+    p.set_default_timeout(8000)
+    p.set_default_navigation_timeout(60000)
+    url = 'http://localhost:3117/signatures.html'
+    p.route(url, lambda r: r.fulfill(path='dist/ESE-Preview.html', content_type='text/html; charset=utf-8'))
+    p.context.set_offline(True)
+    p.goto(url)
+    session = p.context.new_cdp_session(p)
+    def swipe(direction):
+        for i in range(5):
+            session.send('Input.dispatchTouchEvent', {
+                'type':'touchStart' if i==0 else 'touchMove',
+                'touchPoints':[{'x':165+direction*(i-2)*45, 'y':315}]})
+        session.send('Input.dispatchTouchEvent', {'type':'touchEnd','touchPoints':[]})
+    def tap(name, parent=p):
+        parent.get_by_role('button',name=name,exact=True).first.tap()
+    def shot(label):
+        if out:=os.getenv('SHOTS'):
+            p.screenshot(path=out+'/'+label+'.png')
+    sheet = p.locator('.signaturePage')
+    current = sheet.locator('.signatureCurrent')
+    history = sheet.locator('li p')
+    top = p.locator('header .identitySignature')
+    name = p.locator('header .identityName')
+    profile = p.locator('.profileWindow')
+    def publish(value):
+        current.tap()
+        sheet.locator('textarea').fill(value)
+        tap('保存',sheet)
+        expect(current).to_have_text(value.strip() or '添加个性签名')
+    expect(name).to_have_text('ESE')
+    expect(top).to_have_count(0)
+    shot('blank')
+    tap('打开侧边栏')
+    tap('我的资料')
+    tap('添加个性签名',profile)
+    expect(sheet).to_be_visible()
+    expect(history).to_have_count(0)
+    shot('empty-signature')
+    publish('我的第一条签名')
+    publish('我的第二条签名')
+    expect(history).to_have_text(['我的第一条签名'])
+    expect(sheet.locator('time')).to_have_count(2)
+    swipe(-1)
+    expect(sheet).to_have_count(0)
+    expect(profile).to_contain_text('我的第二条签名')
+    tap('返回',profile)
+    tap('角色资料')
+    tap('添加个性签名',profile)
+    expect(history).to_have_count(0)
+    publish('旧签名')
+    tap('返回',sheet)
+    # Simulate a pre-history card without any timestamp.
+    p.evaluate("""async () => {
+      const db=await new Promise(r=>{const a=indexedDB.open('ese-swing-demo');a.onsuccess=()=>r(a.result)})
+      await new Promise(r=>{const tx=db.transaction('keyval','readwrite'),s=tx.objectStore('keyval'),q=s.get('tide-duet');
+        q.onsuccess=()=>{const d=q.result;delete d.cards[0].signatureAt;
+          d.people[0].name='测试角色';s.put(d,'tide-duet')};tx.oncomplete=r})
+      db.close()
+    }""")
+    p.reload()
+    expect(top).to_have_text('旧签名')
+    name.tap()
+    p.get_by_label('对方昵称',exact=True).fill('备注名')
+    tap('保存')
+    expect(name).to_have_text('备注名')
+    expect(top).to_have_text('旧签名')
+    p.locator('.entry textarea').fill('草稿保留')
+    top.tap()
+    expect(sheet.locator('time')).to_have_count(0)
+    publish('第二条签名')
+    publish('第三条签名')
+    expect(history).to_have_text(['第二条签名','旧签名'])
+    expect(sheet.locator('li time')).to_have_count(1)
+    current.tap()
+    expect(sheet.get_by_role('button',name='保存')).to_be_disabled()
+    sheet.locator('textarea').fill('不应保存')
+    tap('取消',sheet)
+    expect(current).to_have_text('第三条签名')
+    shot('signature-list')
+    swipe(1)
+    expect(sheet).to_have_count(0)
+    expect(p.locator('.entry textarea')).to_have_value('草稿保留')
+    expect(name).to_have_text('备注名')
+    expect(top).to_have_text('第三条签名')
+    shot('signed-chat')
+    tap('打开侧边栏')
+    tap('角色资料')
+    tap('编辑资料',profile)
+    profile.get_by_label('个性签名').fill('新签名' * 20)
+    tap('保存',profile)
+    profile.locator('.detailLine[title="个性签名"]').tap()
+    expect(history).to_have_text(['第三条签名','第二条签名','旧签名'])
+    p.keyboard.press('Escape')
+    expect(sheet).to_have_count(0)
+    expect(profile).to_be_visible()
+    p.reload()
+    for width in (320,390,1280):
+        p.set_viewport_size(dict(width=width,height=812))
+        expect(top).to_have_text('新签名' * 20)
+        for target in (name, top):
+            box = target.bounding_box()
+            assert min(box['height'],box['width']) >= 44
+        assert name.locator('strong').evaluate('el=>el.scrollWidth<=el.clientWidth')
+        assert top.bounding_box()['x']+top.bounding_box()['width']<=p.locator('.chatSearch').bounding_box()['x']
+        assert p.locator('header.top').evaluate('el=>el.scrollWidth<=el.clientWidth')
+        shot('signed-'+str(width))
+    p.set_viewport_size(dict(width=390,height=844))
+    top.tap()
+    expect(history).to_have_count(3)
+    publish('')
+    expect(history).to_have_count(4)
+    tap('返回',sheet)
+    expect(top).to_have_text('暂无个性签名')
+    tap('打开侧边栏')
+    tap('我的资料')
+    profile.locator('.detailLine[title="个性签名"]').tap()
+    expect(current).to_have_text('我的第二条签名')
+    expect(history).to_have_text(['我的第一条签名'])
+    assert not errors,errors
+    print('Signature history, legacy timestamps, swipe, reload and owner isolation passed')

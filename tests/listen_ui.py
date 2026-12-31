@@ -188,7 +188,6 @@ with sync_playwright() as w:
     expect(p.locator('.listenMini')).to_have_count(0)
     p.set_viewport_size({'width':320,'height':568})
     p.emulate_media(reduced_motion="reduce")
-    tap("更多功能")
     tap("一起听歌")
     playing(False)
     assert total_seconds()>=before_end
@@ -227,7 +226,6 @@ with sync_playwright() as w:
     expect(p.locator('.listenPlayer')).to_have_count(0)
     expect(p.locator('.listenMini')).to_have_count(0)
     p.reload()
-    tap("更多功能")
     tap("一起听歌")
     check_shape("绕指")
     assert total_seconds()==final_total

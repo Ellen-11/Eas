@@ -43,19 +43,14 @@ with sync_playwright() as w:
  entry = p.locator('.entry').bounding_box()
  a('更多功能')
  tools = p.locator('.extraTools')
- rows = tools.locator(':scope > *')
- expect(rows).to_have_text(['拍照','语音输入','他的视角','一起听歌','情侣空间','QQ 空间','共同回忆'])
- # Measure the final layout after the menu and its staggered rows settle.
- tools.evaluate("el => Promise.all(el.getAnimations({subtree:true}).map(a => a.finished))")
+ expect(tools.locator('.toolActions button')).to_have_text(['联网搜索','MCP 设置','模型','他的视角','情侣空间','QQ 空间','共同回忆'])
+ tools.evaluate("el => Promise.all(el.getAnimations().map(a => a.finished))")
  box = tools.bounding_box()
- assert box['width'] <= 125 and box['height'] <= 285
- assert box['y'] + box['height'] <= entry['y']
+ assert box['width'] == p.viewport_size['width']
+ assert abs(box['y'] + box['height'] - p.viewport_size['height']) < 1
+ assert box['y'] < entry['y']
  assert p.locator('.entry').bounding_box() == entry
- rects = [row.bounding_box() for row in rows.all()]
- for previous, current in zip(rects, rects[1:]):
-  assert previous['x'] == current['x']
-  assert abs(previous['y'] + previous['height'] - current['y']) <= 1
- p.locator('.log').tap(position={'x':5,'y':12})
+ p.touchscreen.tap(20,100)
  expect(tools).to_be_hidden()
  a('搜索聊天记录')
  p.get_by_placeholder('搜索聊天记录').fill('今天的海')

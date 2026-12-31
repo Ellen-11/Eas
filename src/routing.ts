@@ -69,6 +69,7 @@ export type Turn = {
   role: string;
   content: string;
   image?: string;
+  audio?: string;
   cachePrefix?: boolean;
   summary?: string;
   dynamic?: string;
@@ -489,6 +490,7 @@ async function invoke(
             ? [{ text: dynamic }]
             : []),
           { text: r.content },
+          ...(r.audio ? [{ inlineData: { mimeType: "audio/wav", data: r.audio } }] : []),
           ...(r.image
             ? [{ inlineData: { mimeType: image(r).mime, data: image(r).data } }]
             : []),
@@ -555,7 +557,10 @@ async function invoke(
         ...(system ? [{ role: "system", content: system }] : []),
         ...rest.map((r) => ({
           role: r.role,
-          content: r.image
+          content: r.audio ? [
+            { type: "text", text: r.content },
+            { type: "input_audio", input_audio: { data: r.audio, format: "wav" } },
+          ] : r.image
             ? [
                 { type: "text", text: r.content },
                 { type: "image_url", image_url: { url: r.image } },
@@ -729,6 +734,10 @@ export async function route(
       rollover(pool);
       const site = pool.sites.find((s) => s.id === l.site);
       if (!site || !site.models.includes(l.model)) continue;
+      if (site.protocol === "anthropic" && rows.some(r => r.audio)) {
+        reason = "当前接口不支持语音，请选择支持音频输入的聊天模型";
+        continue;
+      }
       const cred = vault.get(site.id) || blank();
       if (
         site.requiresAuth &&

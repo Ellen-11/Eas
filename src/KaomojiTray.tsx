@@ -38,7 +38,7 @@ export function KaomojiTray({ insert }: { insert: (text: string) => void }) {
         }}
       >
         <div className="reactionNav">
-          <button type="button" onClick={() => setEditing(undefined)}>
+          <button data-swipe-back type="button" onClick={() => setEditing(undefined)}>
             取消
           </button>
           <strong>{adding ? "添加颜文字" : "编辑颜文字"}</strong>

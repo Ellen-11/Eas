@@ -36,37 +36,13 @@ export function commitCoupleAction(snapshot: Snapshot, action: CoupleTool) {
   }
 }
 
-// Local demonstration never sends data, and can leave an event unanswered.
-function demo(
-  post: CouplePost,
-  comment?: CoupleComment,
-): CoupleTool | undefined {
-  const text = comment?.text ?? post.text;
-  const response = /累|难过|委屈|伤心/.test(text)
-    ? "抱抱你。慢慢说，我听着。"
-    : /想你|想我/.test(text)
-      ? "我也在想你，刚好被你抓到了。"
-      : /一起|要不要/.test(text)
-        ? "好啊，说好了，算我一个！"
-        : /晚安/.test(text)
-          ? "晚安，做个好梦。"
-          : undefined;
-  if (response)
-    return {
-      name: comment ? "couple_reply" : "couple_comment",
-      text: response,
-      postId: String(post.t),
-      commentId: comment?.t.toString(),
-    };
-}
-
 async function decide(
   post: CouplePost,
   comment: CoupleComment | undefined,
   signal: AbortSignal,
   snapshot: Snapshot,
 ) {
-  if (!db.pool.enabled) return demo(post, comment);
+  if (!db.pool.enabled) return;
   const { data, recent } = contextFor(db, comment?.text ?? post.text);
   const raw = await generate(
     "space",
@@ -117,7 +93,7 @@ async function decide(
 // and serialize bursts so the next decision sees earlier replies.
 export function onCoupleSubmission(post: CouplePost, comment?: CoupleComment) {
   const persisted = save();
-  if (!db.coupleAI || db.mind.gateway) return;
+  if (!db.coupleAI || db.mind.gateway || !db.pool.enabled || !db.people[0].name) return;
   const signal = controller.signal;
   const active = () =>
     !signal.aborted &&

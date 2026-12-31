@@ -124,13 +124,13 @@ for (const mode of [undefined, "1h", "off", "openai"]) {
   globalThis.fetch = async (url, options) => {
     sent = JSON.parse(options.body);
     return Response.json({
-      content: [{ text: "ok" }],
+      content: [{ type: "text", text: "ok" }],
       choices: [{ message: { content: "ok" } }],
       usage: { input_tokens: 22 },
     });
   };
   assert.equal(
-    await route(
+    (await route(
       pool,
       "chat",
       rows,
@@ -142,7 +142,7 @@ for (const mode of [undefined, "1h", "off", "openai"]) {
         assert.equal(json.usage.input_tokens, 22);
         reports++;
       },
-    ),
+    )).text,
     "ok",
   );
   if (mode === "off" || mode === "openai")

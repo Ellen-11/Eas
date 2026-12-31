@@ -29,7 +29,6 @@ def tap(name):
 
 
 def open_player():
-    tap("更多功能")
     tap("一起听歌")
 
 

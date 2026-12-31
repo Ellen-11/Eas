@@ -1,5 +1,5 @@
 import { createContext, useContext, useRef, type ReactNode } from "react";
-import { Camera } from "lucide-react";
+import { Camera, UserRound } from "lucide-react";
 import { ownerOf } from "./cards";
 import { photo, save } from "./store";
 
@@ -41,6 +41,12 @@ export function AvatarPicker({ children }: { children: ReactNode }) {
 }
 
 export function Face({ p, size = 46 }: { p: { face: string }; size?: number }) {
+  if (!p.face)
+    return (
+      <span className="face" style={{ width: size, height: size, background: "none", display: "inline-grid", placeItems: "center" }}>
+        <UserRound aria-hidden="true" size={size * 0.56} strokeWidth={1.25} />
+      </span>
+    );
   const i = Number(p.face);
   return (
     <span
@@ -77,7 +83,7 @@ export function Avatar({
   const select = useContext(Picker);
   const last = useRef(-Infinity);
   const target = ownerOf(owner);
-  const whose = owner < 0 ? "我" : target.name;
+  const whose = owner < 0 ? "我" : target.name || "角色";
   const label = onProfile ? "查看" + whose + "的资料" : "更换" + whose + "的头像";
   return (
     <button

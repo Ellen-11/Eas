@@ -18,7 +18,7 @@ import {
   onCoupleSubmission,
 } from "./coupleActivity";
 
-const name = (author: CoupleComment["author"]) => ownerOf(author).name;
+const name = (author: CoupleComment["author"]) => ownerOf(author).name || (author === -1 ? "我" : "角色");
 
 function Composer({
   post,
@@ -70,7 +70,7 @@ function Composer({
     <div className="coupleComposer">
       <div className="row">
         <Avatar owner={-1} size={28} plain />
-        <strong className="grow">{db.me.name}</strong>
+        <strong className="grow">{db.me.name || "我"}</strong>
         {close ? (
           <button onClick={close} aria-label="取消评论">
             <X size={18} />
@@ -268,7 +268,7 @@ export function CoupleFeed({
             <small>
               {db.pool.enabled
                 ? "聊天和主动消息可读取近期动态。发布或留言会请求模型结合人设、相关记忆和近期聊天决定是否互动。空间照片不上传，模型调用可能产生费用。"
-                : "本机演示仅模拟部分留言。连接模型后，对方可自主发动态、评论和回复。"}
+                : "连接模型后，对方可自主发动态、评论和回复。"}
             </small>
           )}
           {coupleStatus && <small role="status">{coupleStatus}</small>}

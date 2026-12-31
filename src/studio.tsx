@@ -1,3 +1,4 @@
+import { Backgrounds } from "./Backgrounds";
 import { Avatar } from "./avatar";
 import { Bubble, BubbleGallery } from "./bubbles";
 import { useState } from "react";
@@ -36,6 +37,7 @@ const slots: Record<Slot, string> = {
 };
 const sections = [
   "主题",
+  "背景",
   "气泡",
   "排版",
   "头像",
@@ -62,6 +64,7 @@ export function Studio() {
     [msg, notify] = useState("");
   const [mine, setMine] = useState(true);
   const [original] = useState(() => ({ ...l }));
+  const [initialSidePaper] = useState(db.sidePaper);
   const [initialGlass] = useState(db.liquidGlass);
   function patch(delta: Partial<Look>) {
     db.look = { ...db.look, ...delta };
@@ -169,18 +172,20 @@ export function Studio() {
   );
   return (
     <div className="studio">
-      <div className="sample">
-        <div className={paperClass(l.wall)} />
-        {[false, true].map((mine) => (
-          <div key={+mine} className={"msg " + (mine ? "mine" : "")}>
-            <Avatar owner={mine ? -1 : 0} />
-            <Bubble
-              mine={mine}
-              text={mine ? "好呀，等我 ♡" : "一起去看海吗？"}
-            />
-          </div>
-        ))}
-      </div>
+      {tab !== "背景" && (
+        <div className="sample">
+          <div className={paperClass(l.wall)} />
+          {[false, true].map((mine) => (
+            <div key={+mine} className={"msg " + (mine ? "mine" : "")}>
+              <Avatar owner={mine ? -1 : 0} />
+              <Bubble
+                mine={mine}
+                text={mine ? "好呀，等我 ♡" : "一起去看海吗？"}
+              />
+            </div>
+          ))}
+        </div>
+      )}
       <div className="studioTabs">
         {sections.map((x) => (
           <button
@@ -197,6 +202,7 @@ export function Studio() {
       </div>
       <section className="studioBody" key={tab}>
         {msg && <small role="status">{msg}</small>}
+        {tab === "背景" && <Backgrounds />}
         {tab === "主题" && (
           <>
             <button
@@ -222,6 +228,7 @@ export function Studio() {
               <span className="spacer" />
               <button
                 onClick={() => {
+                  db.sidePaper = initialSidePaper;
                   db.liquidGlass = initialGlass;
                   apply(original);
                 }}
@@ -349,9 +356,6 @@ export function Studio() {
               {color("顶部栏", "header")}
               {color("输入栏", "bar")}
             </div>
-            {asset("wall")}
-            {range("背景模糊", "blur", 0, 16)}
-            {range("柔光遮罩", "tint", 0, 90)}
             {asset("headImg")}
             {asset("sendImg")}
           </>

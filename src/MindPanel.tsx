@@ -260,19 +260,19 @@ function Persona({ tab }: { tab: number }) {
     return (
       <>
         <Toggle
-          label="莫利模式"
+          label="自定义语气"
           value={b.molly}
           on={(molly) => commit({ molly })}
         />
         <Field
-          label="莫利的说话风格"
+          label="说话风格"
           value={b.voice}
           on={(voice) => commit({ voice })}
           area
           hint="写下切换后想听到的语气和用词"
         />
         <p>
-          保留身份和经历。可发「切换莫利」或「退出莫利」。接入 Ombre
+          保留身份和经历。可发「切换语气」或「恢复语气」。接入 Ombre
           时，请在聊天中发送切换词，以网关设定为准。
         </p>
         <Field
@@ -319,7 +319,6 @@ function Persona({ tab }: { tab: number }) {
           value={b.autoLore}
           on={(autoLore) => commit({ autoLore })}
         />
-        <p>例如「暗号：月亮=想你了」。自动提取不会覆盖手动编辑的条目。</p>
         {b.lore.length > 0 &&
         !current &&
         !creating &&
@@ -842,22 +841,30 @@ function Relations({ tab, p }: { tab: number; p: Person }) {
   if (tab === 0)
     return (
       <>
-        <div className="mindHero">
-          <small>此刻的他 · {life(b)}</small>
-          <h2>{mood.label}</h2>
-          <span>{mood.thought || "此刻没有特别的心事。"}</span>
-          <div className="meters">
-            {[mood.v, mood.a].map((v, i) => (
-              <label key={i}>
-                {i ? "激活度" : "愉悦度"} {v}
-                <meter min="-100" max="100" value={v} />
-              </label>
-            ))}
+        {(life(b) || mood.t > 0 || p.messages.length > 0) && (
+          <div className="mindHero">
+            {life(b) && <small>此刻的他 · {life(b)}</small>}
+            {mood.t > 0 && (
+              <>
+                <h2>{mood.label}</h2>
+                <span>{mood.thought || "此刻没有特别的心事。"}</span>
+                <div className="meters">
+                  {[mood.v, mood.a].map((v, i) => (
+                    <label key={i}>
+                      {i ? "激活度" : "愉悦度"} {v}
+                      <meter min="-100" max="100" value={v} />
+                    </label>
+                  ))}
+                </div>
+              </>
+            )}
+            {p.messages.length > 0 && (
+              <small>
+                交流倾向 · {b.depth}　{calendar(p)}
+              </small>
+            )}
           </div>
-          <small>
-            交流倾向 · {b.depth}　{calendar(p)}
-          </small>
-        </div>
+        )}
         <p>本机根据对话估计角色状态，情绪会随时间逐渐平复。</p>
         <label>
           主动关怀间隔
@@ -1128,6 +1135,7 @@ function Journal({
             {activeEntry.period} · {activeEntry.kind}
           </strong>
           <button
+            data-swipe-back
             disabled={busy}
             onClick={() => {
               pick(undefined);

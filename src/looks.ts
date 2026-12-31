@@ -110,7 +110,7 @@ const swing = {
 };
 export const base = { ...swing, ...partnerDefaults(swing) };
 export function isSwing(look: Look) {
-  return look.wall === "swingScene" || look.headImg === "swingScene";
+  return look.name === swing.name || look.wall === "swingScene" || look.headImg === "swingScene";
 }
 export type Look = typeof base;
 export function upgradeLook(saved: Partial<Look>): Look {

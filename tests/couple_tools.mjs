@@ -81,7 +81,7 @@ for (const protocol of ["openai", "anthropic", "gemini"]) {
   };
   const ask = async () =>
     parseReply(
-      await route(
+      (await route(
         pool,
         "chat",
         [
@@ -89,7 +89,7 @@ for (const protocol of ["openai", "anthropic", "gemini"]) {
           { role: "user", content: "hi" },
         ],
         () => {},
-      ),
+      )).text,
       true,
     );
   const received = await ask();

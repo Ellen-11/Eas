@@ -1,0 +1,90 @@
+.backgroundEditor {
+  width: min(100%, 402px);
+  margin-inline: auto;
+  display: grid;
+  gap: 16px;
+}
+.backgroundChoices,
+.backgroundActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  justify-items: center;
+}
+.backgroundEditor button {
+  min-height: 44px;
+  color: var(--deep);
+  gap: 8px;
+}
+.backgroundChoices button {
+  flex-direction: column;
+  width: 100%;
+  gap: 12px;
+  color: var(--muted);
+}
+.backgroundChoices button > span:last-child {
+  padding: 0 4px 7px;
+  border-bottom: 1px solid transparent;
+}
+.backgroundChoices button[aria-pressed="true"] > span:last-child {
+  color: var(--ink);
+  border-color: var(--accent);
+}
+.backgroundPreview {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  width: min(100%, clamp(86px, 16dvh, 158px));
+  aspect-ratio: 1 / 2;
+  border-radius: 3px;
+  background: white;
+  outline: 1px solid var(--linecolor);
+}
+.backgroundPreview > svg {
+  opacity: 0.7;
+}
+.backgroundEditor input[type="range"] {
+  accent-color: var(--deep);
+}
+.backgroundEditor [role="alert"] {
+  color: var(--ink);
+}
+.backgroundEditor input[type="range"] {
+  appearance: none;
+  border: 0 !important;
+  height: 44px;
+  background: transparent;
+}
+.backgroundEditor input[type="range"]::-webkit-slider-runnable-track {
+  height: 2px;
+  background: var(--linecolor);
+}
+.backgroundEditor input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+@media (max-height: 780px) {
+  .backgroundEditor {
+    gap: 10px;
+  }
+  .backgroundEditor .backgroundPreview {
+    width: clamp(72px, 14dvh, 109px);
+  }
+  .studioBody .backgroundEditor label.slider {
+    grid-template-columns: auto 1fr 42px;
+    align-items: center;
+  }
+  .backgroundEditor .slider output {
+    grid-column: 3;
+    text-align: right;
+  }
+  .backgroundEditor .slider input {
+    grid-area: 1 / 2;
+  }
+}

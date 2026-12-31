@@ -18,8 +18,10 @@ with sync_playwright() as w:
         p.get_by_role('button', name=name, exact=True).last.tap()
     def enter():
         tap('打开侧边栏')
-        tap('角色中心')
+        tap('设置')
         tap('世界书')
+        expect(p.locator('.loreUpload')).to_be_visible()
+        expect(p.locator('.loreUpload > small, .mindBody > p:not([role])')).to_have_count(0)
     def upload(files):
         with p.expect_file_chooser() as choice:
             tap('上传文件')

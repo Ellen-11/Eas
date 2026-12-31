@@ -191,7 +191,7 @@ export function RecordShot({ p, start, renderLine }: Props) {
       )}
       {png ? (
         <div className="shotTools">
-          <button onClick={() => setPNG(undefined)}>
+          <button data-swipe-back onClick={() => setPNG(undefined)}>
             <ChevronLeft size={16} />
             返回预览
           </button>
@@ -257,7 +257,7 @@ export function RecordShot({ p, start, renderLine }: Props) {
                 />
                 <div className="grow">
                   <small>
-                    {"seconds" in m ? "" : (m.me ? db.me.name : p.name) + " · "}
+                    {"seconds" in m ? "" : (m.me ? db.me.name || "我" : p.name) + " · "}
                     {when(m.t)}
                   </small>
                   <span>{"seconds" in m ? callText(m) : m.text}</span>
@@ -272,17 +272,8 @@ export function RecordShot({ p, start, renderLine }: Props) {
             <div className="top row">
               <Avatar owner={-1} />
               <button className="who">
-                <strong>{db.me.name}</strong>
-                <small>
-                  {voice ? (
-                    "语音通话记录"
-                  ) : (
-                    <>
-                      <i />
-                      在线
-                    </>
-                  )}
-                </small>
+                <strong>{db.me.name || "我"}</strong>
+                {voice && <small>语音通话记录</small>}
               </button>
               <div className="spacer" />
               <button>
@@ -363,6 +354,7 @@ export function RecordShot({ p, start, renderLine }: Props) {
             <button
               disabled={!ids.size}
               className="primary"
+              data-swipe-back
               onClick={() => setEdit(false)}
             >
               <Check size={17} />

@@ -113,20 +113,12 @@ export function emptyMind() {
     threads: [] as Thread[],
     mood: { v: 0, a: 0, label: "平静", thought: "", t: 0 },
     depth: "日常闲聊",
-    life: [
-      "休息",
-      "起床和早餐",
-      "学习或工作",
-      "午休",
-      "处理自己的事",
-      "散步和晚餐",
-      "放松聊天",
-    ],
+    life: Array<string>(7).fill(""),
     entries: [] as Entry[],
     growth: [] as Growth[],
     summaries: [] as Digest[],
     through: 0,
-    autoJournal: true,
+    autoJournal: false,
     lastDay: "",
     gateway: false,
     quiet: false,
@@ -152,7 +144,7 @@ export function setProfile(d: Book, role: Role, next: Profile) {
   const b = d.mind,
     old = profile(d, role);
   if (!next.name.trim() || JSON.stringify(old) === JSON.stringify(next)) return;
-  b.versions = [
+  if (old.name || old.bio || old.sections.length) b.versions = [
     { role, t: Date.now(), profile: structuredClone(old) },
     ...b.versions.filter((v) => v.role === role).slice(0, 19),
     ...b.versions.filter((v) => v.role !== role),
@@ -440,9 +432,9 @@ function learnFact(
 export function observe(d: Book, m: Message) {
   const b = d.mind,
     s = m.text.trim();
-  if (!m.me || m.img || m.song || m.reactionId || m.transfer || !s) return;
-  if (/^(切换莫利|莫利模式|用莫利的语气)[。！!]*$/.test(s)) b.molly = true;
-  if (/^(切回阿行|退出莫利|退出莫利模式)[。！!]*$/.test(s)) b.molly = false;
+  if (!m.me || m.img || m.voiceClip || m.song || m.reactionId || m.transfer || !s) return;
+  if (/^(切换语气|启用自定义语气)[。！!]*$/.test(s)) b.molly = true;
+  if (/^(恢复语气|退出自定义语气)[。！!]*$/.test(s)) b.molly = false;
   const sadness = /难过|委屈|害怕|好累|生气|哭了|不开心|烦死|焦虑/.test(s);
   const joy = !sadness && /开心|好耶|喜欢你|爱你|想你|成功了|太棒了/.test(s);
   b.depth = sadness
@@ -583,6 +575,7 @@ export function consider(d: Book, m: Message, proposal: unknown) {
     !b.autoLearn ||
     !m.me ||
     m.img ||
+    m.voiceClip ||
     m.song ||
     m.reactionId ||
     m.transfer ||
@@ -713,7 +706,7 @@ export function usableRecords(d: Book, refs: number[]) {
 }
 function portrait(rows: Message[], mine: boolean) {
   const part = rows.filter(
-    (m) => !!m.me === mine && !m.img && !m.song && !m.reactionId,
+    (m) => !!m.me === mine && !m.img && !m.voiceClip && !m.song && !m.reactionId,
   );
   if (!part.length) return "";
   const tags = [
@@ -1067,7 +1060,7 @@ export function contextFor(
           .split(x.imported ? /[,，、]+/ : /[,，、\s]+/)
           .some((key) => {
             const k = key.trim();
-            return k && (query.includes(k) || (k === "莫利" && b.molly));
+            return k && query.includes(k);
           })),
   );
   return {
@@ -1080,9 +1073,7 @@ export function contextFor(
       称呼: b.address,
       表达习惯: b.style,
       禁止话术: b.forbidden,
-      说话模式: b.molly
-        ? "莫利 · " + (b.voice || "保持身份与事实，按莫利世界书调整语气")
-        : "原本语气",
+      说话模式: b.molly ? b.voice : "",
       当前纠正: b.corrections
         .filter((x) => !blocked.has(x.t))
         .slice(0, 6)

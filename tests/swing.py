@@ -63,7 +63,7 @@ with sync_playwright() as w:
     tap('更多功能')
     expect(p.get_by_role('button',name="他的视角")).to_be_visible()
     picture('Plus')
-    tap('更多功能')
+    tap('收起聊天工具')
     for width,height in [(320,568),(1280,850)]:
         p.set_viewport_size(dict(width=width,height=height))
         p.wait_for_timeout(320)

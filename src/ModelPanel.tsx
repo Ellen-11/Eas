@@ -1,5 +1,6 @@
 import { ModelAssignment } from "./ModelAssignment";
 import { CachePanel } from "./CachePanel";
+import { native, persistKeys } from "./updates";
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import {
   LibraryBig,
@@ -171,7 +172,7 @@ function SiteEditor({
   return (
     <div className="modRoot">
       <div className="modHead">
-        <button onClick={cancel}>
+        <button data-swipe-back onClick={cancel}>
           <ChevronLeft size={18} />
           返回
         </button>
@@ -256,7 +257,7 @@ function SiteEditor({
             </div>
           ))}
           <small>
-            按次轮换。密钥和请求头只在本页有效，刷新后需重填。修改地址会清空两者。
+            按次轮换。{native ? "密钥和请求头在本机加密保存。" : "密钥和请求头只在本页有效，刷新后需重填。"}修改地址会清空两者。
           </small>
         </div>
         <details className="modCard">
@@ -641,13 +642,11 @@ function Params({
   update,
   delay,
   setDelay,
-  legacy,
 }: {
   pool: Pool;
   update: (v: Partial<Pool>) => void;
   delay: number;
   setDelay: (v: number) => void;
-  legacy: () => void;
 }) {
   return (
     <>
@@ -716,24 +715,15 @@ function Params({
       >
         恢复请求默认值
       </button>
-      <details>
-        <summary>兼容旧版</summary>
-        <p>旧版连接与独立轮询分开使用。切换前请先保存当前修改。</p>
-        <button className="soft" onClick={legacy}>
-          旧版网关连接
-        </button>
-      </details>
     </>
   );
 }
 export function ModelPanel({
   close,
   beforeSave,
-  legacy,
 }: {
   close: () => void;
   beforeSave: () => void;
-  legacy: () => void;
 }) {
   const [pool, set] = useState(() => structuredClone(db.pool)),
     [delay, setDelay] = useState(db.delay);
@@ -823,7 +813,7 @@ export function ModelPanel({
     }
     if (
       db.mind.gateway &&
-      !confirm("保存后切换到独立模式，停用旧版网关连接。确定继续？")
+      !confirm("保存后将切换为独立模式，无法再切回旧版网关。确定继续？")
     )
       return;
     beforeSave();
@@ -840,7 +830,7 @@ export function ModelPanel({
       ? pool.sites.find((s) => s.id === main?.site)?.url || ""
       : "";
     db.model = pool.enabled ? main?.model || "" : "";
-    save();
+    void save().then(ok => { if (ok) persistKeys(); });
     close();
   }
   if (editing)
@@ -874,7 +864,7 @@ export function ModelPanel({
           <>
             <div className="modHero">
               <small>ESE · 独立模式</small>
-              <h3>{pool.enabled && main ? main.model : "本机演示"}</h3>
+              <h3>{pool.enabled && main ? main.model : "未启用模型"}</h3>
               <small>
                 {pool.sites.length} 个站点　
                 {pool.sites.reduce((n, s) => n + s.models.length, 0)} 个模型　
@@ -883,8 +873,7 @@ export function ModelPanel({
             </div>
             {db.mind.gateway && (
               <p>
-                当前仍使用旧版网关。保存设置后切换为独立模式。要继续原连接，请到「参数
-                → 兼容旧版」。
+                当前仍使用旧版网关。保存设置后将切换为独立模式。
               </p>
             )}
             <div className="modBetween">
@@ -985,7 +974,6 @@ export function ModelPanel({
             update={update}
             delay={delay}
             setDelay={setDelay}
-            legacy={legacy}
           />
         )}
       </section>

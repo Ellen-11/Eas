@@ -203,7 +203,7 @@ function AssignmentPicker({
       <div className="assignmentSheet">
         <div className="assignmentHeading">
           <h3 id="assignmentTitle">{model ? "更换功能" : tasks[task]}</h3>
-          <button aria-label="取消分配更改" onClick={close}>
+          <button data-swipe-back aria-label="取消分配更改" onClick={close}>
             <X size={20} />
           </button>
         </div>

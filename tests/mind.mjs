@@ -11,6 +11,8 @@ function book() {
   };
   const p = d.people[0],
     b = d.mind;
+  assert.equal(b.autoJournal, false);
+  b.autoJournal = true; // Journal scenarios opt in.
   const say = (
     text,
     t = (p.messages.at(-1)?.t || now - 1000) + 1,
@@ -52,12 +54,15 @@ function book() {
     ["月亮", "去散步"],
   ]);
   assert.deepEqual(M.contextFor(d, "晴天").data.世界书, []);
-  say("切换莫利");
+  say("切换语气");
   assert.ok(b.molly);
-  say("退出莫利");
+  say("恢复语气");
   assert.ok(!b.molly);
   say("明天有面试");
-  assert.equal(M.care(d, now + day).source, b.threads[0].source);
+  // Holiday greetings take priority over pending threads.
+  let followUp = now + day;
+  while (M.calendar(d.people[0], followUp)) followUp += day;
+  assert.equal(M.care(d, followUp).source, b.threads[0].source);
   say("面试通过了");
   assert.equal(b.threads[0].state, "已解决");
   say("我希望旅行");

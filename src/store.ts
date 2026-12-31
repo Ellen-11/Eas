@@ -1,3 +1,4 @@
+import { wavInput, type VoiceClip } from "./voiceClip";
 import { coupleInstructions, coupleSnapshot, type CoupleTool, type Snapshot } from "./coupleTools";
 import { layer } from "./contextCache";
 import { beginReceipt } from "./requestArchive";
@@ -8,7 +9,6 @@ import {
   kaomojiPrompt,
   availableReactions,
   reactionPrompt,
-  demoReaction,
   type Reaction,
 } from "./reactions";
 import {
@@ -32,7 +32,6 @@ import {
   maintain,
   contextFor,
   care,
-  recall,
   visible,
   usableRecords,
   ymd,
@@ -43,14 +42,15 @@ import {
 import { base, migrateDefaultLook, upgradeLook, type Look } from "./looks";
 import type { CardData } from "./cards";
 import { get } from "idb-keyval";
-import { demoTransfer, makeTransfer, type Transfer } from "./transfer";
-import { archive, StalePage } from "./persistence";
-import cat from "./cat.webp";
+import { makeTransfer, type Transfer } from "./transfer";
+import { archive, StalePage, preview } from "./persistence";
+import { removeSeed } from "./removeSeed";
 export type Message = {
   text: string;
   t: number;
   me?: boolean;
   img?: string;
+  voiceClip?: VoiceClip;
   song?: boolean;
   reactionId?: string;
   transfer?: Transfer;
@@ -87,26 +87,6 @@ export const contact = (name: string, face: string, bio: string): Person => ({
   auto: 0,
   last: Date.now(),
 });
-const ago = (min: number) => Date.now() - min * 60000;
-const people = [
-  contact(
-    "林屿",
-    "0",
-    "安静温柔的摄影系学生，喜欢骑车、海风和猫。偶尔会开玩笑。",
-  ),
-];
-people[0].messages = [
-  { text: "刚刚骑车路过海边", t: ago(3) },
-  { text: "给你看看今天的海 🌊", t: ago(2.9) },
-  { text: "[图片] 海边的小猫", img: cat, t: ago(2.8) },
-  { text: "好漂亮！还有一只小猫诶", me: true, t: ago(2) },
-  { text: "它也在等日落吧", t: ago(1) },
-  { text: "要不要一起听首歌？", t: ago(0.8) },
-  { text: "海风来信", song: true, t: ago(0.7) },
-];
-people[0].notes = [
-  { ...fact("一起看了海边小猫的照片。"), t: ago(2), shared: true },
-];
 export type CoupleComment = {
   author: -1 | 0;
   t: number;
@@ -126,26 +106,21 @@ type Post = {
   comments: string[];
 };
 const initial = {
+  searchUrl: "",
+  mcpServices: [] as { id: string; name: string; url: string }[],
   reactions: reactionLibrary(),
   kaomoji: kaomojiLibrary(),
   meter: newMeter(),
   pool: newPool(),
   mind: emptyMind(),
   cards: {} as Record<number, CardData>,
-  people,
-  me: { name: "小满", face: "7" },
+  // The single conversation has no identity until the user supplies one.
+  cleanStart: true,
+  people: [contact("", "", "")],
+  me: { name: "", face: "" },
   couplePosts: [] as CouplePost[],
-  coupleAI: true,
-  posts: [
-    {
-      id: 0,
-      t: ago(4),
-      text: "今天的海风很轻，还有一位等日落的小朋友。",
-      img: cat,
-      like: false,
-      comments: [],
-    } as Post,
-  ],
+  coupleAI: false,
+  posts: [] as Post[],
   sidePaper: { image: "", opacity: 80, position: 50 },
   liquidGlass: false,
   autoExpandScore: true,
@@ -159,7 +134,7 @@ const initial = {
 
   endpoint: "",
   model: "",
-  models: ["gpt-4o-mini", "deepseek-chat", "qwen-plus"],
+  models: [] as string[],
   delay: 850,
 };
 const storage = archive<typeof initial>();
@@ -169,6 +144,7 @@ export let warn = "";
 export async function init() {
   try {
     let imported = false;
+    let upgrade = false;
     const current = await storage.load();
     if (current !== undefined) {
       if (
@@ -177,15 +153,17 @@ export async function init() {
         current.people.length !== 1
       )
         throw Error("档案格式不正确");
+      upgrade = !current.cleanStart;
       db = { ...structuredClone(initial), ...current };
     } else {
       const old = await get<
         typeof initial & { bubble?: string; wall?: string }
-      >("tide-v1");
+      >(preview ? "ese-swing-demo-v1" : "tide-v1");
       if (old !== undefined && !old?.people?.length)
         throw Error("旧档案格式不正确");
       if (old?.people?.length) {
         imported = true;
+        upgrade = !old.cleanStart;
         // Keep the previous multi-person database intact. Import one conversation only.
         const conversations = old.people.map((p, i) => ({
           i,
@@ -258,13 +236,17 @@ export async function init() {
     const maintenanceDue =
       db.mind.lastDay !== ymd() ||
       (person.messages.at(-100)?.t ?? 0) > db.mind.through;
-    maintain(db);
     db.cards ??= {};
+    if (upgrade) {
+      removeSeed(db);
+      db.cleanStart = true;
+    }
+    maintain(db);
     db.look = upgradeLook(db.look);
     if (!current?.themeVersion) db.look = migrateDefaultLook(db.look);
     db.closet = (db.closet ?? []).map(upgradeLook);
     locked = false;
-    if (imported || (current && (maintenanceDue || !current.pool)))
+    if (imported || upgrade || (current && (maintenanceDue || !current.pool)))
       await save();
   } catch {
     db = structuredClone(initial);
@@ -333,45 +315,11 @@ export async function photo(f: File, max = 1400) {
   }
 }
 export const wait = (n: number) => new Promise((r) => setTimeout(r, n));
-function demonstration(p: Person, s: string, auto: boolean) {
-  const h = new Date().getHours();
-  const remembered = recall(db, s)[0];
-  if (auto)
-    return [
-      h < 6
-        ? "这么晚还醒着吗"
-        : h < 11
-          ? "早呀，睡得怎么样"
-          : h < 18
-            ? "忙完了吗？"
-            : "今天过得怎么样呀",
-      care(db).text,
-    ];
-  if (/记得|回忆/.test(s))
-    return [remembered ? "记得呀，" + remembered.text : "再提醒我一下好不好？"];
-  if (/听歌|一起听|好呀|音乐/.test(s))
-    return ["好啊，耳机分你一半 🎧", "点上面的小耳机就可以啦"];
-  if (/累|难过|难受|烦/.test(s)) return ["辛苦啦", "想说就慢慢说，我在听"];
-  if (/晚安|睡觉/.test(s)) return ["晚安呀", "明天见 🌙"];
-  if (/你好|在吗|早安|哈[啰喽]/.test(s))
-    return [
-      "在呢，" + (db.mind.address || db.me.name),
-      "今天有什么开心的事吗？",
-    ];
-  if (/喜欢|记住/.test(s)) return ["嗯嗯，记下来啦"];
-  if (/猫/.test(s)) return ["好想摸摸它", "下次给它带点猫粮"];
-  if (s.includes("[图片]"))
-    return ["照片收到啦", "这里的演示模式看不到图片内容哦"];
-  return [
-    ["嗯嗯，我在听", "后来呢？"],
-    ["这样呀", "那你是怎么想的？"],
-    ["刚才也在想你呢", "今天过得怎么样？"],
-  ][p.messages.length % 3];
-}
 async function gatewayComplete(
   messages: { role: string; content: string }[],
   signal: AbortSignal,
   onReasoning?: (text: string) => void,
+  audio?: string,
 ): Promise<string> {
   const url = new URL(baseUrl(db.endpoint));
   if (db.mind.gateway && url.pathname === "/") url.pathname = "/v1";
@@ -379,9 +327,15 @@ async function gatewayComplete(
   if (!url.pathname.endsWith("/chat/completions"))
     url.pathname = url.pathname.replace(/\/$/, "") + "/chat/completions";
   if (db.mind.gateway && !key)
-    throw Error("请在 API 与模型设置中填写本次网关密钥");
+    throw Error("旧版网关密钥不可用，请在「API 与模型设置」中配置独立模型。");
   const model = db.model;
-  const body = { model, messages, stream: false };
+  const payload = audio ? messages.map((m, i) => i !== messages.length - 1 ? m : {
+    role: m.role, content: [
+      { type: "text", text: m.content },
+      { type: "input_audio", input_audio: { data: audio, format: "wav" } },
+    ],
+  }) : messages;
+  const body = { model, messages: payload, stream: false };
   const trace = await beginReceipt(body, {
     strategy: "网关托管",
     protocol: "openai",
@@ -550,25 +504,15 @@ export async function answer(
   if (!auto && (!source?.me || (!b.gateway && !visible(db, source))))
     throw Error("原消息已不可用，请重新发送");
   const s = !auto || (source && visible(db, source)) ? source?.text || "" : "";
-  const allowTransfer = !auto && !inCall && !b.gateway && !source?.img && !source?.reactionId;
+  // Voice data never enters memories, automatic messages or future requests.
+  const audio = !auto && source?.voiceClip ? await wavInput(source.voiceClip) : undefined;
+  signal.throwIfAborted();
+  const allowTransfer = !audio && !auto && !inCall && !b.gateway && !source?.img && !source?.reactionId;
   const reactions =
     inCall || b.gateway || (!auto && source?.transfer)
       ? []
       : availableReactions(db.reactions);
-  if (!db.endpoint) {
-    if (allowTransfer && source?.transfer)
-      return { lines: ["收到啦，心意也一起收下了 ♡"], memory: null };
-    const transfer = allowTransfer && demoTransfer(s);
-    if (transfer)
-      return { lines: ["给你，今天我请客 ♡"], memory: null, transfer };
-    if (!auto && source?.reactionId) return { lines: ["收到你的表情啦 ♡"], memory: null };
-    const reaction = auto ? undefined : demoReaction(s, reactions);
-    if (reaction && /表情包|发个表情/.test(s))
-      return { lines: ["给你～"], memory: null, reaction };
-    if (reaction?.id === "hug" && /抱抱|抱一下/.test(s))
-      return { lines: ["来，抱紧你"], memory: null, reaction };
-    return { lines: demonstration(p, s, auto), memory: null, reaction };
-  }
+  if (!db.endpoint) throw Error("请先配置聊天模型");
   let raw: string;
   let reasoning: string | undefined;
   let snapshot: Snapshot | undefined;
@@ -584,6 +528,7 @@ export async function answer(
         [{ role: "user", content: text }],
         signal,
         (t) => (reasoning = t),
+        audio,
       );
     } catch (err) {
       if (!signal.aborted) for (const m of batch) gatewayQueue.add(m.t);
@@ -592,10 +537,10 @@ export async function answer(
   } else {
     const { picked, recent, data, lore } = contextFor(db, s, auto);
     const photo =
-      !auto && hasBinding(db.pool, "vision")
+      !audio && !auto && hasBinding(db.pool, "vision")
         ? [...recent].reverse().find((m) => m.me && imageQueue.has(m.t))?.img
         : undefined;
-    if (db.coupleAI && !inCall && !photo)
+    if (db.coupleAI && !inCall && !photo && !audio)
       snapshot = coupleSnapshot(db.couplePosts);
     const separate = hasBinding(db.pool, "memory");
     // Partition only the already filtered context. Do not resurrect excluded
@@ -656,13 +601,14 @@ export async function answer(
         () => reactionPrompt(reactions) + kaomojiPrompt(kaomoji),
       );
     const context =
+      (audio ? "请根据本轮用户发来的语音内容回复，不要转写。": "") +
       (photo ? "结合最后一张图片回复。" : "看不到图片内容。") +
       (allowTransfer && !photo
         ? source?.transfer
           ? "用户刚发来一笔模拟转账，默认收下。若想退回，在回复 JSON 顶层加 returnTransfer:true。只涉及虚拟金额。"
           : '只有用户明确请你向用户转账时，可在回复 JSON 顶层加 "transfer":{"amount":"5.20","note":"请你喝茶"}，金额按用户要求，备注最多30字。这只是聊天模拟，不可声称真实付款。'
         : "") +
-      (separate || !b.autoLearn || source?.reactionId ? "本轮不提取记忆，memory 必须为空。" : "") +
+      (audio || separate || !b.autoLearn || source?.reactionId ? "本轮不提取记忆，memory 必须为空。" : "") +
       "本轮资料：" +
       layer("用户印象", 用户印象仅供参考, () =>
         JSON.stringify({ 用户印象仅供参考 }),
@@ -697,6 +643,7 @@ export async function answer(
     const latest = messages.at(-1)!;
     latest.dynamic = context + (auto ? "\n本轮任务：" : "\n本轮用户原话：");
     if (photo) latest.image = photo;
+    if (audio) latest.audio = audio;
     raw = await generate(
       photo ? "vision" : auto ? "care" : inCall ? "voice" : "chat",
       messages,
@@ -743,6 +690,7 @@ export async function separateMemory(m: Message, signal: AbortSignal) {
     !hasBinding(db.pool, "memory") ||
     !m.me ||
     m.img ||
+    m.voiceClip ||
     m.song ||
     m.reactionId ||
     m.transfer ||

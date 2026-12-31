@@ -1,0 +1,23 @@
+.writeField textarea {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.recordingHint {
+  position: absolute;
+  inset: auto 0 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px;
+  color: var(--deep);
+  background: var(--header);
+  pointer-events: none;
+  font-size: 15px;
+}
+.msg .voiceMessage {
+  min-height: 44px;
+  gap: 10px;
+  color: var(--deep);
+  font-variant-numeric: tabular-nums;
+}

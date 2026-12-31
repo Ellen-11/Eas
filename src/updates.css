@@ -1,0 +1,28 @@
+.eseUpdate {
+  padding: 0 16px 28px;
+  line-height: 1.85;
+  color: #20344d;
+}
+.eseUpdate h3 {
+  margin: 28px 0 8px;
+  font:
+    400 18px "Noto Serif SC",
+    serif;
+}
+.eseUpdate p {
+  white-space: pre-line;
+  color: #5f7088;
+  font-size: 14px;
+  margin: 6px 0;
+}
+.eseUpdate button {
+  color: #44709d;
+  background: none;
+  min-height: 44px;
+  min-width: 44px;
+  margin-right: 22px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid #b6cae299;
+  border-radius: 0;
+}

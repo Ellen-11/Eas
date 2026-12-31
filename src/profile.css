@@ -64,9 +64,6 @@
   width: 100%;
   aspect-ratio: 1.5;
 }
-.bannerImage .albumTile {
-  top: 57%;
-}
 .bannerTools {
   position: absolute;
   inset: 0 0 auto;
@@ -167,26 +164,6 @@
   background: #dce1e9;
   margin: 0 5px;
 }
-.tags {
-  display: flex;
-  gap: 7px;
-  flex-wrap: wrap;
-  margin-top: 10px;
-  justify-content: start;
-  width: 100%;
-}
-.tags span {
-  border: 1px solid #e6e9ef;
-  padding: 4px 11px;
-  border-radius: 10px;
-  color: #525967;
-  font-size: 13px;
-  max-width: 100%;
-}
-.progressRow,
-.spaceBlock {
-  margin-top: 11px;
-}
 .profileRow {
   padding: 0 16px 0 18px;
   background: white;
@@ -209,6 +186,7 @@
   color: #9299a5;
 }
 .spaceBlock {
+  margin-top: 11px;
   background: white;
   flex: 1;
   padding-bottom: 16px;
@@ -284,17 +262,6 @@
 }
 .profileContent .pictureGrid {
   padding: 15px 0;
-}
-.coverOption {
-  width: 100%;
-  aspect-ratio: 2.1;
-  border-radius: 14px;
-  overflow: hidden;
-  position: relative;
-}
-.coverOption .art {
-  position: absolute;
-  inset: 0;
 }
 .feedCover {
   isolation: isolate;

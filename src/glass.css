@@ -135,7 +135,6 @@
     .mindNav,
     .studioTabs,
     .sideFoot,
-    .sideEdit,
     .listenSheet:not(.heartSheet) header
   ) {
   background: var(--frost-panel);
@@ -211,7 +210,6 @@
     .cacheDiagnosis,
     .receiptInfo pre,
     .swatches button,
-    .extraTools,
     .now,
     .listenMini,
     .typing,
@@ -223,12 +221,6 @@
   border-color: #ffffffa8;
   box-shadow: var(--frost-line);
   backdrop-filter: var(--veil);
-}
-.stationery .extraTools {
-  background-color: #f4faffed;
-  box-shadow:
-    var(--frost-line),
-    0 6px 18px #153c6230;
 }
 .stationery
   .modal

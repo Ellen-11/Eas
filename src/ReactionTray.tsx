@@ -76,7 +76,7 @@ export function ReactionTray({
       {selected ? (
         <>
           <div className="reactionNav">
-            <button onClick={() => edit()}>
+            <button data-swipe-back onClick={() => edit()}>
               <ChevronLeft size={16} />
               返回
             </button>

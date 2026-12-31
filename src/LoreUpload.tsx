@@ -82,10 +82,6 @@ export function LoreUpload() {
           上传文件
         </button>
       </div>
-      <small>
-        可多选。酒馆 JSON 按条目导入，TXT 和 MD
-        每个文件作为一条常驻设定。匹配的设定会随聊天发给模型。
-      </small>
       {status && <p role="status">{status}</p>}
       {!!errors.length && <p role="alert">{errors.join("\n")}</p>}
     </div>

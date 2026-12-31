@@ -125,46 +125,7 @@
   scrollbar-color: var(--linecolor) transparent;
   padding: 10px 16px 16px;
 }
-.sideShortcuts {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.sideShortcuts button {
-  flex-direction: column;
-  min-height: 62px;
-  font-size: 13px;
-  color: var(--deep);
-  border-radius: 16px;
-  background: linear-gradient(165deg, #ffffffed, var(--header));
-  border: 1px solid var(--border);
-  box-shadow: 0 3px 9px #29649a0c;
-}
-.sideShortcuts button:is(:hover, [aria-current]) {
-  background: var(--pale);
-  border-color: var(--linecolor);
-}
-.sideChats {
-  display: grid;
-  padding: 4px;
-  border-radius: 16px;
-  background: var(--pale);
-}
-.sideChats .sideRow {
-  font-size: 14px;
-  gap: 7px;
-  min-height: 39px;
-  border-radius: 12px;
-  color: var(--muted);
-}
-.sideChats .sideRow[aria-current] {
-  color: var(--deep);
-  background: white;
-  font-weight: 600;
-  box-shadow: 0 2px 8px #295e9918;
-}
-.sideGroup h4 {
+.sideGroup :is(h4, .sharedDate) {
   font-size: 15px;
   display: flex;
   align-items: center;
@@ -172,7 +133,7 @@
   margin: clamp(16px, 2.8vh, 28px) 4px 12px;
   letter-spacing: 0.04em;
 }
-.sideGroup h4 small {
+.sideGroup .sharedDate small {
   font-weight: 400;
   margin-left: auto;
   letter-spacing: 0;
@@ -192,9 +153,10 @@
 }
 .sideShared {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.sideShared h4 {
+.sideShared .sharedDate {
+  min-height: 1lh;
   grid-column: 1/-1;
 }
 .sideShared .sideRow {
@@ -224,9 +186,6 @@
 }
 .sideShared button:nth-of-type(3) .sideIcon {
   background: linear-gradient(145deg, #90e2ee, #36aec6);
-}
-.sideShared button:nth-of-type(4) .sideIcon {
-  background: linear-gradient(145deg, #92c9ff, #638bed);
 }
 .sideShared .sideRow:is([aria-current], :hover) .sideIcon {
   outline: 2px solid var(--linecolor);
@@ -303,44 +262,8 @@
 .hasSidePaper .sideRow {
   text-shadow: inherit;
 }
-.sideEdit {
-  background: #fffffff7;
-  display: grid;
-  gap: 10px;
-  padding: 14px 16px max(18px, env(safe-area-inset-bottom));
-  border-radius: 22px 22px 0 0;
-  box-shadow: 0 -4px 22px #244e811b;
-  max-height: 60%;
-  overflow: auto;
-  flex: none;
-}
-.sideEdit > div,
-.sideEdit label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  justify-content: space-between;
-  font-size: 14px;
-}
-.sideEdit button {
-  min-height: 38px;
-  color: var(--deep);
-}
-.sideEdit button.primary {
-  color: white;
-}
-.sideEdit input[type="range"] {
-  flex: 1;
-  min-width: 0;
-  accent-color: var(--accent);
-}
-.sideEdit output {
-  width: 42px;
-  text-align: right;
-  font-size: 12px;
-}
 @container side-list (max-height: 545px) {
-  .sideGroup h4 {
+  .sideGroup :is(h4, .sharedDate) {
     margin-block: 14px 8px;
   }
   .sideRoles .sideRow {
@@ -549,14 +472,8 @@
 .archiveHeading {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   margin: 14px 0 0 5px;
-}
-.archiveHeading h3 {
-  margin: 0;
-  font: 350 14px/1.6 var(--serif, serif);
-  letter-spacing: 0.09em;
-  color: var(--muted);
 }
 .archiveHeading button {
   width: 44px;
@@ -630,15 +547,14 @@
   gap: 12px;
   padding-inline: 8px;
 }
-.swing .sideMenu .dayIndex .sideGroup h4 {
+.swing .sideMenu .dayIndex .sideGroup :is(h4, .sharedDate) {
   margin-block: 14px 7px;
 }
 .stationery .sideMenu .dayIndex .sidePair {
   margin: 3px auto 0;
 }
 .sideMenu .dayIndex .sideRow,
-.sideMenu .settingsList .sideRow,
-.sideMenu .sideEdit button {
+.sideMenu .settingsList .sideRow {
   min-height: 44px;
 }
 .stationery .sideHost .archiveModal .dailyLog {

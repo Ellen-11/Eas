@@ -143,7 +143,7 @@
     ) {
     animation: mist-in 0.48s ease-out !important;
   }
-  .swing :is(button, a, .extraTools) {
+  .swing :is(button, a) {
     transition:
       color 0.35s,
       opacity 0.35s,
@@ -167,6 +167,7 @@
   min-height: 0;
   padding: calc(env(safe-area-inset-top) + var(--thread) + 6px) var(--padding)
     14px;
+  --title-shift: clamp(0px, (366px - 100vw) / 2, 34px);
   justify-content: center;
   background: var(--headImg, none) center/cover;
   border: 0;
@@ -175,7 +176,7 @@
 .swing article > .top::before {
   content: "";
   position: absolute;
-  inset: 0 auto auto 50%;
+  inset: 0 auto auto calc(50% - var(--title-shift));
   height: calc(env(safe-area-inset-top) + var(--thread));
   border-left: 1px solid var(--accent);
 }
@@ -183,7 +184,9 @@
   align-items: center;
   text-align: center;
   gap: 4px;
-  width: calc(100% - 100px);
+  position: relative;
+  right: var(--title-shift);
+  width: max(78px, calc(100% - 254px));
 }
 .swing .top .chatIdentity strong {
   font-size: 21px;
@@ -203,8 +206,18 @@
   border: 0;
   background: none;
 }
-.swing article > .top > .chatSearch:not(.who) {
+.swing article > .top > :is(.chatSearch, .chatListen, .chatCall):not(.who) {
   inset-inline-start: auto;
+  width: 44px;
+  height: 44px;
+}
+.swing article > .top > .chatSearch:not(.who) {
+  inset-inline-end: calc(max(4px, var(--padding) - 9px) + 88px);
+}
+.swing article > .top > .chatListen:not(.who) {
+  inset-inline-end: calc(max(4px, var(--padding) - 9px) + 44px);
+}
+.swing article > .top > .chatCall:not(.who) {
   inset-inline-end: max(4px, calc(var(--padding) - 9px));
 }
 .swing .top button svg {
@@ -363,20 +376,6 @@
 .swing .entry .addTool svg {
   width: 22px;
 }
-.swing .entry .extraTools {
-  border-radius: 0;
-  padding: 8px 16px;
-  border: 0;
-  background: rgb(255 255 255 / 97%);
-  backdrop-filter: blur(12px);
-  transform: none;
-}
-.swing .entry .extraTools > :is(button, .upload) {
-  font-size: 14px;
-  padding-inline: 8px 16px;
-  gap: 12px;
-  border-bottom: 1px solid var(--border);
-}
 .swing .sideMenu button[aria-current]::after {
   content: "";
   width: 8px;
@@ -455,7 +454,7 @@
 }
 .swing .sideMenu .sideBanner {
   background: none;
-  height: clamp(103px, 15dvh, 146px);
+  height: 98px;
 }
 .swing .sideMenu .sidePair {
   width: 65%;
@@ -468,18 +467,15 @@
 }
 .swing
   .sideMenu
-  :is(button, .sideIcon, .sideChats, .sideFoot, .sideShortcuts button) {
+  :is(button, .sideIcon, .sideFoot) {
   background: none !important;
   border: none;
   border-radius: 0;
   font-weight: 350 !important;
   outline-offset: 0;
 }
-.swing .sideMenu :is(.sideShortcuts, .sideFoot) button {
+.swing .sideMenu .sideFoot button {
   font-size: 14px;
-}
-.swing .sideMenu .sideShortcuts {
-  margin-bottom: 4px;
 }
 .swing .sideMenu .sideList {
   padding: 0 18px 20px;
@@ -499,13 +495,10 @@
 .swing .sideMenu .sideRoles button[aria-current] .sideNext {
   visibility: hidden;
 }
-.swing .sideMenu :is(.sideShortcuts, .sideFoot) button[aria-current]::after {
+.swing .sideMenu .sideFoot button[aria-current]::after {
   left: 0;
 }
-.swing .sideMenu .sideChats {
-  padding-block: 0;
-}
-.swing .sideGroup h4 {
+.swing .sideGroup :is(h4, .sharedDate) {
   color: var(--muted);
   font-size: 13px;
   letter-spacing: 0.09em;
@@ -514,7 +507,7 @@
 .swing .sideGroup h4::before {
   display: none;
 }
-.swing .sideGroup h4 small {
+.swing .sideGroup .sharedDate small {
   font-family: sans-serif;
   font-size: 12px;
 }
@@ -539,11 +532,17 @@
 .swing .sideMenu .sideFoot {
   background: #ffffffa6 !important;
 }
-.swing .sideMenu.hasSidePaper :is(.sidePair, .sideList, .sideFoot) {
-  background: #ffffffdf !important;
+.swing .sideMenu.hasSidePaper {
+  background: white;
+}
+.swing .sideMenu.hasSidePaper :is(.sidePair, .sideList, .sideHeading, .archiveFoot) {
+  background: transparent;
+  backdrop-filter: none;
 }
 .swing .sideMenu.hasSidePaper .sideList {
-  padding-inline: 8px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
 }
 .swing .sideMenu button:hover {
   color: var(--deep);
@@ -571,8 +570,7 @@
     .nicknameDialog,
     .profileWindow,
     .reactionTray,
-    .listenSheet,
-    .sideEdit
+    .listenSheet
   ) {
   border: 0;
   border-radius: 0;
@@ -743,7 +741,6 @@
     .modal,
     .nicknameDialog,
     .profileWindow,
-    .sideEdit,
     .reactionTray,
     .callText,
     .listenSheet
@@ -765,7 +762,7 @@
   border-radius: 0;
 }
 .swing
-  :is(.modal, .nicknameDialog, .profileWindow, .sideEdit, .listenSheet)
+  :is(.modal, .nicknameDialog, .profileWindow, .listenSheet)
   .primary:not(.send) {
   border-bottom: 1px solid var(--accent);
   padding-inline: 12px;
@@ -1096,16 +1093,6 @@
 }
 .swing .msg .bubble:not([data-plain]) {
   padding-inline: 12px;
-}
-.swing .sideMenu .sideChats .sideRow {
-  justify-content: flex-start;
-  padding-left: 28px;
-}
-.swing .sideMenu .sideChats .sideRow[aria-current] .sideIcon {
-  display: none;
-}
-.swing .sideMenu .sideChats .sideRow[aria-current] {
-  padding-left: 32px;
 }
 
 .swing .remitDetail b,

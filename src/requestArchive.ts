@@ -47,6 +47,8 @@ function capture(id: string, body: object) {
   const clean = JSON.stringify(
     body,
     (key, value) => {
+      if (key === "input_audio" || (key === "inlineData" && value?.mimeType?.startsWith("audio/")))
+        return "[语音已省略]";
       if (key === "image_url" || key === "inlineData" || key === "source")
         return "[图片已省略]";
       if (typeof value !== "string") return value;

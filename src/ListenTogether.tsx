@@ -1,3 +1,4 @@
+import { useSwipeBack } from "./useSwipeBack";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import {
   AudioLines,
@@ -67,6 +68,7 @@ function Turntable({
   return (
     <button
       className="turntable"
+      data-no-back-swipe=""
       aria-label="查看歌词"
       title="单击看歌词，双击换图"
       aria-description="双击唱片更换图片，也可以在听歌选项中自定义唱片图片"
@@ -375,6 +377,7 @@ export function ListenTogether({
     else if (lyrics) showLyrics(false);
     else close();
   }
+  const swipeBack = useSwipeBack(editing || previewHeart || sheet || lyrics ? dismiss : undefined);
   const lyricTarget = useRef<Track | null>(null);
   const importLrc = () => {
     lyricTarget.current = current;
@@ -382,6 +385,7 @@ export function ListenTogether({
   };
   return (
     <div
+      ref={swipeBack}
       className="shade listenStage"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) dismiss();

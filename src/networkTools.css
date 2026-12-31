@@ -1,0 +1,59 @@
+.stationery .modal .networkTools {
+  padding: 4px 4px 22px;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+.networkTools h4 {
+  margin: 10px 0 22px;
+  font-size: 17px;
+}
+.networkTools label {
+  display: block;
+  color: var(--deep);
+  margin: 16px 0;
+  font-size: 14px;
+}
+.stationery .modal .networkTools input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 0;
+  color: var(--ink);
+  background: none;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--linecolor);
+  font-size: 16px;
+}
+.networkTools button,
+.networkTools a {
+  color: var(--deep);
+  min-height: 44px;
+  min-width: 44px;
+}
+.networkTools small {
+  display: block;
+  margin-block: 8px;
+}
+.networkTools .serviceRow {
+  width: 100%;
+  justify-content: space-between;
+}
+.networkTools .row {
+  gap: 22px;
+}
+.webQuery {
+  display: flex;
+  align-items: center;
+}
+.networkTools section {
+  margin-top: 20px;
+}
+.networkTools a {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+}
+.networkTools p {
+  font-size: 14px;
+}

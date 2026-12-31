@@ -1,3 +1,4 @@
+import { useSwipeBack } from "./useSwipeBack";
 import { cancelCoupleActivity, commitCoupleAction } from "./coupleActivity";
 import { CoupleFeed } from "./CoupleFeed";
 import { ReactionTray } from "./ReactionTray";
@@ -6,7 +7,7 @@ import { availableReactions } from "./reactions";
 import { TransferCard, TransferDetail, TransferForm } from "./TransferCard";
 import { settle, transferText } from "./transfer";
 import { ModelPanel } from "./ModelPanel";
-import { cancelRoutes, hasBinding, baseUrl } from "./routing";
+import { cancelRoutes, hasBinding } from "./routing";
 import { Records } from "./Records";
 import { RecordShot } from "./RecordShot";
 import { MindPanel } from "./MindPanel";
@@ -35,7 +36,6 @@ import {
   ArrowRight,
   ScanLine,
   ThumbsUp,
-  FileText,
   Grid3X3,
   MapPin,
   Mars,
@@ -49,6 +49,7 @@ import {
   Plus,
   Search,
   Phone,
+  Headphones,
   Heart,
   Music2,
   Image as Pic,
@@ -88,8 +89,6 @@ import {
   stamp,
   clock,
   date,
-  key,
-  setKey,
   wait,
   photo,
   warn,
@@ -105,9 +104,14 @@ import "./motion.css";
 import "./voice.css";
 import { ListenTogether, MiniPlayer } from "./ListenTogether";
 import { styles, isSwing, flags, customStyles, paperClass } from "./looks";
+import { UpdatePanel, restoreKeys, startUpdates } from "./updates";
 import { Studio } from "./studio";
-import { Sidebar, sharedLinks, useSidebar, dayTitle } from "./Sidebar";
-import { cardFor, ownerOf, cardId, tagsOf, type CardData } from "./cards";
+import { VoiceMessage, RecordingHint, useVoicePress } from "./VoiceMessage";
+import { SearchPanel, McpPanel } from "./NetworkTools";
+import { ChatTools } from "./ChatTools";
+import { Sidebar, useSidebar, dayTitle } from "./Sidebar";
+import { SignaturePage } from "./SignaturePage";
+import { cardFor, ownerOf, updateCard, type CardData } from "./cards";
 import { GlassLens } from "./GlassLens";
 import { ScoreCard, type Reasoning } from "./ScoreCard";
 import "./glass.css";
@@ -166,7 +170,10 @@ let call: Person | undefined;
 let callSession = 0;
 let voiceRequest: AbortController | undefined;
 let speak = (lines: string[]) => {};
+type PanelRoute = { panel: string; sideTarget: string; mindTab: string };
+
 function App() {
+  useEffect(startUpdates, []);
   const initialTime = useRef(db.people[0].messages.at(-1)?.t ?? 0);
   const sendIcon = useRef<HTMLButtonElement>(null);
   const album = useRef<HTMLInputElement>(null);
@@ -175,8 +182,11 @@ function App() {
   subscribe(refresh);
   const id = 0;
   const [panel, setPanel] = state(""),
+    [parents, setParents] = state<PanelRoute[]>([]),
+    [fromTools, setFromTools] = state(false),
     [sideTarget, setSideTarget] = state(""),
     [profile, visit] = state<number | null>(null),
+    [signatureOwner, showSignatures] = state<number | null>(null),
     [mindTab, setMindTab] = state(""),
     [extras, expand] = state(false),
     [draft, write] = state<Record<number, string>>({}),
@@ -198,15 +208,26 @@ function App() {
     result?: Reasoning;
   }>();
   const sidebar = useSidebar();
-  const menuOwner = panel === "角色中心" ? 0 : -1;
+  const current = { panel, sideTarget, mindTab };
   const inPlayer = panel === "一起听歌";
   const inCall = panel === "语音通话";
   const sideProfile = !!sideTarget && !panel && profile !== null;
   const archiveDate = panel === "当日聊天" ? sideTarget : "";
   const dailyMessages = archiveDate ? p.messages.filter(m => ymd(m.t) === archiveDate) : [];
   const sidePage = sideProfile || (!!sideTarget && !!panel && !inPlayer && !inCall && panel !== "搜索聊天记录");
-  function open(name: string) {
-    if (!name) setSideTarget("");
+  function open(name: string, nested = false) {
+    if (nested) setParents([...parents, current]);
+    else {
+      setParents([]);
+      setFromTools(extras && !!name);
+    }
+    if (!name) {
+      setSideTarget("");
+      if (sidebar.wide && sidePage && sidebar.settings) {
+        sidebar.offsets.archive = 0;
+        sidebar.setSettings(false);
+      }
+    }
     setPanel(name === "设置" ? "API 与模型设置" : name);
   }
   // Keep inputs, calls and actions that need a user gesture synchronous.
@@ -214,7 +235,7 @@ function App() {
     const show = () => {
       if (sideProfile) visit(null);
       setSideTarget(target);
-      navigate(target);
+      navigate(target, false);
     };
     if (
       swing && document.startViewTransition &&
@@ -226,17 +247,46 @@ function App() {
   }
   function backToMenu() {
     if (sideProfile) visit(null);
-    open("");
+    setParents([]);
+    setFromTools(false);
+    setSideTarget("");
+    setPanel("");
     if (!sidebar.wide || !sidebar.visible) sidebar.show(true);
   }
+  function backPanel() {
+    const parent = parents.at(-1);
+    if (parent) {
+      setParents(parents.slice(0, -1));
+      setPanel(parent.panel);
+      setSideTarget(parent.sideTarget);
+      setMindTab(parent.mindTab);
+    } else if (sideTarget) backToMenu();
+    else {
+      open("");
+      if (fromTools) expand(true);
+    }
+  }
+
+  const swipeBack = useSwipeBack((target) => {
+    if (zoom) return view("");
+    if (extras) return expand(false);
+    // Let an editor or dialog handle its own back action before leaving the page.
+    const layer = target.closest("dialog[open], .modal, .reactionTray");
+    const local = layer?.querySelector<HTMLButtonElement>("[data-swipe-back]");
+    if (local) return local.click();
+    if (layer instanceof HTMLDialogElement || inCall) return;
+    if (panel) backPanel();
+    else if (emojis) toggle(false);
+  });
+
   useEffect(() => {
     if (!sidePage || zoom || (profile !== null && !sideProfile)) return;
     function escape(event: KeyboardEvent) {
-      if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing) backToMenu();
+      if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing) backPanel();
     }
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [sidePage, zoom, profile, sidebar.wide, sidebar.visible, archiveDate]);
+  }, [sidePage, zoom, profile, sidebar.wide, sidebar.visible, archiveDate, parents]);
   useEffect(() => {
     const vv = window.visualViewport;
     const resize = () => {
@@ -268,7 +318,7 @@ function App() {
       if (db.mind.quiet && (hour >= 23 || hour < 8)) return;
       const q = p;
       if (
-        q.auto &&
+        q.name && db.endpoint && q.auto &&
         Date.now() - q.last >= q.auto * 60000 &&
         !pending.has(q) &&
         !errors.has(q)
@@ -419,9 +469,14 @@ function App() {
       }
     }
   }
+  const recording = useVoicePress(
+    clip => send("[语音] " + clip.seconds + "″", { voiceClip: clip }),
+    toast,
+    !panel && !sidebar.drawer && !extras && profile === null && !zoom,
+  );
   function send(
     s = draft[id] || "",
-    attachment?: Pick<Message, "img" | "transfer" | "reactionId">,
+    attachment?: Pick<Message, "img" | "transfer" | "reactionId" | "voiceClip">,
   ) {
     const text = s.trim();
     if (!text) return;
@@ -446,7 +501,8 @@ function App() {
       imageQueue.clear();
     if (errors.has(p)) gatewayQueue.clear();
     add(p, { text, ...attachment, me: true, t: Date.now() });
-    reply(p);
+    if (db.endpoint) reply(p);
+    else toast("未连接聊天模型，未生成回复");
   }
   async function sendPhoto(field: HTMLInputElement) {
     const file = field.files?.[0];
@@ -471,28 +527,19 @@ function App() {
   function screenshot(start?: Message) {
     setShotStart(start);
     expand(false);
-    open("他的视角");
+    open("他的视角", !!start);
   }
-  function navigate(target: string) {
+  function navigate(target: string, nested = false) {
     expand(false);
     toggle(false);
-    if (target === "当前聊天") {
-      open("");
-      if (sidebar.drawer) sidebar.show(false);
-      requestAnimationFrame(() => {
-        const log = scroll.current;
-        if (log) log.scrollTop = log.scrollHeight;
-      });
-      return;
-    }
     sidebar.setDrawer(false);
-    if (sidePage) setSideTarget(target);
+    if (sidePage && nested) setSideTarget(target);
     if (target === "语音通话") music.audio.pause();
     if (target === "他的视角") return screenshot();
     if (["世界书", "成长与历史", "生活与情绪", "日记本", "人格与记忆"].includes(target)) {
       setMindTab(target === "人格与记忆" ? "" : target);
-      open("人格与记忆");
-    } else open(target);
+      open("人格与记忆", nested);
+    } else open(target, nested);
   }
   function chatLine(
     m: Message,
@@ -549,6 +596,11 @@ function App() {
             />
           ) : reaction ? (
             <ReactionArt item={reaction} label={m.text} />
+          ) : m.voiceClip ? (
+            <VoiceMessage clip={m.voiceClip} menu={archived || reverse ? undefined : () => {
+              choose(m);
+              open("这条消息");
+            }} />
           ) : m.img ? (
             <button
               aria-label="查看图片"
@@ -591,6 +643,7 @@ function App() {
   }
   return (
     <main
+      ref={swipeBack}
       className={"chatting stationery " + flags(l)}
       style={styles(l)}
       data-liquid={db.liquidGlass || undefined}
@@ -612,12 +665,14 @@ function App() {
             open("当日聊天");
           }}
           inactive={(!!panel && !sidePage) || (profile !== null && !sideProfile) || !!zoom}
-          current={sideTarget || "当前聊天"}
+          current={sideTarget}
           close={() => sidebar.show(false)}
           navigate={openSidebarPage}
           profile={(owner) => {
             sidebar.setDrawer(false);
             expand(false);
+            setParents([]);
+            setFromTools(false);
             setPanel("");
             setSideTarget(owner === -1 ? "我的资料" : "角色资料");
             visit(owner);
@@ -627,18 +682,20 @@ function App() {
       <article
         inert={inPlayer || inCall || sidebar.drawer || sidePage}
         style={sidePage ? { display: "none" } : undefined}
-        onPointerDown={(event) => {
-          if (extras && !(event.target as Element).closest(".toolAnchor"))
-            expand(false);
-        }}
       >
         <div className={paperClass(l.wall)} />
         <div className="pet" aria-hidden="true" />
         <header className="top">
           {sidebar.button}
-          <ChatIdentity partner={p} signature={cardFor(id).signature} />
+          <ChatIdentity partner={p} card={cardFor(id)} signatures={() => showSignatures(id)} />
           <Button title="搜索聊天记录" cls="chatSearch" click={() => navigate("搜索聊天记录")}>
             <Search />
+          </Button>
+          <Button title="一起听歌" cls="chatListen" click={() => navigate("一起听歌")}>
+            <Headphones />
+          </Button>
+          <Button title="语音通话" cls="chatCall" click={() => navigate("语音通话")}>
+            <Phone />
           </Button>
           <div className="lace" />
           <div className="ribbon" aria-hidden="true" />
@@ -651,7 +708,7 @@ function App() {
           ref={scroll}
           style={{ fontFamily: db.font, fontSize: db.size }}
         >
-          {!p.messages.length && <center>你们已经是好友了，开始聊天吧</center>}
+
           {p.messages.map((m, j) => chatLine(m, p.messages[j - 1], false, j))}
           {pending.has(p) &&
             (composition && !composition.result ? (
@@ -675,6 +732,7 @@ function App() {
           )}
         </section>
         <div className="compose">
+          {recording.status && <RecordingHint status={recording.status} />}
           <div className="lace" />
           {emojis && (
             <ReactionTray
@@ -686,66 +744,27 @@ function App() {
             />
           )}
           <div className="entry">
-            <div
-              className="toolAnchor"
-              onKeyDown={(event) => {
-                if (event.key === "Escape" && extras) {
-                  expand(false);
-                  event.currentTarget.querySelector("button")?.focus();
-                }
+            <button
+              className="addTool"
+              type="button"
+              title="更多功能"
+              aria-label="更多功能"
+              aria-haspopup="dialog"
+              aria-expanded={extras}
+              aria-controls="extraTools"
+              onClick={() => {
+                toggle(false);
+                expand(!extras);
               }}
             >
-              <button
-                className="addTool"
-                type="button"
-                title="更多功能"
-                aria-label="更多功能"
-                aria-expanded={extras}
-                aria-controls={extras ? "extraTools" : undefined}
-                onClick={() => {
-                  toggle(false);
-                  expand(!extras);
-                }}
-              >
-                <Plus />
-              </button>
-                <div
-                  inert={!extras}
-                  aria-hidden={!extras}
-                  id="extraTools"
-                  className="extraTools"
-                  role="group"
-                  aria-label="聊天工具"
-                >
-                  <label className="upload">
-                    <Camera />
-                    拍照
-                    <input
-                      hidden
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      onChange={(e) => sendPhoto(e.currentTarget)}
-                    />
-                  </label>
-                  {([
-                    ["语音输入", Mic],
-                    ["他的视角", ScanLine],
-                    ...sharedLinks,
-                  ] as const).map(([title, Icon]) => (
-                    <button
-                      key={title}
-                      onClick={() => navigate(title)}
-                    >
-                      <Icon />
-                      {title}
-                    </button>
-                  ))}
-                </div>
-            </div>
+              <Plus />
+            </button>
             <div className="writeField">
               <textarea
                 ref={input}
+                {...recording.handlers}
+                aria-label="发消息"
+                aria-description="长按录音，松开发送语音，上滑取消"
                 style={{ fontFamily: db.font }}
                 rows={1}
                 placeholder="发消息…"
@@ -818,6 +837,11 @@ function App() {
           </div>
         </div>
       </article>
+      <ChatTools
+        open={extras}
+        dismiss={() => expand(false)}
+        navigate={navigate}
+      />
       {inPlayer && (
         <ListenTogether
           music={music}
@@ -828,7 +852,7 @@ function App() {
         />
       )}
       {inCall && (
-        <Voice p={p} dictation={false} submit={send} close={() => open("")} />
+        <Voice p={p} submit={send} close={() => open("")} />
       )}
       {panel === "搜索聊天记录" && (
         <Records
@@ -851,269 +875,14 @@ function App() {
         />
       )}
       {panel && panel !== "搜索聊天记录" && !inPlayer && !inCall && (
-        <div
-          className={sidePage ? "sideHost" : "shade"}
-          onMouseDown={(e) => {
-            if (!sidePage && e.target === e.currentTarget) open("");
-          }}
-        >
-          <div
-            className={
-              "modal " +
-              (panel === "转账" || panel === "转账详情"
-                ? "remitModal"
-                : archiveDate
-                ? "archiveModal"
-                : panel === "API 与模型设置"
-                ? "modelModal"
-                : panel === "他的视角"
-                  ? "shotModal"
-                  : panel === "美化中心"
-                    ? "beauty"
-                    : panel === "人格与记忆"
-                      ? "mindModal"
-                      : "")
-            }
-            key={panel + sideTarget}
-            role={sidePage ? "region" : "dialog"}
-            aria-label={archiveDate ? dayTitle(archiveDate) : sidePage ? sideTarget : undefined}
-          >
-            <header>
-              {sidePage && (!sidebar.wide || !sidebar.visible) && (
-                <Button title="返回侧边栏" click={backToMenu}><ChevronLeft /></Button>
-              )}
-              <h3>
-                {sidePage && panel === "人格与记忆" && mindTab ? mindTab
-                  : archiveDate
-                    ? dayTitle(archiveDate)
-                    : panel === "更多"
-                      ? "聊天设置"
-                      : panel}
-              </h3>
-              <div className="spacer" />
-              <Button title="关闭" click={() => open("")}>
-                <X />
-              </Button>
-            </header>
-            <section
-              className={archiveDate ? "log dailyLog" : "inside"}
-              style={archiveDate ? { fontFamily: db.font, fontSize: db.size } : undefined}
-            >
-              {archiveDate && dailyMessages.map((m, i) =>
-                chatLine(m, dailyMessages[i - 1], false, i, true)
-              )}
-              {(panel === "角色中心" || panel === "更多") && (
-                <>
-                  <div className="profileEntry">
-                    <Avatar owner={menuOwner} plain />
-                    <button onClick={() => visit(menuOwner)}>
-                      <span className="grow">
-                        <strong>{ownerOf(menuOwner).name}</strong>
-                        <small>{menuOwner === 0 ? "角色资料" : "我的资料"}</small>
-                      </span>
-                      <ChevronRight size={17} />
-                    </button>
-                  </div>
-                  <div className="options">
-                    {(panel === "角色中心"
-                      ? ([
-                          ["角色人设", UserRound],
-                          ["人格与记忆", BookHeart],
-                          ["长期记忆", Pin],
-                        ] as const)
-                      : ([
-                          ["美化中心", Palette],
-                          ["我的人设", Pencil],
-                          ["API 与模型设置", Settings],
-                        ] as const)
-                    ).map(([target, Icon]) => (
-                      <button
-                        key={target}
-                        className="menu"
-                        onClick={() => navigate(target)}
-                      >
-                        <Icon />
-                        <span>{target}</span>
-                        <span className="spacer" />
-                        {target === "角色人设" && <small aria-hidden="true">主动消息</small>}
-                        {target === "API 与模型设置" && (
-                          <small>{db.endpoint ? db.model : "本地演示"}</small>
-                        )}
-                        <ChevronRight size={17} />
-                      </button>
-                    ))}
-                  </div>
-                  {panel === "角色中心" && (
-                    <div className="roleLinks">
-                      {([
-                        ["世界书", BookOpen],
-                        ["成长与历史", Sprout],
-                        ["生活与情绪", Sun],
-                        ["日记本", NotebookPen],
-                      ] as const).map(([tab, Icon]) => (
-                        <button className="soft" key={tab} onClick={() => navigate(tab)}>
-                          <Icon size={17} />
-                          {tab}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </>
-              )}
-              {panel === "更多" && (
-                <button
-                  className="scorePreference"
-                  role="switch"
-                  aria-checked={db.autoExpandScore}
-                  onClick={() => {
-                    db.autoExpandScore = !db.autoExpandScore;
-                    save();
-                  }}
-                >
-                  <Music2 size={19} />
-                  谱曲时自动展开
-                  <span aria-hidden="true" />
-                </button>
-              )}
-              {panel === "人格与记忆" && (
-                <MindPanel
-                  initialTab={mindTab}
-                  focused={sidePage && !!mindTab}
-                  invalidate={stopReplies}
-                  p={p}
-                  open={(target) => {
-                    if (target.startsWith("继续聊：")) {
-                      write({
-                        ...draft,
-                        [id]: "你上次说「" + target.slice(4) + "」，",
-                      });
-                      open("");
-                      requestAnimationFrame(() => input.current?.focus());
-                    } else open(target);
-                  }}
-                />
-              )}
-              {panel === "他的视角" && (
-                <RecordShot
-                  p={p}
-                  start={shotStart}
-                  renderLine={(m, prev) => chatLine(m, prev, true)}
-                />
-              )}
-              {panel === "转账" && (
-                <TransferForm send={(transfer) => {
-                  open("");
-                  send(transferText(transfer), { transfer });
-                }} />
-              )}
-              {(panel === "这条消息" || panel === "转账详情") && chosen && (
-                <>
-                  {chosen.transfer ? (
-                    <TransferDetail
-                      message={chosen}
-                      busy={pending.has(p)}
-                      decide={(status) => {
-                        if (chosen.me && (status !== "returned" || pending.has(p))) return;
-                        if (!p.messages.includes(chosen) || !settle(chosen, status)) return;
-                        if (chosen.me) {
-                          gatewayQueue.delete(chosen.t);
-                          if (chosen === p.messages.at(-1) && !errors.get(p)?.auto) errors.delete(p);
-                        }
-                        save();
-                        open("");
-                        toast(status === "received" ? "已收款" : "已退回");
-                      }}
-                    />
-                  ) : <p>{chosen.text}</p>}
-                  {chosen.care && <p>主动联系的缘由 · {chosen.care.label}</p>}
-                  <button className="menu" onClick={() => screenshot(chosen)}>
-                    <ScanLine />
-                    从这里截取他的视角
-                  </button>
-                  {[false, true].map((b) => (
-                    <button
-                      key={+b}
-                      className="menu"
-                      onClick={() => {
-                        saveMemo(
-                          (chosen.me ? db.me.name : p.name) +
-                            "：" +
-                            chosen.text,
-                          b,
-                          chosen.t,
-                        );
-                        open("");
-                      }}
-                    >
-                      {b ? <Heart /> : <Pin />}
-                      {b ? "加入共同回忆" : "记入长期记忆"}
-                    </button>
-                  ))}
-                  <button
-                    className="menu"
-                    onClick={() => {
-                      stopReplies();
-                      forgetSource(db, chosen);
-                      save();
-                      open("");
-                    }}
-                  >
-                    <Trash2 />
-                    删除消息
-                  </button>
-                </>
-              )}
-              {["我的人设", "角色人设", "角色资料"].includes(panel) && (
-                <Profile
-                  title={panel === "我的人设" ? "我的资料" : "角色资料"}
-                  p={p}
-                  done={() => open("")}
-                />
-              )}
-              {panel === "美化中心" && <Studio />}
-              {panel === "API 与模型设置" && (
-                <ModelPanel
-                  close={() => open("")}
-                  beforeSave={stopReplies}
-                  legacy={() => open("旧版网关连接")}
-                />
-              )}
-              {panel === "旧版网关连接" && (
-                <LegacyGatewayForm close={() => open("")} />
-              )}
-              {["长期记忆", "共同回忆", "情侣空间"].includes(panel) && (
-                <Memories
-                  p={p}
-                  couple={panel === "情侣空间"}
-                  shared={panel !== "长期记忆"}
-                  add={saveMemo}
-                  view={view}
-                />
-              )}
-              {panel === "QQ 空间" && <Feed view={view} />}
-              {panel === "语音输入" && (
-                <Voice
-                  p={p}
-                  dictation
-                  submit={(s) => {
-                    write({
-                      ...draft,
-                      [id]: [draft[id], s].filter(Boolean).join(" "),
-                    });
-                    open("");
-                  }}
-                  close={() => open("")}
-                />
-              )}
-            </section>
-          </div>
-        </div>
+        [...parents, current].map(renderPanel)
       )}
       {profile !== null && (
         <ProfilePage
           key={profile}
           owner={profile}
           inline={sideProfile}
+          signatures={() => showSignatures(profile)}
           close={sideProfile ? backToMenu : () => visit(null)}
           view={view}
           chat={() => {
@@ -1121,6 +890,9 @@ function App() {
             visit(null);
           }}
         />
+      )}
+      {signatureOwner !== null && (
+        <SignaturePage owner={signatureOwner} close={() => showSignatures(null)} />
       )}
       {zoom && (
         <button className="zoom" onClick={() => view("")}>
@@ -1139,26 +911,290 @@ function App() {
       )}
     </main>
   );
-}
 
-function ChatIdentity({ partner, signature }: { partner: Person; signature: string }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [draft, edit] = state("");
-  const name = partner.nickname || partner.name;
-  return (
-    <>
-      <button
-        className="who chatIdentity"
-        title="设置对方昵称"
-        aria-label={`设置对方昵称，${name}，${signature}`}
-        onClick={() => {
-          edit(partner.nickname ?? "");
-          dialog.current?.showModal();
+  function renderPanel({ panel, sideTarget, mindTab }: PanelRoute, depth: number) {
+    const menuOwner = panel === "角色中心" ? 0 : -1;
+    // Keep the previous form, tab and scroll position alive while a child is open.
+    const hidden = depth < parents.length;
+    return (
+      <div
+        key={depth + ":" + panel + ":" + sideTarget}
+        style={hidden ? { display: "none" } : undefined}
+        inert={hidden}
+        className={sidePage ? "sideHost" : "shade"}
+        onMouseDown={(e) => {
+          if (!sidePage && e.target === e.currentTarget) open("");
         }}
       >
-        <span><strong>{name}</strong><Pencil aria-hidden="true" /></span>
-        <small>{signature.trim() || "暂无个性签名"}</small>
-      </button>
+        <div
+          className={
+            "modal " +
+            (panel === "转账" || panel === "转账详情"
+              ? "remitModal"
+              : archiveDate
+              ? "archiveModal"
+              : panel === "API 与模型设置"
+              ? "modelModal"
+              : panel === "他的视角"
+                ? "shotModal"
+                : panel === "美化中心"
+                  ? "beauty"
+                  : panel === "人格与记忆"
+                    ? "mindModal"
+                    : "")
+          }
+          role={sidePage ? "region" : "dialog"}
+          aria-label={archiveDate ? dayTitle(archiveDate) : sidePage ? sideTarget : undefined}
+        >
+          <header>
+            {sidePage && (!sidebar.wide || !sidebar.visible) && (
+              <Button title={depth ? "返回上一级" : "返回侧边栏"} click={backPanel}><ChevronLeft /></Button>
+            )}
+            <h3>
+              {sidePage && panel === "人格与记忆" && mindTab ? mindTab
+                : archiveDate
+                  ? dayTitle(archiveDate)
+                  : panel === "更多"
+                    ? "聊天设置"
+                    : panel}
+            </h3>
+            <div className="spacer" />
+            <Button title="关闭" click={() => open("")}>
+              <X />
+            </Button>
+          </header>
+          <section
+            className={archiveDate ? "log dailyLog" : "inside"}
+            style={archiveDate ? { fontFamily: db.font, fontSize: db.size } : undefined}
+          >
+            {archiveDate && dailyMessages.map((m, i) =>
+              chatLine(m, dailyMessages[i - 1], false, i, true)
+            )}
+            {(panel === "角色中心" || panel === "更多") && (
+              <>
+                <div className="profileEntry">
+                  <Avatar owner={menuOwner} plain />
+                  <button onClick={() => visit(menuOwner)}>
+                    <span className="grow">
+                      <strong>{ownerOf(menuOwner).name || (menuOwner === 0 ? "角色" : "我")}</strong>
+                      <small>{menuOwner === 0 ? "角色资料" : "我的资料"}</small>
+                    </span>
+                    <ChevronRight size={17} />
+                  </button>
+                </div>
+                <div className="options">
+                  {(panel === "角色中心"
+                    ? ([
+                        ["角色人设", UserRound],
+                        ["人格与记忆", BookHeart],
+                        ["长期记忆", Pin],
+                      ] as const)
+                    : ([
+                        ["美化中心", Palette],
+                        ["我的人设", Pencil],
+                        ["API 与模型设置", Settings],
+                      ] as const)
+                  ).map(([target, Icon]) => (
+                    <button
+                      key={target}
+                      className="menu"
+                      onClick={() => navigate(target, true)}
+                    >
+                      <Icon />
+                      <span>{target}</span>
+                      <span className="spacer" />
+                      {target === "角色人设" && <small aria-hidden="true">主动消息</small>}
+                      {target === "API 与模型设置" && (
+                        <small>{db.endpoint ? db.model : "未连接模型"}</small>
+                      )}
+                      <ChevronRight size={17} />
+                    </button>
+                  ))}
+                </div>
+                {panel === "角色中心" && (
+                  <div className="roleLinks">
+                    {([
+                      ["世界书", BookOpen],
+                      ["成长与历史", Sprout],
+                      ["生活与情绪", Sun],
+                      ["日记本", NotebookPen],
+                    ] as const).map(([tab, Icon]) => (
+                      <button className="soft" key={tab} onClick={() => navigate(tab, true)}>
+                        <Icon size={17} />
+                        {tab}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+            {panel === "更多" && (
+              <button
+                className="scorePreference"
+                role="switch"
+                aria-checked={db.autoExpandScore}
+                onClick={() => {
+                  db.autoExpandScore = !db.autoExpandScore;
+                  save();
+                }}
+              >
+                <Music2 size={19} />
+                谱曲时自动展开
+                <span aria-hidden="true" />
+              </button>
+            )}
+            {panel === "人格与记忆" && (
+              <MindPanel
+                initialTab={mindTab}
+                focused={sidePage && !!mindTab}
+                invalidate={stopReplies}
+                p={p}
+                open={(target) => {
+                  if (target.startsWith("继续聊：")) {
+                    write({
+                      ...draft,
+                      [id]: "你上次说「" + target.slice(4) + "」，",
+                    });
+                    open("");
+                    requestAnimationFrame(() => input.current?.focus());
+                  } else open(target, true);
+                }}
+              />
+            )}
+            {panel === "他的视角" && (
+              <RecordShot
+                p={p}
+                start={shotStart}
+                renderLine={(m, prev) => chatLine(m, prev, true)}
+              />
+            )}
+            {panel === "转账" && (
+              <TransferForm send={(transfer) => {
+                open("");
+                send(transferText(transfer), { transfer });
+              }} />
+            )}
+            {(panel === "这条消息" || panel === "转账详情") && chosen && (
+              <>
+                {chosen.transfer ? (
+                  <TransferDetail
+                    message={chosen}
+                    busy={pending.has(p)}
+                    decide={(status) => {
+                      if (chosen.me && (status !== "returned" || pending.has(p))) return;
+                      if (!p.messages.includes(chosen) || !settle(chosen, status)) return;
+                      if (chosen.me) {
+                        gatewayQueue.delete(chosen.t);
+                        if (chosen === p.messages.at(-1) && !errors.get(p)?.auto) errors.delete(p);
+                      }
+                      save();
+                      open("");
+                      toast(status === "received" ? "已收款" : "已退回");
+                    }}
+                  />
+                ) : <p>{chosen.text}</p>}
+                {chosen.care && <p>主动联系的缘由 · {chosen.care.label}</p>}
+                <button className="menu" onClick={() => screenshot(chosen)}>
+                  <ScanLine />
+                  从这里截取他的视角
+                </button>
+                {[false, true].map((b) => (
+                  <button
+                    key={+b}
+                    className="menu"
+                    onClick={() => {
+                      saveMemo(
+                        (chosen.me ? db.me.name || "我" : p.name) +
+                          "：" +
+                          chosen.text,
+                        b,
+                        chosen.t,
+                      );
+                      open("");
+                    }}
+                  >
+                    {b ? <Heart /> : <Pin />}
+                    {b ? "加入共同回忆" : "记入长期记忆"}
+                  </button>
+                ))}
+                <button
+                  className="menu"
+                  onClick={() => {
+                    stopReplies();
+                    forgetSource(db, chosen);
+                    save();
+                    open("");
+                  }}
+                >
+                  <Trash2 />
+                  删除消息
+                </button>
+              </>
+            )}
+            {["我的人设", "角色人设", "角色资料"].includes(panel) && (
+              <Profile
+                title={panel === "我的人设" ? "我的资料" : "角色资料"}
+                p={p}
+                done={() => open("")}
+              />
+            )}
+            {panel === "美化中心" && <Studio />}
+            {panel === "联网搜索" && <SearchPanel />}
+            {panel === "MCP 设置" && <McpPanel />}
+            {panel === "应用更新" && <UpdatePanel />}
+            {panel === "API 与模型设置" && (
+              <ModelPanel
+                close={() => open("")}
+                beforeSave={stopReplies}
+              />
+            )}
+            {["长期记忆", "共同回忆", "情侣空间"].includes(panel) && (
+              <Memories
+                p={p}
+                couple={panel === "情侣空间"}
+                shared={panel !== "长期记忆"}
+                add={saveMemo}
+                view={view}
+              />
+            )}
+            {panel === "QQ 空间" && <Feed view={view} />}
+          </section>
+        </div>
+      </div>
+    );
+  }
+}
+
+function ChatIdentity({ partner, card, signatures }: {
+  partner: Person;
+  card: CardData;
+  signatures: () => void;
+}) {
+  const signature = card.signature.trim();
+  const showSignature = !!(partner.name || partner.nickname || signature || card.signatureHistory?.length);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [draft, edit] = state("");
+  const name = partner.nickname || partner.name || "ESE";
+  return (
+    <>
+      <div className="who chatIdentity">
+        <button
+          className="who identityName"
+          title="设置对方昵称"
+          aria-label={`设置对方昵称，${name}`}
+          onClick={() => {
+            edit(partner.nickname ?? "");
+            dialog.current?.showModal();
+          }}
+        >
+          <span><strong>{name}</strong><Pencil aria-hidden="true" /></span>
+        </button>
+        {showSignature && (
+          <button className="who identitySignature" title="个性签名" onClick={signatures}>
+            <small>{signature || "暂无个性签名"}</small>
+          </button>
+        )}
+      </div>
       <dialog className="nicknameDialog" ref={dialog} aria-labelledby="nicknameTitle">
         <form onSubmit={(event) => {
           event.preventDefault();
@@ -1167,7 +1203,7 @@ function ChatIdentity({ partner, signature }: { partner: Person; signature: stri
           dialog.current?.close();
         }}>
           <h3 id="nicknameTitle">设置对方昵称</h3>
-          <p>{partner.name} · {signature.trim() || "暂无个性签名"}</p>
+          {partner.name && <p>{partner.name}</p>}
           <input
             aria-label="对方昵称"
             placeholder={partner.name}
@@ -1177,7 +1213,7 @@ function ChatIdentity({ partner, signature }: { partner: Person; signature: stri
           />
           <small>仅在本机聊天顶部显示，留空恢复原名。</small>
           <div className="row">
-            <button type="button" onClick={() => dialog.current?.close()}>取消</button>
+            <button data-swipe-back type="button" onClick={() => dialog.current?.close()}>取消</button>
             <button className="primary" type="submit">保存</button>
           </div>
         </form>
@@ -1219,7 +1255,8 @@ function Profile({
         <>
           <label>
             个性签名
-            <input
+            <textarea
+              rows={2}
               maxLength={80}
               value={info.signature}
               onChange={(e) => change({ ...info, signature: e.target.value })}
@@ -1243,15 +1280,6 @@ function Profile({
               value={info.location}
               maxLength={30}
               onChange={(e) => change({ ...info, location: e.target.value })}
-            />
-          </label>
-          <label>
-            标签
-            <input
-              value={info.tags}
-              maxLength={60}
-              placeholder="用逗号分隔，最多 8 个"
-              onChange={(e) => change({ ...info, tags: e.target.value })}
             />
           </label>
         </>
@@ -1300,7 +1328,7 @@ function Profile({
         className="primary"
         disabled={!q.name.trim()}
         onClick={() => {
-          if (owner !== undefined) db.cards[owner] = info;
+          if (owner !== undefined) updateCard(owner, info);
           const role = me ? "user" : "ai";
           setProfile(db, role, {
             ...getProfile(db, role),
@@ -1325,109 +1353,6 @@ function stopReplies() {
   pending.clear();
   gatewayQueue.clear();
   imageQueue.clear();
-}
-function LegacyGatewayForm({ close }: { close: () => void }) {
-  const [issue, setIssue] = state("");
-  const [url, setUrl] = state(db.mind.gateway ? db.endpoint : ""),
-    [secret, setSecret] = state(key),
-    [model, setModel] = state(db.mind.gateway ? db.model : ""),
-    [delay, setDelay] = state(db.delay);
-  return (
-    <form
-      className="form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (url) {
-          try {
-            baseUrl(url);
-          } catch (error) {
-            setIssue((error as Error).message);
-            return;
-          }
-          if (!model.trim() || !secret.trim()) {
-            setIssue("请填写密钥和模型名称");
-            return;
-          }
-        }
-        stopReplies();
-        db.pool.enabled = false;
-        db.mind.gateway = !!url;
-        db.endpoint = url.trim();
-        db.model = model.trim();
-        db.delay = delay;
-        setKey(url ? secret.trim() : "");
-        if (db.model && !db.models.includes(db.model))
-          db.models.unshift(db.model);
-        save();
-        close();
-      }}
-    >
-      <h4>旧版网关连接</h4>
-      <p>仅兼容已有的聊天连接，保存后会暂停本机轮询链。不会同步网关模型库。</p>
-      <p>
-        填入自己的网关 /v1
-        地址与有聊天、记忆读写权限的密钥。仅发送本轮文字，由网关加载人格和跨平台记忆。本机档案独立保存，主动关怀使用本机规则。
-      </p>
-      <label>
-        OpenAI 兼容 API 地址
-        <input
-          type="url"
-          placeholder="https://api.example.com/v1"
-          required
-          value={url}
-          onChange={(e) => {
-            setUrl(e.target.value);
-            setSecret("");
-          }}
-        />
-      </label>
-      <label>
-        API 密钥 · 仅当前页面有效
-        <input
-          type="password"
-          autoComplete="off"
-          placeholder="填写本次网关密钥"
-          required
-          value={secret}
-          onChange={(e) => setSecret(e.target.value)}
-        />
-      </label>
-      <label>
-        模型名称
-        <input
-          required={!!url}
-          placeholder="输入或选择模型"
-          value={model}
-          onChange={(e) => setModel(e.target.value)}
-        />
-      </label>
-      <div className="wrap">
-        {db.models.map((m) => (
-          <button
-            className="soft"
-            type="button"
-            key={m}
-            onClick={() => setModel(m)}
-          >
-            {m}
-          </button>
-        ))}
-      </div>
-      <label>
-        回复等待 · {(delay / 1000).toFixed(2)} 秒
-        <input
-          type="range"
-          min="750"
-          max="5000"
-          step="50"
-          value={delay}
-          onChange={(e) => setDelay(+e.target.value)}
-        />
-      </label>
-      {issue && <p role="alert">{issue}</p>}
-      <button className="primary">保存设置</button>
-    </form>
-  );
 }
 function Memories({
   p,
@@ -1534,6 +1459,12 @@ function Memories({
     </div>
   );
 }
+function profileCover(owner: number) {
+  const cover = cardFor(owner).cover;
+  // Older profiles may still reference a bundled image instead of an upload.
+  return cover?.startsWith("@") ? "" : cover;
+}
+
 function Feed({ view, owner }: { view: (s: string) => void; owner?: number }) {
   const author = owner ?? -1,
     person = ownerOf(author),
@@ -1548,9 +1479,9 @@ function Feed({ view, owner }: { view: (s: string) => void; owner?: number }) {
   return (
     <div className="form">
       <div className="cover feedCover">
-        <Art src={cardFor(author).cover} />
+        <Art src={profileCover(author)} />
         <Avatar owner={author} plain={owner !== undefined} />
-        <strong>{person.name} 的空间</strong>
+        <strong>{person.name || (role ? "角色" : "我")} 的空间</strong>
       </div>
       {role && db.pool.enabled && !db.mind.gateway && (
         <>
@@ -1694,7 +1625,7 @@ function Feed({ view, owner }: { view: (s: string) => void; owner?: number }) {
             </div>
             {m.comments.map((x, j) => (
               <div key={j}>
-                {db.me.name}：{x}
+                {db.me.name || "我"}：{x}
               </div>
             ))}
             {index === i && (
@@ -1725,12 +1656,10 @@ function Feed({ view, owner }: { view: (s: string) => void; owner?: number }) {
 }
 function Voice({
   p,
-  dictation,
   submit,
   close,
 }: {
   p: Person;
-  dictation: boolean;
   submit: (s: string) => void;
   close: () => void;
 }) {
@@ -1750,22 +1679,18 @@ function Voice({
   const sentInCall = useRef(false);
   const utterance = useRef<SpeechSynthesisUtterance | null>(null);
   useEffect(() => {
-    if (!dictation) {
-      call = p;
-      callSession++;
-      dialog.current?.focus({ preventScroll: true });
-    }
+    call = p;
+    callSession++;
+    dialog.current?.focus({ preventScroll: true });
     const start = Date.now();
     const elapsed = () => Math.max(0, Math.floor((Date.now() - start) / 1000));
     const t = setInterval(() => tick(elapsed()), 1000);
     return () => {
       call = undefined;
       clearInterval(t);
-      if (!dictation) {
-        voiceRequest?.abort();
-        p.calls.unshift({ t: start, seconds: elapsed(), fromMe: true });
-        save();
-      }
+      voiceRequest?.abort();
+      p.calls.unshift({ t: start, seconds: elapsed(), fromMe: true });
+      save();
       if (rec.current) {
         rec.current.onresult = rec.current.onerror = rec.current.onend = null;
         rec.current.abort();
@@ -1782,13 +1707,11 @@ function Voice({
   }
   function sendTurn(value: string) {
     if (!value.trim()) return;
-    if (!dictation) {
-      stopSpeaking();
-      sentInCall.current = true;
-      setCaption("");
-      hint("");
-      showHelp(false);
-    }
+    stopSpeaking();
+    sentInCall.current = true;
+    setCaption("");
+    hint("");
+    showHelp(false);
     submit(value);
   }
   speak = (lines) => {
@@ -1833,195 +1756,154 @@ function Voice({
       hint("无法启动麦克风");
     }
   }
-  if (!dictation) {
-    const waiting = voiceRequest && pending.get(p) === voiceRequest;
-    const error = errors.get(p);
-    const status =
-      tip ||
-      (listening
-        ? "正在听你说…"
-        : waiting
-          ? "正在思考…"
-          : error && sentInCall.current
-            ? error.message
-            : caption);
-    const clockText =
-      (seconds >= 3600
-        ? String(Math.floor(seconds / 3600)).padStart(2, "0") + ":"
-        : "") + duration(seconds % 3600);
-    const wave = (
-      <span className="callWave" aria-hidden="true">
-        {[3, 7, 12, 6, 17, 10, 5, 9, 4].map((h, i) => (
-          <i key={i} style={{ height: h, animationDelay: -i * 0.19 + "s" }} />
-        ))}
-      </span>
-    );
-    return (
-      <div className="shade callStage">
-        <div
-          className="voiceCall"
-          role="dialog"
-          aria-label="语音通话"
-          aria-modal="true"
-          ref={dialog}
-          tabIndex={-1}
-          onKeyDown={(e) => {
-            if (e.key === "Escape" && help) showHelp(false);
-          }}
-        >
-          <div className="callLayout" onClick={() => showHelp(false)}>
-            <div className="callTitle">
-              <Phone size={16} />
-              语音通话
-              <button
-                type="button"
-                aria-label="通话说明"
-                aria-expanded={help}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  showHelp(!help);
-                }}
-              >
-                {help ? <X size={22} /> : <Info size={21} />}
-              </button>
-              {help && (
-                <p role="note">
-                  点「说话」说一句，停顿或点「结束」后，识别结果会自动发送。语音识别可能使用浏览器厂商的网络服务。
-                  <br />
-                  「朗读」控制对方回复的声音。文字和语音识别结果会进入聊天记录，挂断后保留通话时长。
-                </p>
-              )}
-            </div>
-            <div className="callIdentity" data-active={listening || speaking}>
-              <div className="callPortrait">
-                <Avatar owner={0} plain size={128} />
-                <i aria-hidden="true" />
-              </div>
-              <strong>{p.name}</strong>
-              <div className="callClock">
-                {wave}
-                <time>{clockText}</time>
-                {wave}
-              </div>
-            </div>
-            <div className="callCaption" role="status">
-              <div key={status || "idle"}>
-                {status ||
-                  (Rec
-                    ? "轻点麦克风，说句话吧"
-                    : "当前浏览器不支持语音识别，可用文字通话")}
-                {listening && <small>语音识别可能联网，识别后自动发送</small>}
-              </div>
-            </div>
-            <div className="callActions">
-              <button
-                type="button"
-                aria-label="切换朗读"
-                aria-pressed={!mute && !!window.speechSynthesis}
-                disabled={!window.speechSynthesis}
-                onClick={() => {
-                  stopSpeaking();
-                  silence(!mute);
-                }}
-              >
-                <span>
-                  {mute || !window.speechSynthesis ? <VolumeX /> : <Volume2 />}
-                </span>
-                {!window.speechSynthesis
-                  ? "不支持朗读"
-                  : mute
-                    ? "已静音"
-                    : "朗读"}
-              </button>
-              <button type="button" className="callEnd" onClick={close}>
-                <span>
-                  <Phone fill="currentColor" />
-                </span>
-                挂断
-              </button>
-              <button
-                type="button"
-                disabled={!Rec}
-                aria-pressed={listening}
-                aria-description="识别后自动发送，语音识别可能使用网络服务"
-                onClick={start}
-              >
-                <span>{Rec ? <Mic /> : <MicOff />}</span>
-                {listening ? "结束" : "说话"}
-              </button>
-            </div>
-            <form
-              className="callText"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!text.trim() || listening) return;
-                sendTurn(text);
-                type("");
+  const waiting = voiceRequest && pending.get(p) === voiceRequest;
+  const error = errors.get(p);
+  const status =
+    tip ||
+    (listening
+      ? "正在听你说…"
+      : waiting
+        ? "正在思考…"
+        : error && sentInCall.current
+          ? error.message
+          : caption);
+  const clockText =
+    (seconds >= 3600
+      ? String(Math.floor(seconds / 3600)).padStart(2, "0") + ":"
+      : "") + duration(seconds % 3600);
+  const wave = (
+    <span className="callWave" aria-hidden="true">
+      {[3, 7, 12, 6, 17, 10, 5, 9, 4].map((h, i) => (
+        <i key={i} style={{ height: h, animationDelay: -i * 0.19 + "s" }} />
+      ))}
+    </span>
+  );
+  return (
+    <div className="shade callStage">
+      <div
+        className="voiceCall"
+        role="dialog"
+        aria-label="语音通话"
+        aria-modal="true"
+        ref={dialog}
+        tabIndex={-1}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && help) showHelp(false);
+        }}
+      >
+        <div className="callLayout" onClick={() => showHelp(false)}>
+          <div className="callTitle">
+            <Phone size={16} />
+            语音通话
+            <button
+              type="button"
+              aria-label="通话说明"
+              aria-expanded={help}
+              onClick={(e) => {
+                e.stopPropagation();
+                showHelp(!help);
               }}
             >
-              <input
-                aria-label="通话文字"
-                placeholder="文字输入…"
-                autoComplete="off"
-                value={text}
-                onChange={(e) => type(e.target.value)}
-              />
-              <button
-                type="submit"
-                disabled={!text.trim() || listening}
-                aria-label="发送文字"
-                title="发送文字"
-              >
-                <Send size={18} />
-              </button>
-            </form>
+              {help ? <X size={22} /> : <Info size={21} />}
+            </button>
+            {help && (
+              <p role="note">
+                点「说话」说一句，停顿或点「结束」后，识别结果会自动发送。语音识别可能使用浏览器厂商的网络服务。
+                <br />
+                「朗读」控制对方回复的声音。文字和语音识别结果会进入聊天记录，挂断后保留通话时长。
+              </p>
+            )}
           </div>
+          <div className="callIdentity" data-active={listening || speaking}>
+            <div className="callPortrait">
+              <Avatar owner={0} plain size={128} />
+              <i aria-hidden="true" />
+            </div>
+            <strong>{p.name}</strong>
+            <div className="callClock">
+              {wave}
+              <time>{clockText}</time>
+              {wave}
+            </div>
+          </div>
+          <div className="callCaption" role="status">
+            <div key={status || "idle"}>
+              {status ||
+                (Rec
+                  ? "轻点麦克风，说句话吧"
+                  : "当前浏览器不支持语音识别，可用文字通话")}
+              {listening && <small>语音识别可能联网，识别后自动发送</small>}
+            </div>
+          </div>
+          <div className="callActions">
+            <button
+              type="button"
+              aria-label="切换朗读"
+              aria-pressed={!mute && !!window.speechSynthesis}
+              disabled={!window.speechSynthesis}
+              onClick={() => {
+                stopSpeaking();
+                silence(!mute);
+              }}
+            >
+              <span>
+                {mute || !window.speechSynthesis ? <VolumeX /> : <Volume2 />}
+              </span>
+              {!window.speechSynthesis
+                ? "不支持朗读"
+                : mute
+                  ? "已静音"
+                  : "朗读"}
+            </button>
+            <button type="button" className="callEnd" onClick={close}>
+              <span>
+                <Phone fill="currentColor" />
+              </span>
+              挂断
+            </button>
+            <button
+              type="button"
+              disabled={!Rec}
+              aria-pressed={listening}
+              aria-description="识别后自动发送，语音识别可能使用网络服务"
+              onClick={start}
+            >
+              <span>{Rec ? <Mic /> : <MicOff />}</span>
+              {listening ? "结束" : "说话"}
+            </button>
+          </div>
+          <form
+            className="callText"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!text.trim() || listening) return;
+              sendTurn(text);
+              type("");
+            }}
+          >
+            <input
+              aria-label="通话文字"
+              placeholder="文字输入…"
+              autoComplete="off"
+              value={text}
+              onChange={(e) => type(e.target.value)}
+            />
+            <button
+              type="submit"
+              disabled={!text.trim() || listening}
+              aria-label="发送文字"
+              title="发送文字"
+            >
+              <Send size={18} />
+            </button>
+          </form>
         </div>
-      </div>
-    );
-  }
-  return (
-    <div className="form player">
-      <Avatar owner={0} plain size={90} />
-      <strong>{p.name}</strong>
-      <p>
-        {tip ||
-          (!Rec
-            ? "浏览器不支持语音识别，请使用文字输入。"
-            : "点麦克风说一句，识别后填入输入框。语音识别可能使用浏览器厂商的网络服务。")}
-      </p>
-      <div className="row">
-        {Rec && (
-          <button className="primary" onClick={start}>
-            <Mic />
-            {listening ? "结束" : "说话"}
-          </button>
-        )}
-        <Button title="挂断" cls="hang" click={close}>
-          <PhoneOff />
-        </Button>
-      </div>
-      <div className="row">
-        <input
-          placeholder="文字输入…"
-          value={text}
-          onChange={(e) => type(e.target.value)}
-        />
-        <button
-          className="soft"
-          disabled={!text.trim()}
-          onClick={() => {
-            submit(text);
-            type("");
-          }}
-        >
-          确定
-        </button>
       </div>
     </div>
   );
 }
 init()
+  .then(restoreKeys)
   .then(restoreFonts)
   .then(() =>
     createRoot(document.getElementById("root")!).render(
@@ -2042,6 +1924,7 @@ if (
 }
 
 function Art({ src }: { src: string }) {
+  if (!src) return null;
   if (src === "@cat" || !src.startsWith("@"))
     return <img className="art" src={src === "@cat" ? cat : src} alt="" />;
   const n = Number(src.slice(1));
@@ -2059,12 +1942,14 @@ function Art({ src }: { src: string }) {
 }
 function ProfilePage({
   owner,
+  signatures,
   inline,
   close,
   view,
   chat,
 }: {
   owner: number;
+  signatures: () => void;
   inline: boolean;
   close: () => void;
   view: (s: string) => void;
@@ -2073,27 +1958,17 @@ function ProfilePage({
   const [page, setPage] = state("个人资料");
   const me = owner === -1,
     person = ownerOf(owner),
-    card = cardFor(owner);
-  const tags = tagsOf(card.tags);
-  const complete = [
-    person.name,
-    person.face,
-    card.signature.trim(),
-    card.gender,
-    card.location.trim(),
-    tags.length,
-    card.cover,
-    card.photos.length,
-  ].filter(Boolean).length;
-  const percent = Math.round((complete / 8) * 100);
+    card = cardFor(owner),
+    cover = profileCover(owner);
   const count = db.posts.filter((m) => m.id === owner).length;
   const list = useRef<HTMLDivElement>(null);
   const back = () => (page === "个人资料" ? close() : setPage("个人资料"));
+  const swipeBack = useSwipeBack(back);
   useEffect(() => {
     list.current?.scrollTo(0, 0);
   }, [page]);
   function patch(changes: Partial<CardData>) {
-    db.cards[owner] = { ...cardFor(owner), ...changes };
+    updateCard(owner, changes);
     save();
   }
   const photos = (all: boolean) => (
@@ -2132,6 +2007,7 @@ function ProfilePage({
   const edit = () => setPage("编辑资料");
   return (
     <div
+      ref={swipeBack}
       className={inline ? "sideHost" : "shade profileShade"}
       onMouseDown={(e) => {
         if (!inline && e.target === e.currentTarget) close();
@@ -2149,10 +2025,10 @@ function ProfilePage({
             <div className="profileBanner">
               <button
                 className="bannerImage"
-                aria-label="查看封面"
-                onClick={() => view(card.cover)}
+                aria-label={cover ? "查看封面" : "添加封面"}
+                onClick={() => cover ? view(cover) : setPage("更换封面")}
               >
-                <Art src={card.cover} />
+                <Art src={cover} />
               </button>
               <div className="bannerTools">
                 <Button title="返回" click={back}>
@@ -2171,8 +2047,7 @@ function ProfilePage({
               <div className="idMain row">
                 <Avatar owner={owner} size={82} plain />
                 <div className="grow">
-                  <h2>{person.name}</h2>
-                  <small>ID　{cardId(owner)}</small>
+                  <h2>{person.name || (me ? "我" : "角色")}</h2>
                 </div>
                 <button
                   className={"likeCard " + (card.liked ? "liked" : "")}
@@ -2184,10 +2059,10 @@ function ProfilePage({
                     size={22}
                     fill={card.liked ? "currentColor" : "none"}
                   />
-                  <span>{Number(card.liked)}</span>
+                  <span>9999+</span>
                 </button>
               </div>
-              <button className="detailLine" onClick={edit}>
+              <button className="detailLine" title="个性签名" onClick={signatures}>
                 <span>{card.signature || "添加个性签名"}</span>
                 <ChevronRight />
               </button>
@@ -2211,22 +2086,7 @@ function ProfilePage({
                 </span>
                 <ChevronRight />
               </button>
-              <button className="tags" onClick={edit}>
-                {tags.length ? (
-                  tags.map((tag, i) => <span key={i}>{tag}</span>)
-                ) : (
-                  <span>＋ 添加标签</span>
-                )}
-              </button>
             </div>
-            {me && (
-              <button className="profileRow progressRow" onClick={edit}>
-                <FileText />
-                资料完成度 {percent}%<span className="spacer" />
-                <small>{percent < 100 ? "去完善" : "编辑资料"}</small>
-                <ChevronRight />
-              </button>
-            )}
             <div className="spaceBlock">
               <button className="profileRow" onClick={() => setPage("QQ 空间")}>
                 <Star />
@@ -2301,19 +2161,6 @@ function ProfilePage({
                     <Upload />
                     上传本地封面
                   </UploadPic>
-                  {["@0", "@1", "@2", "@3", "@cat"].map((cover, i) => (
-                    <Button
-                      key={cover}
-                      cls="coverOption"
-                      title={"使用封面 " + (i + 1)}
-                      click={() => {
-                        patch({ cover });
-                        back();
-                      }}
-                    >
-                      <Art src={cover} />
-                    </Button>
-                  ))}
                 </div>
               )}
             </div>

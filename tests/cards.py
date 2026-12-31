@@ -51,7 +51,9 @@ with sync_playwright() as w:
     assert not choices
     do("资料点赞")
     do("更换封面")
-    do("使用封面 3")
+    expect(p.locator(".coverOption")).to_have_count(0)
+    p.locator(".profileWindow .upload input").set_input_files(images/"small.png")
+    expect(p.locator(".bannerImage img")).to_be_visible()
     tap_twice(p.locator(".identity .plainAvatar"),"icon.png")
     assert "data:image/" in face(mine) and not face(his)
     expect(p.locator(".identity")).to_be_visible()

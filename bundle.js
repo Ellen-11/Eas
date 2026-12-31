@@ -16,6 +16,8 @@ let html = fs
       "</script>",
   );
 fs.writeFileSync("dist/ESE.html", html);
+// The preview uses its own existing storage namespace and the same clean startup.
+fs.writeFileSync("dist/ESE-Preview.html", html.replace("<head>", '<head><meta name="ese-preview" content="local">').replace("<title>ESE</title>", "<title>ESE · 本机预览</title>"));
 const assets = fs.readdirSync("dist/assets").map((a) => "./assets/" + a);
 const version = assets.join("/");
 fs.writeFileSync(

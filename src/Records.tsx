@@ -81,7 +81,7 @@ export function Records({
                 <Face p={m.me ? db.me : p} size={36} />
                 <span className="historyContent grow">
                   <span className="historyMeta">
-                    <strong>{m.me ? db.me.name : p.nickname || p.name}</strong>
+                    <strong>{m.me ? db.me.name || "我" : p.nickname || p.name}</strong>
                     <time>
                       {date(m.t)} {clock(m.t)}
                     </time>

@@ -118,7 +118,7 @@ article > .dolphin ~ .compose {
   margin-left: auto;
 }
 .dolphinSky .chatIdentity {
-  margin-right: calc(var(--sky-size) * .34);
+  margin-right: max(0px, calc(var(--sky-size) * .34 - 50px));
 }
 .dolphinSky .top button:not(.who, .avatarButton) {
   background: #ffffffe0;
@@ -610,53 +610,6 @@ article > .dolphin ~ .compose {
   border: 1px solid var(--linecolor);
   background: #fff;
 }
-.toolAnchor {
-  position: relative;
-  display: flex;
-  flex-shrink: 0;
-}
-.extraTools {
-  position: absolute;
-  bottom: calc(100% + 10px);
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  width: max-content;
-  max-height: max(
-    46px,
-    calc(
-      var(--vh, 100dvh) - 160px - env(safe-area-inset-top) -
-        env(safe-area-inset-bottom)
-    )
-  );
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  background: var(--bar);
-  border: 1px solid var(--linecolor);
-  border-radius: 15px;
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--deep) 13%, transparent);
-  padding: 4px;
-  font-size: 13px;
-  line-height: 1.2;
-}
-.extraTools button,
-.extraTools label.upload {
-  justify-content: flex-start;
-  min-height: 34px;
-  padding: 0 10px;
-  gap: 8px;
-  border-radius: 10px;
-  white-space: nowrap;
-}
-.extraTools :is(button, label.upload):is(:hover, :focus-visible, :active) {
-  background: var(--pale);
-  color: var(--deep);
-}
-.stationery .extraTools :is(button, label.upload) svg {
-  width: 16px;
-  height: 16px;
-  color: var(--accent);
-}
 .stationery .primary {
   background: var(--accent);
   border: none;
@@ -1017,9 +970,6 @@ article > .dolphin ~ .compose {
   .studioTabs button {
     padding: 6px 2px;
     font-size: 13px;
-  }
-  .studioTabs button:last-child {
-    grid-column: 4/6;
   }
   .studioBody {
     padding-top: 13px;

@@ -2,7 +2,8 @@ import { createStore, getMany, promisifyRequest } from "idb-keyval";
 
 const key = "tide-duet";
 const versionKey = key + ":revision";
-export const store = createStore("keyval-store", "keyval");
+export const preview = typeof document !== "undefined" && !!document.querySelector("meta[name=ese-preview]");
+export const store = createStore(preview ? "ese-swing-demo" : "keyval-store", "keyval");
 
 export class StalePage extends Error {}
 
