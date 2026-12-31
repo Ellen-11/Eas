@@ -1,4 +1,11 @@
-import { mcpTurn, type McpBinding, type McpTool } from "./mcpTools";
+import { McpToolList } from "./McpToolList";
+import {
+  mcpTurn,
+  ruleFor,
+  type McpBinding,
+  type McpTool,
+  type McpToolRules,
+} from "./mcpTools";
 import { nativeMcpPost, type McpRequest } from "./mcpTransport";
 import { SecretField } from "./SecretField";
 import {
@@ -8,7 +15,7 @@ import {
   httpReason,
 } from "./requestLog";
 import { useEffect, useRef, useState } from "react";
-import { Minus, Plus, Search } from "lucide-react";
+import { ChevronLeft, Minus, Plus, RefreshCw, Search } from "lucide-react";
 import { db, save } from "./store";
 import { uid } from "./routing";
 import release from "../mobile/release.json";
@@ -373,20 +380,25 @@ async function connectMcp(url: string, auth: McpAuth, signal: AbortSignal) {
   await call("notifications/initialized");
   if (!init.capabilities?.tools) return;
   let id = 1;
-  const tools: McpTool[] = [];
+  const tools = new Map<string, McpTool>();
   const cursors = new Set<string>();
   let cursor: string | undefined;
   do {
-    const page = await call("tools/list", ++id, cursor ? { cursor } : undefined);
+    const page = await call(
+      "tools/list",
+      ++id,
+      cursor ? { cursor } : undefined,
+    );
     for (const tool of page.tools) {
-      if (typeof tool?.name === "string" && tool.name.trim()) tools.push(tool);
+      if (typeof tool?.name === "string" && tool.name.trim())
+        tools.set(tool.name, tool);
     }
     cursor = page.nextCursor;
     if (!cursor || typeof cursor !== "string" || cursors.has(cursor)) break;
     cursors.add(cursor);
   } while (cursors.size < 20);
   return {
-    tools,
+    tools: [...tools.values()],
     async invoke(name: string, args: object, signal: AbortSignal) {
       const result = await call(
         "tools/call",
@@ -403,14 +415,6 @@ async function connectMcp(url: string, auth: McpAuth, signal: AbortSignal) {
       );
     },
   };
-}
-
-async function inspect(url: string, auth: McpAuth, signal: AbortSignal) {
-  const session = await connectMcp(url, auth, signal);
-  if (!session) return "连接成功";
-  return (
-    "连接成功 · " + (session.tools.map((t) => t.name).join("、") || "暂无工具")
-  );
 }
 
 // Replacing a service invalidates in-flight discovery and pending tool calls.
@@ -442,6 +446,7 @@ export async function prepareMcp(signal: AbortSignal) {
         if (!session || !active()) return [];
         return session.tools.map((tool) => ({
           service: service.name,
+          rule: ruleFor(service.toolRules, tool.name),
           tool,
           active,
           execute: (args, request) =>
@@ -632,6 +637,41 @@ function ServiceEditor({
   const [auth, setAuth] = useState(() => loadAuth(service));
   const { run, busy, status, say } = useRequest();
 
+  const [showTools, setShowTools] = useState(false);
+  const [tools, setTools] = useState<McpTool[]>();
+  const [rules, setRules] = useState<McpToolRules>(service.toolRules ?? {});
+
+  function discover(test: boolean) {
+    void run(async (signal) => {
+      const session = await connectMcp(url, auth, signal);
+      signal.throwIfAborted();
+      const list = session?.tools ?? [];
+      setTools(list);
+      if (!test) return "";
+      if (!session) return "连接成功";
+      return (
+        "连接成功 · " +
+        (list.length > 3
+          ? list.length + " 个工具"
+          : list.map((tool) => tool.name).join("、") || "暂无工具")
+      );
+    });
+  }
+
+  function selectTools() {
+    if (showTools) return;
+    try {
+      endpoint(url);
+      authHeaders(auth);
+    } catch (error) {
+      say(error instanceof Error ? error.message : "请先填写服务地址");
+      return;
+    }
+    say("");
+    setShowTools(true);
+    if (!tools) discover(false);
+  }
+
   async function commit(item?: McpService) {
     stopService(service);
     const previous = db.mcpServices;
@@ -664,66 +704,125 @@ function ServiceEditor({
       onSubmit={(e) => {
         e.preventDefault();
         void run(async () => {
-          if (!name.trim()) throw new RequestIssue("请填写服务名称");
+          if (!name.trim()) {
+            setShowTools(false);
+            throw new RequestIssue("请填写服务名称");
+          }
           const address = endpoint(url);
           authHeaders(auth);
-          return commit({
+          const item = {
             ...service,
             name: name.trim(),
             url: address,
             auth: auth.type,
-          });
+          };
+          if (Object.keys(rules).length) item.toolRules = rules;
+          else delete item.toolRules;
+          return commit(item);
         });
       }}
     >
-      <button type="button" data-swipe-back onClick={close}>
-        返回
-      </button>
-      <fieldset disabled={busy}>
-        <label>
-          服务名称
-          <input value={name} onChange={(e) => rename(e.target.value)} />
-        </label>
-        <label>
-          服务地址
-          <input
-            type="url"
-            value={url}
-            autoComplete="off"
-            placeholder="https://…/mcp"
-            onChange={(e) => {
-              change(e.target.value);
-              setAuth(emptyAuth(auth.type));
-            }}
-          />
-        </label>
-        <AuthFields
-          key={url}
-          auth={auth}
-          set={(value) => {
+      <div className="mcpTabs">
+        <button type="button" data-swipe-back aria-label="返回" onClick={close}>
+          <ChevronLeft size={18} />
+        </button>
+        <button
+          type="button"
+          aria-pressed={!showTools}
+          disabled={busy}
+          onClick={() => {
+            setShowTools(false);
             say("");
-            setAuth(value);
           }}
-        />
-        <div className="row">
+        >
+          基础设置
+        </button>
+        <button
+          type="button"
+          aria-pressed={showTools}
+          disabled={busy}
+          onClick={selectTools}
+        >
+          工具
+        </button>
+        {showTools && (
           <button
             type="button"
-            onClick={() => void run((signal) => inspect(url, auth, signal))}
+            aria-label="刷新工具"
+            disabled={busy}
+            onClick={() => discover(false)}
           >
-            测试连接
+            <RefreshCw size={16} />
           </button>
-          <button>保存</button>
-          {service.url && (
-            <button
-              type="button"
-              onClick={() => {
-                if (confirm("移除该 MCP 服务？")) void run(() => commit());
+        )}
+      </div>
+      <fieldset disabled={busy}>
+        {showTools ? (
+          <>
+            {tools && (
+              <McpToolList
+                tools={tools}
+                rules={rules}
+                onChange={(next) => {
+                  setRules(next);
+                  say("");
+                }}
+              />
+            )}
+            {tools && (
+              <div className="mcpToolSave">
+                <button type="submit">保存</button>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <label>
+              服务名称
+              <input value={name} onChange={(e) => rename(e.target.value)} />
+            </label>
+            <label>
+              服务地址
+              <input
+                type="url"
+                value={url}
+                autoComplete="off"
+                placeholder="https://…/mcp"
+                onChange={(e) => {
+                  change(e.target.value);
+                  setTools(undefined);
+                  setRules({});
+                  setAuth(emptyAuth(auth.type));
+                }}
+              />
+            </label>
+            <AuthFields
+              key={url}
+              auth={auth}
+              set={(value) => {
+                say("");
+                setTools(undefined);
+                setAuth(value);
               }}
-            >
-              移除
-            </button>
-          )}
-        </div>
+            />
+            <div className="row">
+              <button type="button" onClick={() => discover(true)}>
+                测试连接
+              </button>
+              <button>保存</button>
+              {service.url && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (confirm("移除该 MCP 服务？")) void run(() => commit());
+                  }}
+                >
+                  移除
+                </button>
+              )}
+            </div>
+          </>
+        )}
       </fieldset>
       <small role="status">{busy ? "处理中…" : status}</small>
     </form>

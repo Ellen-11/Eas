@@ -1,4 +1,5 @@
 import { RequestIssue } from "./requestLog";
+import type { McpToolRules } from "./mcpTools";
 type Field = { name: string; value: string };
 export type McpAuth =
   | { type: "none" }
@@ -11,6 +12,7 @@ export type McpService = {
   url: string;
   auth?: McpAuth["type"];
   enabled?: boolean;
+  toolRules?: McpToolRules;
 };
 
 export function emptyAuth(type: McpAuth["type"]): McpAuth {

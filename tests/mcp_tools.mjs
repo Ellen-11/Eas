@@ -1,6 +1,25 @@
 import assert from "node:assert/strict";
 import { lane, newPool, route } from "../src/routing.ts";
-import { mcpTurn } from "../src/mcpTools.ts";
+import { mcpTurn, needsApproval, ruleFor } from "../src/mcpTools.ts";
+
+assert.equal(mcpTurn([{ rule: { enabled: false } }]), undefined);
+assert.deepEqual(ruleFor({}, "constructor"), {});
+for (const annotations of [
+  undefined,
+  { readOnlyHint: false },
+  { destructiveHint: true },
+]) {
+  const tool = { name: "action", annotations };
+  assert.equal(needsApproval(tool), true);
+  assert.equal(needsApproval(tool, { requireApproval: false }), false);
+}
+assert.equal(
+  needsApproval(
+    { name: "read", annotations: { readOnlyHint: true } },
+    { requireApproval: true },
+  ),
+  true,
+);
 
 for (const protocol of ["openai", "anthropic", "gemini"]) {
   const pool = newPool();

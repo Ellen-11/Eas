@@ -7,18 +7,36 @@ export type McpTool = {
   inputSchema?: Record<string, unknown>;
 };
 
+export type McpToolRule = { enabled?: boolean; requireApproval?: boolean };
+export type McpToolRules = Record<string, McpToolRule>;
+
+export function ruleFor(
+  rules: McpToolRules | undefined,
+  name: string,
+): McpToolRule {
+  return rules && Object.hasOwn(rules, name) ? rules[name] : {};
+}
+
+export function needsApproval(tool: McpTool, rule?: McpToolRule) {
+  if (typeof rule?.requireApproval === "boolean") return rule.requireApproval;
+  const hints = tool.annotations;
+  return hints?.readOnlyHint !== true || hints.destructiveHint === true;
+}
+
 export type McpBinding = {
   service: string;
   tool: McpTool;
+  rule?: McpToolRule;
   active: () => boolean;
   execute: (args: object, signal: AbortSignal) => Promise<string>;
 };
 
 // A turn owns its allowlist. Provider retries must never repeat side effects.
 export function mcpTurn(bindings: McpBinding[]) {
-  if (!bindings.length) return;
+  const enabled = bindings.filter((binding) => binding.rule?.enabled !== false);
+  if (!enabled.length) return;
   const allowed = new Map<string, McpBinding>();
-  const definitions = bindings.map((binding, i) => {
+  const definitions = enabled.map((binding, i) => {
     const { service, tool } = binding;
     const name = (
       "mcp_" +
@@ -78,8 +96,7 @@ async function run(turn: McpTurn, call: Call, signal: AbortSignal) {
   if (!args || typeof args !== "object" || Array.isArray(args))
     return "参数无效";
   signal.throwIfAborted();
-  const hints = binding.tool.annotations;
-  if (hints?.readOnlyHint !== true || hints.destructiveHint === true) {
+  if (needsApproval(binding.tool, binding.rule)) {
     const detail = JSON.stringify(args, null, 2);
     if (detail.length > 4000) return "参数过长，未执行";
     if (

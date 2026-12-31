@@ -767,6 +767,7 @@ function App() {
                 ref={input}
                 {...recording.handlers}
                 aria-label="发消息"
+                enterKeyHint="enter"
                 aria-description="长按录音，松开发送语音，上滑取消"
                 style={{ fontFamily: db.font }}
                 rows={1}
@@ -777,16 +778,6 @@ function App() {
                 }}
                 value={draft[id] || ""}
                 onChange={(e) => write({ ...draft, [id]: e.target.value })}
-                onKeyDown={(e) => {
-                  if (
-                    e.key === "Enter" &&
-                    !e.shiftKey &&
-                    !e.nativeEvent.isComposing
-                  ) {
-                    e.preventDefault();
-                    send();
-                  }
-                }}
               />
               <Button
                 title="转账"
