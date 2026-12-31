@@ -1,10 +1,10 @@
 # ESE 安卓下载
 
-[下载 ESE 独立版 1.2.5](https://raw.githubusercontent.com/Ellen-11/Eas/refs/heads/android-download/ESE.apk?v=9)
+[下载 ESE 独立版 1.2.6](https://raw.githubusercontent.com/Ellen-11/Eas/refs/heads/android-download/ESE.apk?v=10)
 
-已安装独立版 1.2.1 至 1.2.4 的用户可在应用设置中检查更新，按安卓系统提示确认安装。无需卸载旧版。
+已安装独立版 1.2.1 至 1.2.5 的用户可在应用设置中检查更新，按安卓系统提示确认安装。无需卸载旧版。
 
-MCP 改用安卓原生 HTTPS 直连，解决网页跨域限制导致的初始化和会话读取失败。请求日志可区分域名解析、证书、连接超时、重定向和鉴权错误。
+聊天现可调用 MCP 工具。请在「＋ → MCP 设置」中手动开启所需服务。标记为只读的工具自动执行，其他工具调用前需确认。「设置 → 系统设置」新增本机时间感知，默认开启。改进模型列表拉取和报错提示。
 
 ## 原版
 
