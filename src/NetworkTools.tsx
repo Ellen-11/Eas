@@ -1,3 +1,4 @@
+import { nativeMcpPost, type DiscoveryRequest } from "./mcpTransport";
 import { SecretField } from "./SecretField";
 import {
   startRequest,
@@ -41,24 +42,32 @@ function endpoint(raw: string) {
 async function post(
   url: string,
   headers: Record<string, string>,
-  data: unknown,
+  data: DiscoveryRequest | { query: string },
   signal: AbortSignal,
   log: RequestTrace,
 ) {
-  const response = await fetch(endpoint(url), {
-    method: "POST",
-    credentials: "omit",
-    redirect: "error",
-    referrerPolicy: "no-referrer",
-    cache: "no-store",
-    signal,
-    body: JSON.stringify(data),
-    headers: {
-      "Content-Type": "application/json",
-      ...headers,
-    },
-  });
+  const address = endpoint(url);
+  const response =
+    "jsonrpc" in data && window.eseMcp
+      ? await nativeMcpPost(window.eseMcp, address, headers, data, signal)
+      : await fetch(address, {
+          method: "POST",
+          credentials: "omit",
+          redirect: "error",
+          referrerPolicy: "no-referrer",
+          cache: "no-store",
+          signal,
+          body: JSON.stringify(data),
+          headers: {
+            "Content-Type": "application/json",
+            ...headers,
+          },
+        });
   log.response(response);
+  if (response.status >= 300 && response.status < 400)
+    throw new RequestIssue(
+      "服务返回重定向（" + response.status + "），请填写最终的 HTTPS 接口地址",
+    );
   if (response.status === 401) {
     const challenge = response.headers.get("WWW-Authenticate") ?? "";
     if (/resource_metadata\s*=|authorization_uri\s*=/i.test(challenge))
@@ -315,7 +324,11 @@ async function inspect(url: string, auth: McpAuth, signal: AbortSignal) {
     startRequest("MCP", "检查配置", "本地").fail(error);
     throw error;
   }
-  async function call(method: string, id?: number, params?: object) {
+  async function call(
+    method: DiscoveryRequest["method"],
+    id?: number,
+    params?: object,
+  ) {
     const log = startRequest("MCP", method, "POST");
     try {
       const response = await post(
@@ -325,8 +338,12 @@ async function inspect(url: string, auth: McpAuth, signal: AbortSignal) {
         signal,
         log,
       );
-      if (response.headers.get("content-type")?.includes("text/html"))
+      if (response.headers.get("content-type")?.includes("text/html")) {
+        void response.body?.cancel().catch(() => {});
         throw new RequestIssue("收到网页，请检查 MCP 接口地址或登录要求");
+      }
+      if (id && !response.body)
+        throw new RequestIssue("MCP 服务未返回响应正文");
       const result = id ? await rpcResult(response, id) : undefined;
       if (method === "initialize") {
         if (!/^\d{4}-\d\d-\d\d$/.test(result.protocolVersion))

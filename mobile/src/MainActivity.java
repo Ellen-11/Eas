@@ -29,6 +29,7 @@ public final class MainActivity extends Activity {
     PermissionRequest microphone;
     WebView web;
     WebMessagePort port;
+    final McpTransport mcp = new McpTransport(this::send);
     Updates updates;
     Secrets secrets;
     ValueCallback<Uri[]> selection;
@@ -174,7 +175,10 @@ public final class MainActivity extends Activity {
                     try { secrets.write(value); } catch (Exception e) { toast("密钥未能保存"); }
                 });
                 break;
+            case "mcp": mcp.start(m); break;
+            case "cancelMcp": mcp.cancel(m.getInt("id")); break;
             case "ready":
+                send("mcp:ready");
                 if (updates == null) {
                     send("status:" + new JSONObject().put("current", new JSONObject(Updates.read(getAssets().open("release.json"))))
                         .put("label", "更新服务不可用，请重新启动"));
@@ -267,6 +271,7 @@ public final class MainActivity extends Activity {
         if (port != null) port.close();
         port = null;
         if (speech != null) speech.shutdown();
+        mcp.close();
         network.shutdownNow();
         worker.shutdown();
         web.destroy();
