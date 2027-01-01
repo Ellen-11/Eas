@@ -58,6 +58,7 @@ with zipfile.ZipFile('dist/test-channel/ESE.apk') as apk, sync_playwright() as p
     p.set_default_timeout(15000)
     policy = Path('mobile/src/MainActivity.java').read_text().split('String POLICY = "')[1].split('"')[0]
     p.expose_function("fixture",fixture)
+    prompts = []
     def routes(r):
         url=r.request.url
         if url in (app,music):
@@ -65,6 +66,10 @@ with zipfile.ZipFile('dist/test-channel/ESE.apk') as apk, sync_playwright() as p
             csp = policy+'; frame-src https://music.ese.invalid' if url==app else "default-src 'none'; script-src 'unsafe-inline'; base-uri 'none'"
             r.fulfill(body=apk.read('assets/'+url.split('/')[-1]),content_type='text/html; charset=utf-8',
                       headers={'Content-Security-Policy':csp})
+        elif url.startswith('https://model.invalid/'):
+            prompts.append(json.dumps(r.request.post_data_json, ensure_ascii=False))
+            message = {'content': '收到歌词' + str(len(prompts))}
+            r.fulfill(json={'choices':[{'message':message}]}, headers={'Access-Control-Allow-Origin':'*'})
         elif url.endswith('test.mp3'):
             r.fulfill(path='src/song.mp3',content_type='audio/mpeg')
         else:r.abort()
@@ -101,7 +106,28 @@ with zipfile.ZipFile('dist/test-channel/ESE.apk') as apk, sync_playwright() as p
         p.get_by_role('button',name=label,exact=True).last.tap()
     def online():
         tap('播放列表');tap('在线音乐')
+    def check_lyrics(expected, excluded):
+        tap('边听边聊')
+        reply = '收到歌词' + str(len(prompts)+1)
+        p.get_by_label('发消息',exact=True).fill('这句唱的是什么？')
+        tap('发送')
+        expect(p.get_by_text(reply,exact=True)).to_be_visible()
+        assert expected in prompts[-1] and excluded not in prompts[-1]
+        assert 'secret-' not in prompts[-1] and 'test.mp3' not in prompts[-1]
     try:
+        tap('更多功能');tap('模型')
+        if not p.get_by_role('button', name='添加站点', exact=True).count():
+            tap('模型库')
+        tap('添加站点')
+        p.get_by_label('站点名称').fill('模拟')
+        p.get_by_label('API 地址', exact=True).fill('https://model.invalid/v1')
+        p.get_by_label('模型 ID', exact=True).fill('mock')
+        tap('确认站点');tap('保存设置')
+        tap('打开侧边栏');tap('设置');tap('AI 陪听设置')
+        control=p.get_by_role('switch',name='歌词感知',exact=True)
+        control.tap()
+        expect(control).to_be_enabled()
+        tap('关闭')
         tap("一起听歌");online()
         p.get_by_text('扫码登录',exact=True).wait_for()
         expect(p.get_by_text('每日推荐',exact=True)).to_be_in_viewport()
@@ -124,10 +150,14 @@ with zipfile.ZipFile('dist/test-channel/ESE.apk') as apk, sync_playwright() as p
         expect(p.locator(".listenPlayer")).to_have_attribute("data-playing","true")
         tap('查看歌词')
         expect(p.get_by_text("海边的歌词",exact=True)).to_be_visible()
-        tap("返回唱片");tap('上一曲')
+        tap("返回唱片")
+        check_lyrics('海边的歌词', '微风轻轻')
+        tap('展开一起听');tap('上一曲')
         expect(p.locator(".listenName")).to_contain_text("风吹过")
         expect(p.locator(".listenPlayer")).to_have_attribute("data-playing","true")
-        tap('边听边聊')
+        tap('查看歌词')
+        expect(p.get_by_text("微风轻轻",exact=True)).to_be_visible()
+        check_lyrics('微风轻轻', '海边的歌词')
         expect(p.locator(".listenMini")).to_contain_text("风吹过")
         tap('展开一起听');online()
         p.get_by_text("我的收藏",exact=True).tap()
@@ -148,7 +178,7 @@ with zipfile.ZipFile('dist/test-channel/ESE.apk') as apk, sync_playwright() as p
         expect(p.locator('.listenName')).to_contain_text('海边')
         expect(p.locator('.listenPlayer')).to_have_attribute('data-playing','true')
         assert not errors,errors
-        print("Both packaged CoCo providers and ESE player passed offline fixtures")
+        print("Both packaged CoCo providers, lyric prompts and ESE player passed offline fixtures")
     except Exception:
         print(errors,p.locator('body').inner_text()[-450:])
         print(p.evaluate("results?.map(r=>{const x=JSON.parse(r);return x.error||x.serial})"))

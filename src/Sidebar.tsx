@@ -4,6 +4,7 @@ import {
   BookHeart,
   BookOpen,
   Heart,
+  Headphones,
   Menu,
   Ellipsis,
   NotebookPen,
@@ -48,6 +49,7 @@ const settingGroups = [
     "应用设置",
     [
       ["系统设置", Settings],
+      ["AI 陪听设置", Headphones],
       ["API 与模型设置", SlidersHorizontal],
       ["美化中心", Palette],
       ["请求日志", ListFilter],

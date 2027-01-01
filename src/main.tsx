@@ -1,3 +1,5 @@
+import { CompanionSettings } from "./CompanionSettings";
+import { useCompanion } from "./useCompanion";
 import { Anniversary } from "./Anniversary";
 import { CoupleBackdrop } from "./CoupleBackdrop";
 import { RequestLogPanel } from "./RequestLogPanel";
@@ -205,6 +207,11 @@ function App() {
   const l = db.look;
   const swing = isSwing(l);
   const music = useListening(toast);
+  const companion = useCompanion(
+    music,
+    () => !!call || pending.has(p) || errors.has(p) || !!draft[id]?.trim(),
+    text => add(p, { t: Date.now(), text, care: { label: "一起听歌" } }),
+  );
   const [composition, setComposition] = state<{
     since: number;
     open?: boolean;
@@ -347,6 +354,7 @@ function App() {
     m.t = Math.max(m.t, (q.messages.at(-1)?.t || 0) + 1, q.last + 1);
     while (db.mind.hidden.includes(m.t)) m.t++;
     q.messages.push(m);
+    companion.remember(m);
     if (m.me) {
       observe(db, m);
       if (db.mind.gateway) gatewayQueue.add(m.t);
@@ -393,7 +401,7 @@ function App() {
         q,
         auto,
         job.signal,
-        music.nowPlaying(),
+        auto ? music.nowPlaying() : companion.context,
         voice,
         prepareMcp,
       );
@@ -1123,6 +1131,7 @@ function App() {
             {panel === "美化中心" && <Studio />}
             {panel === "联网搜索" && <SearchPanel />}
             {panel === "MCP 设置" && <McpPanel />}
+            {panel === "AI 陪听设置" && <CompanionSettings />}
             {panel === "系统设置" && <SystemSettings person={p} />}
             {panel === "请求日志" && <RequestLogPanel />}
             {panel === "应用更新" && <UpdatePanel />}

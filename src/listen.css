@@ -1093,3 +1093,21 @@ span.listenCover {
 .listenBody[data-cover-tone="dark"] .duet .duetFaces .plainAvatar {
   background: rgb(0 0 0 / 20%);
 }
+
+.lyricView .lyricNote {
+  display: block;
+  margin: 7px auto 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+  opacity: .9;
+}
+.listenSheet .songDetails {
+  margin-bottom: 10px;
+  padding: 12px 14px;
+  line-height: 1.7;
+  font-size: 14px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
