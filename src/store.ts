@@ -46,7 +46,7 @@ import {
 import { base, migrateDefaultLook, upgradeLook, type Look } from "./looks";
 import type { CardData } from "./cards";
 import { get } from "idb-keyval";
-import { makeTransfer, type Transfer } from "./transfer";
+import { makeTransfer, readDecisions, type Transfer, type TransferDecision } from "./transfer";
 import { archive, StalePage, preview } from "./persistence";
 import { removeSeed } from "./removeSeed";
 export type Message = {
@@ -507,7 +507,7 @@ export async function answer(
   memory: unknown;
   reasoning?: string;
   transfer?: Transfer;
-  returnTransfer?: boolean;
+  decisions?: TransferDecision[];
   reaction?: Reaction;
   spaceAction?: { snapshot: Snapshot; tool: CoupleTool };
 }> {
@@ -521,7 +521,8 @@ export async function answer(
   // Voice data never enters memories, automatic messages or future requests.
   const audio = !auto && source?.voiceClip ? await wavInput(source.voiceClip) : undefined;
   signal.throwIfAborted();
-  const allowTransfer = !audio && !auto && !inCall && !b.gateway && !source?.img && !source?.reactionId;
+  let allowTransfer = false;
+  let offered: Message[] = [];
   const reactions =
     inCall || b.gateway || (!auto && source?.transfer)
       ? []
@@ -557,6 +558,10 @@ export async function answer(
       !audio && !auto && hasBinding(db.pool, "vision")
         ? [...recent].reverse().find((m) => m.me && imageQueue.has(m.t))?.img
         : undefined;
+    const history = recent.slice(-db.pool.history);
+    allowTransfer = !audio && !auto && !inCall && !photo && !source?.img && !source?.reactionId;
+    if (allowTransfer)
+      offered = history.filter(m => m.me && m.transfer?.status === "pending" && !m.transfer.request);
     if (db.coupleAI && !inCall && !photo && !audio)
       snapshot = coupleSnapshot(db.couplePosts);
     const separate = hasBinding(db.pool, "memory");
@@ -622,12 +627,12 @@ export async function answer(
     const context =
       (audio ? "请根据本轮用户发来的语音内容回复，不要转写。": "") +
       (photo ? "结合最后一张图片回复。" : "看不到图片内容。") +
-      (allowTransfer && !photo
-        ? source?.transfer
-          ? source.transfer.request
-            ? "用户向你发起了模拟收款，默认由你付款。若拒绝付款，在回复 JSON 顶层加 returnTransfer:true。不要另发转账，不可声称真实付款。"
-            : "用户刚发来一笔模拟转账，默认收下。若想退回，在回复 JSON 顶层加 returnTransfer:true。只涉及虚拟金额。"
-          : '只有用户明确请你向用户转账时，可在回复 JSON 顶层加 "transfer":{"amount":"5.20","note":"请你喝茶"}，金额按用户要求，备注最多30字。这只是聊天模拟，不可声称真实付款。'
+      (offered.length
+        ? '以下是用户转给你的虚拟转账，按本轮编号逐笔决定收款或拒收。回复 JSON 顶层的 transferDecisions 用编号作键，收款填 "receive"，拒收退回填 "return"，暂不处理则省略该编号。文字回复须与决定一致，不涉及真实资金。待处理转账：' +
+          JSON.stringify(offered.map((m, i) => ({ 编号: i + 1, 转账: m.text }))) + "\n"
+        : "") +
+      (allowTransfer && !source?.transfer
+        ? '只有用户明确请你向用户转账时，可在回复 JSON 顶层加 "transfer":{"amount":"5.20","note":"请你喝茶"}，金额按用户要求，备注最多30字。这只是聊天模拟，不可声称真实付款。'
         : "") +
       (audio || separate || !b.autoLearn || source?.reactionId ? "本轮不提取记忆，memory 必须为空。" : "") +
       "本轮资料：" +
@@ -648,7 +653,7 @@ export async function answer(
       });
     const messages: Turn[] = [
       { role: "system", content: prompt + summary, summary, cachePrefix: true, coupleTools: !!snapshot, mcp },
-      ...recent.slice(-db.pool.history).map((m) => ({
+      ...history.map((m) => ({
         role: m.me ? "user" : "assistant",
         content: m.text,
       })),
@@ -680,13 +685,13 @@ export async function answer(
         n.hits++;
       }
   }
-  const { lines, memory, transfer, returnTransfer, sticker, coupleTool } = parseReply(raw, !!snapshot);
+  const { lines, memory, transfer, transferDecisions, returnTransfer, sticker, coupleTool } = parseReply(raw, !!snapshot);
   return {
     lines,
     ...(reasoning ? { reasoning } : {}),
     spaceAction: snapshot && coupleTool ? { snapshot, tool: coupleTool } : undefined,
     reaction: reactions.find((r) => r.name === sticker),
-    returnTransfer: allowTransfer && !!source?.transfer && returnTransfer,
+    decisions: readDecisions(offered, transferDecisions, returnTransfer ? source : undefined),
     transfer:
       allowTransfer &&
       !source?.transfer &&

@@ -29,16 +29,15 @@ import {
   setProfile,
   ymd,
 } from "./mind";
-import { Avatar, AvatarPicker, AvatarField } from "./avatar";
+import { Avatar, AvatarPicker, AvatarField, Face } from "./avatar";
 import { Bubble } from "./bubbles";
 import { restoreFonts } from "./fonts";
-import { useState as state, useRef, useEffect, type ReactNode } from "react";
+import { useState as state, useRef, useEffect, useLayoutEffect, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import {
   ArrowLeftRight,
   ArrowRight,
-  HandCoins,
   ScanLine,
   ThumbsUp,
   Grid3X3,
@@ -291,7 +290,7 @@ function App() {
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
   }, [sidePage, zoom, profile, sidebar.wide, sidebar.visible, archiveDate, parents]);
-  useEffect(followKeyboard, []);
+  useLayoutEffect(followKeyboard, []);
   function toast(t: string) {
     notify(t);
     clearTimeout(timer.current);
@@ -318,7 +317,7 @@ function App() {
     const interval = setInterval(check, 10000);
     return () => clearInterval(interval);
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = scroll.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [
@@ -331,12 +330,15 @@ function App() {
     l.bonLeft,
     l.bonRight,
   ]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const log = scroll.current;
     if (!log) return;
+    let previousHeight = log.clientHeight;
     const resize = new ResizeObserver(() => {
-      if (emojis || document.activeElement === input.current)
-        log.scrollTop = log.scrollHeight;
+      // Follow the bottom through keyboard and draft resizes unless reading history.
+      const wasAtBottom = log.scrollHeight - previousHeight - log.scrollTop <= 2;
+      previousHeight = log.clientHeight;
+      if (emojis || wasAtBottom) log.scrollTop = log.scrollHeight;
     });
     resize.observe(log);
     return () => resize.disconnect();
@@ -387,7 +389,7 @@ function App() {
       const source = q.messages.at(-1);
       const reason = auto ? care(db) : undefined;
       const composeStart = Date.now();
-      const { lines, memory, reasoning, transfer, returnTransfer, reaction, spaceAction } = await answer(
+      const { lines, memory, reasoning, transfer, decisions, reaction, spaceAction } = await answer(
         q,
         auto,
         job.signal,
@@ -409,13 +411,9 @@ function App() {
         void separateMemory(source, job.signal).catch(() => {
           if (!job.signal.aborted) toast("独立记忆提取失败，聊天已保留");
         });
-      // Settle only the current burst after a successful, uncancelled reply.
-      if (!auto && !voice) {
-        for (let i = q.messages.length - 1; i >= 0 && q.messages[i].me; i--) {
-          const m = q.messages[i];
-          if (m.transfer)
-            settle(m, m === source && returnTransfer ? "returned" : "received");
-        }
+      // Only apply explicit decisions to the cards offered for this uncancelled turn.
+      for (const { message, status } of decisions ?? []) {
+        if (message.me && q.messages.includes(message)) settle(message, status);
       }
       if (transfer)
         add(q, { t: Date.now(), text: transferText(transfer), transfer, replyTo: source?.t });
@@ -681,6 +679,7 @@ function App() {
         <div className="pet" aria-hidden="true" />
         <header className="top">
           {sidebar.button}
+          {p.face && <Face p={p} />}
           <ChatIdentity partner={p} card={cardFor(id)} signatures={() => showSignatures(id)} />
           <Button title="搜索聊天记录" cls="chatSearch" click={() => navigate("搜索聊天记录")}>
             <Search />
@@ -766,6 +765,8 @@ function App() {
                 onFocus={() => {
                   expand(false);
                   toggle(false);
+                  const log = scroll.current;
+                  if (log) log.scrollTop = log.scrollHeight;
                 }}
                 value={draft[id] || ""}
                 onChange={(e) => write({ ...draft, [id]: e.target.value })}
@@ -779,13 +780,6 @@ function App() {
                 }}
               >
                 <ArrowLeftRight />
-              </Button>
-              <Button title="收款" click={() => {
-                expand(false);
-                toggle(false);
-                open("收款");
-              }}>
-                <HandCoins />
               </Button>
               <input
                 ref={album}
@@ -819,9 +813,12 @@ function App() {
               aria-label="发送"
               title="发送"
               className="primary send"
+              onMouseDown={(event) => {
+                if (document.activeElement === input.current) event.preventDefault();
+              }}
               onClick={() => {
                 send();
-                input.current?.focus();
+                input.current?.focus({ preventScroll: true });
               }}
             >
               {swing ? <ArrowRight size={22} /> : <Send size={20} />}
@@ -921,7 +918,7 @@ function App() {
         <div
           className={
             "modal " +
-            (["转账", "收款", "转账详情", "收款详情"].includes(panel)
+            (["转账", "转账详情", "收款详情"].includes(panel)
               ? "remitModal"
               : archiveDate
               ? "archiveModal"
@@ -1059,8 +1056,8 @@ function App() {
                 renderLine={(m, prev) => chatLine(m, prev, true)}
               />
             )}
-            {(panel === "转账" || panel === "收款") && (
-              <TransferForm request={panel === "收款"} send={(transfer) => {
+            {panel === "转账" && (
+              <TransferForm send={(transfer) => {
                 open("");
                 send(transferText(transfer), { transfer });
               }} />
@@ -1080,7 +1077,7 @@ function App() {
                       }
                       save();
                       open("");
-                      toast(chosen.transfer?.request ? "已撤回收款" : status === "received" ? "已收款" : "已退回");
+                      toast(chosen.me ? "已撤回" : status === "received" ? "已收款" : "已退回");
                     }}
                   />
                 ) : <p>{chosen.text}</p>}

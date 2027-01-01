@@ -1,6 +1,7 @@
 import type { Message } from "./store";
 
 export type Transfer = {
+  // Only older saved messages can be standalone collection requests.
   request?: boolean;
   cancelled?: boolean;
   cents: number;
@@ -37,8 +38,8 @@ export function makeTransfer(
 }
 
 export function statusLabel(t: Transfer, mine = true) {
-  if (!t.request) return transferLabels[t.status];
   if (t.cancelled) return "已撤回";
+  if (!t.request) return transferLabels[t.status];
   if (t.status === "returned") return "已拒绝";
   if (t.status === "received") return mine ? "已收款" : "已付款";
   return mine ? "等待对方付款" : "待付款";
@@ -55,17 +56,30 @@ export function transferText(t: Transfer) {
 export function settle(m: Message, status: "received" | "returned", cancelled = false) {
   const t = m.transfer;
   if (!t || t.status !== "pending") return false;
-  if (t.request && cancelled && status === "returned") t.cancelled = true;
+  if (cancelled && status === "returned") t.cancelled = true;
   t.status = status;
   t.settledAt = Math.max(m.t, Date.now());
   m.text = transferText(t);
   return true;
 }
 
-export function demoTransfer(text: string) {
-  const request =
-    /^(?:请|能不能|可以)?(?:给我转账?|转给我|转我)\s*[¥￥]?(\d+(?:\.\d+)?)\s*(?:元|块钱|块)?(?:吧|吗|呀|嘛)?[？?！!。]*$/.exec(
-      text,
-    );
-  return request && makeTransfer(request[1], "请你喝奶茶 ♡");
+export type TransferDecision = { message: Message; status: "received" | "returned" };
+
+// Indices are scoped to one model call. Never let a model select a database ID,
+// an incoming transfer, or a card that was absent from the filtered context.
+export function readDecisions(
+  offered: Message[],
+  actions: unknown,
+  legacyReturn?: Message,
+): TransferDecision[] {
+  const result: TransferDecision[] = [];
+  const choices = actions && typeof actions === "object" && !Array.isArray(actions)
+    ? actions as Record<string, unknown> : {};
+  offered.forEach((message, index) => {
+    if (!message.me || message.transfer?.status !== "pending" || message.transfer.request) return;
+    const action = message === legacyReturn ? "return" : choices[index + 1];
+    if (action === "receive" || action === "return")
+      result.push({ message, status: action === "receive" ? "received" : "returned" });
+  });
+  return result;
 }

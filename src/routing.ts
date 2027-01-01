@@ -209,6 +209,7 @@ export function parseReply(raw: string, allowCouple = false) {
     memory: unknown = null,
     sticker: string | undefined,
     transfer: unknown,
+    transferDecisions: unknown,
     returnTransfer = false;
   if (/^\{/.test(text) || /"(?:lines|memory)"\s*:/.test(text)) {
     let obj;
@@ -227,6 +228,7 @@ export function parseReply(raw: string, allowCouple = false) {
     memory = obj.memory ?? null;
     if (typeof obj.sticker === "string") sticker = obj.sticker.trim();
     transfer = obj.transfer;
+    transferDecisions = obj.transferDecisions;
     returnTransfer = obj.returnTransfer === true;
   } else {
     lines = text.split(/\n+/);
@@ -236,7 +238,7 @@ export function parseReply(raw: string, allowCouple = false) {
     throw new Failure(502, "模型没有返回有效消息");
   if (lines.length > 4)
     lines = [...lines.slice(0, 3), lines.slice(3).join("\n")];
-  return { lines, memory, transfer, returnTransfer, sticker, coupleTool };
+  return { lines, memory, transfer, transferDecisions, returnTransfer, sticker, coupleTool };
 }
 
 export function parseMemory(raw: string) {

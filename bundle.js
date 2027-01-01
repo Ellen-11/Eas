@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { phonePreview } from "./phone-preview.js";
 let html = fs
   .readFileSync("dist/index.html", "utf8")
   .replace(/<link rel="(icon|apple-touch-icon|manifest)"[^>]+>/g, "")
@@ -17,7 +18,10 @@ let html = fs
   );
 fs.writeFileSync("dist/ESE.html", html);
 // The preview uses its own existing storage namespace and the same clean startup.
-fs.writeFileSync("dist/ESE-Preview.html", html.replace("<head>", '<head><meta name="ese-preview" content="local">').replace("<title>ESE</title>", "<title>ESE · 本机预览</title>"));
+const preview = html
+  .replace("<head>", '<head><meta name="ese-preview" content="local">')
+  .replace("<title>ESE</title>", "<title>ESE · 手机预览</title>");
+fs.writeFileSync("dist/ESE-Preview.html", phonePreview(preview));
 const assets = fs.readdirSync("dist/assets").map((a) => "./assets/" + a);
 const version = assets.join("/");
 fs.writeFileSync(

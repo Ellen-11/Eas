@@ -10,6 +10,7 @@ import android.speech.tts.*;
 import android.util.Base64;
 import android.view.*;
 import android.webkit.*;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 import java.io.*;
 import java.util.*;
@@ -46,12 +47,23 @@ public final class MainActivity extends Activity {
         } catch (Exception e) { toast("更新服务不可用"); }
         secrets = new Secrets(this);
         web = new WebView(this);
-        setContentView(web);
-        web.setOnApplyWindowInsetsListener((v,i) -> {
+        // Resize the WebView itself. WebView padding doesn't reliably resize the page.
+        FrameLayout surface = new FrameLayout(this);
+        surface.addView(web);
+        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+        surface.setOnApplyWindowInsetsListener((v,i) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets bounds = i.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                v.setPadding(bounds.left, bounds.top, bounds.right, bounds.bottom);
+                // The keyboard and navigation bar overlap. Apply the union only once.
+                return WindowInsets.CONSUMED;
+            }
             v.setPadding(i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(),
                 i.getSystemWindowInsetRight(), i.getSystemWindowInsetBottom());
-            return i;
+            return i.consumeSystemWindowInsets();
         });
+        setContentView(surface);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);

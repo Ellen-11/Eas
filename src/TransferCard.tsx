@@ -11,33 +11,33 @@ import { clock, date, db, type Message } from "./store";
 import { makeTransfer, money, statusLabel, type Transfer } from "./transfer";
 import "./transfer.css";
 
-export function TransferForm({ request, send }: { request: boolean; send: (value: Transfer) => void }) {
+export function TransferForm({ send }: { send: (value: Transfer) => void }) {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const value = makeTransfer(amount, note);
-  const action = request ? "收款" : "转账";
+  const partner = db.people[0];
   return (
     <form
       className="remitForm"
       onSubmit={(e) => {
         e.preventDefault();
-        if (value) send(request ? { ...value, request } : value);
+        if (value) send(value);
       }}
     >
       <div className="remitTo">
         <Avatar owner={0} size={44} plain />
         <div>
-          <small>{request ? "向对方收款" : "转账给"}</small>
-          <strong>{db.people[0].name}</strong>
+          <small>转账给</small>
+          <strong>{partner.nickname || partner.name || "对方"}</strong>
         </div>
         <Heart size={17} fill="currentColor" />
       </div>
       <label className="remitAmount">
-        {action}金额
+        转账金额
         <span>
           ¥
           <input
-            aria-label={action + "金额"}
+            aria-label="转账金额"
             inputMode="decimal"
             autoComplete="off"
             placeholder="0.00"
@@ -63,7 +63,7 @@ export function TransferForm({ request, send }: { request: boolean; send: (value
         ))}
       </div>
       <label className="remitNote">
-        {action}备注
+        转账备注
         <input
           value={note}
           maxLength={30}
@@ -72,7 +72,7 @@ export function TransferForm({ request, send }: { request: boolean; send: (value
         />
       </label>
       <button className="primary" disabled={!value}>
-        {request ? "发起收款" : "确认转账"}{value && " ¥" + money(value.cents)}
+        确认转账{value && " ¥" + money(value.cents)}
       </button>
     </form>
   );
@@ -133,7 +133,9 @@ export function TransferDetail({
   decide: (status: "received" | "returned") => void;
 }) {
   const t = message.transfer!;
-  const peer = db.people[0].name;
+  const partner = db.people[0];
+  const peer = partner.nickname || partner.name || "对方";
+  const [returning, setReturning] = useState(false);
   return (
     <div className="remitDetail">
       <Avatar owner={0} size={48} plain />
@@ -159,17 +161,22 @@ export function TransferDetail({
             clock(t.settledAt)}
       </small>
       {t.status === "pending" &&
-        (!message.me ? (
+        (!message.me && !t.request ? (
           <div className="remitActions">
-            <button className="soft" onClick={() => decide("returned")}>
-              退回
-            </button>
-            <button className="primary" onClick={() => decide("received")}>
-              确认收款
-            </button>
+            {returning ? (
+              <>
+                <button className="soft" onClick={() => setReturning(false)}>取消</button>
+                <button className="primary" onClick={() => decide("returned")}>确认退回</button>
+              </>
+            ) : (
+              <>
+                <button className="soft" onClick={() => setReturning(true)}>拒绝收款</button>
+                <button className="primary" onClick={() => decide("received")}>确认收款</button>
+              </>
+            )}
           </div>
         ) : (
-          !busy && (
+          message.me && !busy && (
             <button className="soft" onClick={() => decide("returned")}>
               {t.request ? "撤回收款" : "撤回转账"}
             </button>

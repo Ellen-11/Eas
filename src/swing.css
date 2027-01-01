@@ -166,7 +166,7 @@
 
 /* Conversation */
 .swing article > .top {
-  --thread: clamp(16px, 3.6dvh, 36px);
+  --thread: clamp(16px, calc(var(--resting-height, 100dvh) * .036), 36px);
   height: auto;
   min-height: 0;
   padding: calc(env(safe-area-inset-top) + var(--thread) + 6px) var(--padding)
@@ -183,6 +183,12 @@
   inset: 0 auto auto calc(50% - var(--title-shift));
   height: calc(env(safe-area-inset-top) + var(--thread));
   border-left: 1px solid var(--accent);
+}
+.swing article > .top > .face {
+  position: absolute;
+  inset-inline-start: max(50px, calc(var(--padding) + 37px));
+  width: clamp(30px, 9vw, 38px) !important;
+  height: clamp(30px, 9vw, 38px) !important;
 }
 .swing .top .chatIdentity {
   align-items: center;
@@ -341,12 +347,13 @@
 }
 .swing .compose {
   background: linear-gradient(transparent, var(--paper) 75%);
-  padding: 10px max(6px, calc(var(--padding) - 10px))
-    max(14px, env(safe-area-inset-bottom));
+  padding: 10px 0 max(14px, env(safe-area-inset-bottom));
+  padding-inline: max(env(safe-area-inset-left), var(--padding) - 16px)
+    max(env(safe-area-inset-right), var(--padding) - 18px);
   border: 0;
 }
 .swing .entry {
-  gap: 2px;
+  gap: 0;
 }
 .swing .entry :is(button, .writeField) {
   background: none;
@@ -355,8 +362,22 @@
   padding: 0;
 }
 .swing .entry .writeField {
+  display: flex;
   border-bottom: 1px solid var(--border);
   align-items: flex-end;
+}
+/* Keep full, adjacent tap targets while grouping the four glyphs more tightly. */
+.swing .writeField > button:nth-of-type(1) svg {
+  transform: translateX(9px);
+}
+.swing .writeField > button:nth-of-type(2) svg {
+  transform: translateX(3px);
+}
+.swing .writeField > button:nth-of-type(3) svg {
+  transform: translateX(-3px);
+}
+.swing .entry .send svg {
+  transform: translateX(-9px);
 }
 .swing .entry .writeField:focus-within {
   outline: none;
@@ -364,8 +385,22 @@
 }
 .swing .entry .writeField > textarea {
   min-height: 44px;
-  padding: 10px 4px;
+  min-width: 0;
+  padding: 10px 2px;
   outline: none !important;
+}
+@media (max-width: 299px) {
+  .swing .entry {
+    align-items: flex-end;
+  }
+  .swing .entry .writeField {
+    display: grid;
+    grid-template-columns: 1fr repeat(2, 44px);
+    justify-items: end;
+  }
+  .swing .entry .writeField > button {
+    align-self: center;
+  }
 }
 .swing .entry textarea::placeholder {
   color: var(--muted);
@@ -397,11 +432,9 @@
     animation: slow-swing 3.6s ease-in-out infinite alternate !important;
   }
 }
-@media (max-height: 540px) {
-  .swing article > .top {
-    --thread: 10px;
-    padding-bottom: 4px;
-  }
+:where([data-chat-height="short"]) .swing article > .top {
+  --thread: 10px;
+  padding-bottom: 4px;
 }
 @media (min-width: 791px) {
   .swing article > :is(.top, .log, .compose) {

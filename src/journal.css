@@ -97,7 +97,7 @@ article > .dolphin ~ .compose {
   mask-image: linear-gradient(transparent, black 41%);
 }
 .dolphinSky article > .top {
-  --sky-size: min(76vw, 376px, max(248px, 50vh));
+  --sky-size: min(76vw, 376px, max(248px, calc(var(--resting-height, 100vh) / 2)));
   height: calc(var(--sky-size) * .215 + env(safe-area-inset-top));
   min-height: calc(64px + env(safe-area-inset-top));
   background: linear-gradient(var(--header), var(--paper));
@@ -738,10 +738,10 @@ article > .dolphin ~ .compose {
     padding-inline: 10px;
   }
 }
+:where([data-chat-height="short"], [data-chat-height="compact"]) .stationery :where(article) > .top {
+  height: calc(65px + env(safe-area-inset-top));
+}
 @media (max-height: 740px) {
-  .stationery .top {
-    height: calc(65px + env(safe-area-inset-top));
-  }
   .stationery .msg {
     margin-bottom: calc(0.76 * var(--gap));
   }

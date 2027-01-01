@@ -28,6 +28,13 @@ export function followKeyboard() {
   let scrollFrame = 0;
   const originals = new Map<HTMLElement, number>();
 
+  // Keep the chat header on the pre-IME layout even when Android resizes the WebView.
+  function setRestingHeight(value: number) {
+    resting = value;
+    root.style.setProperty("--resting-height", resting + "px");
+    root.dataset.chatHeight = resting <= 540 ? "short" : resting <= 740 ? "compact" : "tall";
+  }
+
   // A deliberate swipe takes precedence over automatic scrolling and restoration.
   function manualScroll() {
     cancelAnimationFrame(scrollFrame);
@@ -118,9 +125,9 @@ export function followKeyboard() {
     const editing = !!editor() || originals.size > 0 || resting - target > 80;
     if (rotated || !editing) {
       manualScroll();
-      resting = next;
-    } else {
-      resting = Math.max(resting, next);
+      setRestingHeight(next);
+    } else if (next > resting) {
+      setRestingHeight(next);
     }
     // Use native animation frames when available. Only interpolate discrete jumps.
     const start = performance.now();
@@ -149,6 +156,7 @@ export function followKeyboard() {
     scrollFrame = requestAnimationFrame(() => reveal(false));
   }
 
+  setRestingHeight(height);
   paint(height);
   resize();
   focus();
