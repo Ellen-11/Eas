@@ -1,3 +1,4 @@
+import { useChatSubmit } from "./useChatSubmit";
 import { Anniversary } from "./Anniversary";
 import { CoupleBackdrop } from "./CoupleBackdrop";
 import { RequestLogPanel } from "./RequestLogPanel";
@@ -314,6 +315,7 @@ function App() {
       if (
         q.name && db.endpoint && q.auto &&
         Date.now() - q.last >= q.auto * 60000 &&
+        !q.messages.at(-1)?.me &&
         !pending.has(q) &&
         !errors.has(q)
       )
@@ -482,6 +484,7 @@ function App() {
     s = draft[id] || "",
     attachment?: Pick<Message, "img" | "transfer" | "reactionId" | "voiceClip">,
     activity?: string,
+    request = true,
   ) {
     const text = s.trim();
     if (!text) return;
@@ -507,12 +510,28 @@ function App() {
     if (errors.has(p)) gatewayQueue.clear();
     const scene = home && !attachment && !call ? activity || detectActivity(text) : undefined;
     add(p, { text, ...attachment, me: true, t: Date.now(), ...(scene && { home: scene }) });
-    if (db.endpoint) reply(p);
-    else if(home && !attachment && !call && !db.mind.gateway) {
-      const line=localCare(p,text,scene);
-      if(line)add(p,{text:line,t:Date.now(),replyTo:p.messages.at(-1)?.t});
-      else toast("未连接聊天模型，未生成回复");
-    }else toast("未连接聊天模型，未生成回复");
+    if (request) requestReply();
+    else {
+      // A new unsent turn must not enter a previous request during its debounce.
+      pending.get(p)?.abort();
+      pending.delete(p);
+      errors.delete(p);
+    }
+  }
+  const chatInput = useChatSubmit(
+    input,
+    value => write(d => ({ ...d, [id]: value })),
+    text => send(text, undefined, undefined, false),
+  );
+  function requestReply() {
+    const last = p.messages.at(-1);
+    if (!last?.me) return;
+    if (db.endpoint) return void reply(p);
+    if (home && !last.img && !last.voiceClip && !last.transfer && !last.reactionId && !call && !db.mind.gateway) {
+      const line = localCare(p, last.text, last.home);
+      if (line) return add(p, { text: line, t: Date.now(), replyTo: last.t });
+    }
+    toast("未连接聊天模型，未生成回复");
   }
   async function sendPhoto(field: HTMLInputElement) {
     const file = field.files?.[0];
@@ -795,7 +814,7 @@ function App() {
                 {...recording.handlers}
                 aria-label="发消息"
                 enterKeyHint="enter"
-                aria-description="长按录音，松开发送语音，上滑取消"
+                aria-description="回车发送消息，点击箭头请求 AI 回复。长按录音，松开发送语音，上滑取消"
                 style={{ fontFamily: db.font }}
                 rows={1}
                 placeholder="发消息…"
@@ -804,7 +823,7 @@ function App() {
                   toggle(false);
                 }}
                 value={draft[id] || ""}
-                onChange={(e) => write({ ...draft, [id]: e.target.value })}
+                {...chatInput}
               />
               <Button
                 title="转账"
@@ -853,10 +872,12 @@ function App() {
             <button
               ref={sendIcon}
               aria-label="发送"
-              title="发送"
+              title="请求 AI 回复"
+              aria-description="请求 AI 回复已发送的消息，有草稿时先发送草稿"
               className="primary send"
               onClick={() => {
-                send();
+                if (draft[id]?.trim()) send();
+                else if (!pending.has(p)) requestReply();
                 input.current?.focus();
               }}
             >

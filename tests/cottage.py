@@ -32,6 +32,7 @@ with sync_playwright() as w:
     expect(p.locator('.log')).to_contain_text('给你盛好啦')
     p.get_by_placeholder('发消息…').fill('午餐吃什么')
     p.get_by_placeholder('发消息…').press('Enter')
+    click('发送')
     expect(p.locator('.log')).to_contain_text('虾仁蒸蛋')
     click('更多功能')
     click('我们的小屋')
@@ -60,6 +61,7 @@ with sync_playwright() as w:
     click('展开小屋')
     p.get_by_placeholder('发消息…').fill('我想洗个澡')
     p.get_by_placeholder('发消息…').press('Enter')
+    click('发送')
     expect(p.locator('.log')).to_contain_text('浴巾')
     click('返回聊天')
     requests=[]
@@ -85,6 +87,7 @@ with sync_playwright() as w:
     click('返回聊天')
     p.get_by_placeholder('发消息…').fill('刚才我们做了什么？')
     p.get_by_placeholder('发消息…').press('Enter')
+    click('发送')
     expect(p.locator('.log .bubble',has_text='收到邀请')).to_have_count(2)
     assert '小屋外' in requests[-1] and '陪我学习' in requests[-1] and '收到邀请' in requests[-1]
     assert not errors,errors
