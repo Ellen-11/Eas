@@ -12,7 +12,7 @@ ESE 的「一起听歌」通过一个仅在安卓安装包内加载的音乐服�
 
 - 安卓宿主首次收到音乐命令时加载 assets/music.html。该页面在独立 WebView 内运行，第二条 MessageChannel 只给这个本地页面。聊天界面不能使用它发送网络请求或读取登录凭据。
 - MusicService 限制请求的 HTTPS 域名、方法和请求头。QQ 登录中的跳转逐次校验。登录凭据由 Android Keystore 保护，存放在独立的 ese.music.v1 私有配置中。两家平台分别登录和退出。
-- src/musicProtocol.ts 列出界面支持的命令。界面只接收供展示、播放与操作的结果。流地址按需请求，不写入聊天存档。独立模式的聊天模型继续接收当前歌名。
+- src/musicProtocol.ts 列出界面支持的命令。界面只接收供展示、播放与操作的结果。流地址按需请求，不写入聊天存档。独立模式默认只分享当前歌名。开启 [AI 陪听](../../README.md#ai-陪听设置) 后，按开关分享歌词、进度和歌曲记忆。
 - 从结果页点歌会直接播放，点加号只排队。播放全部使用已经载入的曲目。在线队列仅当前会话有效。退出某平台清除该平台的会话和排队曲目。用户自行导入的封面与歌词继续存储于本机。
 - 音乐平台可能更改第三方接口、要求重新授权、限制地区或仅允许试听。试听片段按平台时间偏移对齐歌词。
 
@@ -24,6 +24,8 @@ ESE 的「一起听歌」通过一个仅在安卓安装包内加载的音乐服�
 
 ```sh
 ESE_MUSIC_PREVIEW=1 python3 mobile/build.py test
+node tests/companion.mjs
+python3 tests/companion.py
 python3 tests/online_music.py
 python3 tests/mobile_update.py
 python3 tests/listen_ui.py

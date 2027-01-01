@@ -76,6 +76,7 @@ export type Turn = {
   cachePrefix?: boolean;
   summary?: string;
   dynamic?: string;
+  companion?: boolean;
   coupleTools?: boolean;
   mcp?: McpTurn;
 };
@@ -239,6 +240,22 @@ export function parseReply(raw: string, allowCouple = false) {
   return { lines, memory, transfer, returnTransfer, sticker, coupleTool };
 }
 
+// A listening turn can be silent, or just annotate the lyric without sending a chat.
+export function parseCompanionReply(raw: string): { say?: string; note?: string } {
+  let value;
+  try {
+    value = JSON.parse(raw.trim().replace(/^`{3}(?:json)?\s*|\s*`{3}$/gi, ""));
+  } catch {
+    throw new Failure(502, "陪听回复格式不完整");
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+      Object.keys(value).some(key => key !== "say" && key !== "note") ||
+      (value.say != null && typeof value.say !== "string") ||
+      (value.note != null && typeof value.note !== "string"))
+    throw new Failure(502, "陪听回复格式不正确");
+  return value;
+}
+
 export function parseMemory(raw: string) {
   let data: unknown;
   try {
@@ -396,6 +413,7 @@ function fit(rows: Turn[], site: Site, pool: Pool, task?: Task, shareLocalTime =
     clockEnabled: rest.at(-1)?.role === "user" && task && ["chat", "care", "voice", "vision"].includes(task)
       ? shareLocalTime : undefined,
     system: system.map((r) => r.content).join("\n"),
+    companion: !!system[0]?.companion,
     allowCouple: !!system[0]?.coupleTools,
     mcp: system[0]?.mcp,
     coupleTools: !!system[0]?.coupleTools,
@@ -696,7 +714,8 @@ async function invoke(
     if (native) result = withCoupleCall(site.protocol, json, result);
     if (typeof result !== "string" || !result.trim())
       throw new Failure(502, "没有收到文字回复");
-    if (role && ["chat", "voice", "care", "vision"].includes(role))
+    if (role === "care" && input.companion) parseCompanionReply(result);
+    else if (role && ["chat", "voice", "care", "vision"].includes(role))
       parseReply(result, input.allowCouple);
     if (role === "memory") parseMemory(result);
     log.ok();

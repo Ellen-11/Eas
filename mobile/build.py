@@ -70,11 +70,11 @@ with tempfile.TemporaryDirectory(dir=root/"dist") as folder:
         if preview:
             # Never reuse the installed ESE app or its FileProvider authority in a side-by-side test.
             original = attrs["package"]
-            attrs["package"] += ".musicpreview"
+            attrs["package"] += ".companion.musicpreview"
             for path in [manifest, *sources]:
                 text = path.read_text().replace(original, attrs["package"])
                 if path == manifest:
-                    text = text.replace('android:label="ESE"', 'android:label="ESE 音乐预览"')
+                    text = text.replace('android:label="ESE"', 'android:label="ESE 陪听预览"')
                     text = text.replace('<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>', '')
                 (work/path.name).write_text(text)
             sources = [work/path.name for path in sources]

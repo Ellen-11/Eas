@@ -30,3 +30,32 @@
   margin: 0 4px 8px 33px;
   line-height: 1.75;
 }
+.companionIntro {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 4px;
+  color: var(--deep);
+}
+.companionIntro button {
+  margin-left: auto;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--deep);
+}
+.companionSettings small {
+  margin: 0 4px 8px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.companionSettings .idleInterval select {
+  max-width: 40%;
+}
+
+.systemSettings.companionSettings :is(.scorePreference, .idleInterval) {
+  min-height: 46px;
+  padding-block: 6px;
+}
+.systemSettings.companionSettings h4 {
+  margin-top: 16px;
+}

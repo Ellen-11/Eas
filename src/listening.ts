@@ -178,6 +178,7 @@ export function useListening(toast: (msg: string) => void) {
   }
   const [index, select] = useState(0);
   const selected = useRef(0);
+  const [playId, nextPlay] = useState(0);
   const [mode, setMode] = useState<(typeof modes)[number]>("顺序播放");
   const [joined, join] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -275,6 +276,7 @@ export function useListening(toast: (msg: string) => void) {
     interacted.current = true;
     const track = tracks[n];
     if (!track) return;
+    if (restart || audio.ended || selected.current !== n) nextPlay(id => id + 1);
     if (selected.current !== n || (restart && track.online)) selectSource(n);
     if (
       track.online &&
@@ -435,6 +437,7 @@ export function useListening(toast: (msg: string) => void) {
     clock.stop();
     setPlaying(false);
     join(false);
+    nextPlay(id => id + 1);
   }
   function cycle() {
     const next = modes[(modes.indexOf(mode) + 1) % modes.length];
@@ -446,6 +449,7 @@ export function useListening(toast: (msg: string) => void) {
     tracks,
     index,
     current: tracks[index],
+    playId,
     heart,
     setHeart,
     playing,

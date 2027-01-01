@@ -1,7 +1,7 @@
 import { OnlineMusic } from "./OnlineMusic";
 import { platforms } from "./musicProtocol";
 import { useSwipeBack } from "./useSwipeBack";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   AudioLines,
   Check,
@@ -32,7 +32,8 @@ import {
   X,
 } from "lucide-react";
 import { LinkedAvatars, useHeartPicker } from "./HeartLink";
-import type { Person } from "./store";
+import { db, type Person } from "./store";
+import { lyricIndex, lyricVersion, playableLyrics } from "./companion";
 import { duration, parseLyrics, type Listening, type Track } from "./listening";
 import { DiscEditor } from "./DiscEditor";
 import type { HeartStyle } from "./hearts";
@@ -145,6 +146,23 @@ function Duet({
   );
 }
 
+function SongDetails({ track }: { track: Track }) {
+  const song = db.listens[track.coverKey];
+  if (!song) return null;
+  const { history, analysis } = song;
+  const summary = db.companion.analysis && analysis &&
+    analysis.version === lyricVersion(playableLyrics(track)) && analysis.text;
+  if (!(db.companion.remember && history) && !summary) return null;
+  return (
+    <div className="songDetails">
+      {db.companion.remember && history && <strong>
+        {new Date(history.first).toLocaleDateString("zh-CN")} 初听 · 一起听过 {history.count} 次
+      </strong>}
+      {summary && <div>{track.trial ? "试听片段" : "歌词分析"} · {summary}</div>}
+    </div>
+  );
+}
+
 function LyricView({
   music,
   back,
@@ -155,16 +173,13 @@ function LyricView({
   importLrc: () => void;
 }) {
   const preview = music.current.trial;
-  const rows = music.current.lyrics?.filter(
-    (line) => !preview || (line.at >= preview.start && line.at < preview.end),
-  );
-  let index = -1;
-  if (rows)
-    while (
-      index + 1 < rows.length &&
-      rows[index + 1].at <= music.audio.currentTime + (preview?.start ?? 0)
-    )
-      index++;
+  const rows = useMemo(() => playableLyrics(music.current), [music.current.lyrics, preview]);
+  const index = lyricIndex(rows, music.audio.currentTime + (preview?.start ?? 0));
+  const notes = db.listens[music.current.coverKey]?.notes;
+  const byTime = useMemo(() => {
+    const version = notes?.length ? lyricVersion(rows) : "";
+    return new Map(notes?.filter(n => n.version === version).map(n => [n.at, n.text]));
+  }, [rows, notes]);
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     ref.current?.scrollIntoView({
@@ -173,7 +188,7 @@ function LyricView({
         ? "instant"
         : "smooth",
     });
-  }, [index, music.current.lyrics, preview]);
+  }, [index, rows, notes]);
   return (
     <div className="lyricView">
       {rows?.length ? (
@@ -189,6 +204,9 @@ function LyricView({
               }}
             >
               {line.text}
+              {byTime.has(line.at) && (
+                <small className="lyricNote">{db.people[0].name || "角色"} · {byTime.get(line.at)}</small>
+              )}
             </button>
           ))}
         </section>
@@ -562,6 +580,7 @@ export function ListenTogether({
                   ))
                 ) : (
                   <>
+                    <SongDetails track={current} />
                     <button onClick={chooseCover}>
                       <ImagePlus size={20} />
                       自定义唱片图片
