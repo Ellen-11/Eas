@@ -173,7 +173,7 @@
 }
 .sideShared {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 .sideShared h4 {
   grid-column: 1/-1;
@@ -184,10 +184,13 @@
   min-height: 69px;
   font-size: 12px;
 }
+@container side-list (max-width: 302px) {
+  .sideShared .sideRow {font-size: clamp(10px, 3.95cqw, 12px)}
+}
 .sideShared .sideIcon {
-  width: 44px;
-  height: 44px;
-  border-radius: 16px;
+  width: min(44px, 16cqw);
+  height: min(44px, 16cqw);
+  border-radius: 14px;
   background: linear-gradient(145deg, #98d8ff, #509ceb);
   border: 1px solid #ffffff99;
   color: white;

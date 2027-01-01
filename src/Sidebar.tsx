@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   BookHeart,
   BookOpen,
+  House,
   Headphones,
   Heart,
   Menu,
@@ -33,6 +34,7 @@ export const sharedLinks = [
   ["情侣空间", Heart],
   ["QQ 空间", Star],
   ["共同回忆", BookHeart],
+  ["我们的小屋", House],
 ] as const;
 
 const groups = [
@@ -45,7 +47,7 @@ const groups = [
   ],
   [
     "我们的空间",
-    [sharedLinks[1], sharedLinks[2], sharedLinks[3], sharedLinks[0]],
+    [sharedLinks[1], sharedLinks[4], sharedLinks[2], sharedLinks[3], sharedLinks[0]],
   ],
   [
     "角色与记忆",

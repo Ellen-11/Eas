@@ -110,6 +110,8 @@ import { cardFor, ownerOf, cardId, tagsOf, type CardData } from "./cards";
 import { GlassLens } from "./GlassLens";
 import { ScoreCard, ScoreWaiting } from "./ScoreCard";
 import "./glass.css";
+import { CottageView, SlimeFace } from "./CottageView";
+import { detectActivity } from "./cottage";
 
 function Button({
   title,
@@ -192,6 +194,8 @@ function App() {
   const music = useListening(toast);
   const sidebar = useSidebar();
   const menuOwner = panel === "角色中心" ? 0 : -1;
+  const [home, setHome] = state(false);
+  const atHome = useRef(false);
   const inPlayer = panel === "一起听歌";
   const inCall = panel === "语音通话";
   const sideProfile = !!sideTarget && !panel && profile !== null;
@@ -246,6 +250,7 @@ function App() {
   }, [
     p,
     p.messages.length,
+    home,
     music.joined,
     emojis,
     pending.has(p),
@@ -256,13 +261,16 @@ function App() {
   useEffect(() => {
     const log = scroll.current;
     if (!log) return;
+    let previousHeight = log.clientHeight;
     const resize = new ResizeObserver(() => {
-      if (emojis || document.activeElement === input.current)
+      const atEnd = log.scrollHeight - previousHeight - log.scrollTop < 3;
+      previousHeight = log.clientHeight;
+      if (emojis || document.activeElement === input.current || (home && atEnd))
         log.scrollTop = log.scrollHeight;
     });
     resize.observe(log);
     return () => resize.disconnect();
-  }, [emojis]);
+  }, [emojis, home]);
   function add(q: Person, m: Message) {
     m.t = Math.max(m.t, (q.messages.at(-1)?.t || 0) + 1, q.last + 1);
     while (db.mind.hidden.includes(m.t)) m.t++;
@@ -285,6 +293,7 @@ function App() {
     const voice = call === q;
     if (voice) voiceRequest = job;
     const session = callSession;
+    const fromHome = !voice && atHome.current;
     const cancelled = () => {
       if (job.signal.aborted) return true;
       if (voice && (call !== q || callSession !== session)) return true;
@@ -315,6 +324,7 @@ function App() {
         job.signal,
         music.nowPlaying(),
         voice,
+        fromHome,
       );
       const composeMs = Date.now() - composeStart;
       if (cancelled()) return;
@@ -387,6 +397,7 @@ function App() {
   function send(
     s = draft[id] || "",
     attachment?: Pick<Message, "img" | "transfer" | "reactionId">,
+    activity?: string,
   ) {
     const text = s.trim();
     if (!text) return;
@@ -402,7 +413,7 @@ function App() {
         {transform:"translate(0,0)",opacity:1}
       ],{duration:375,easing:"ease-out"});
     }
-    if (!attachment && !call) {
+    if (!activity && !attachment && !call) {
       write((d) => ({ ...d, [id]: "" }));
       toggle(false);
     }
@@ -410,7 +421,8 @@ function App() {
     if (!pending.has(p) || attachment?.img || /^(请)?(忘掉|忘记|别再记着)/.test(text))
       imageQueue.clear();
     if (errors.has(p)) gatewayQueue.clear();
-    add(p, { text, ...attachment, me: true, t: Date.now() });
+    const scene = home && !attachment && !call ? activity || detectActivity(text) : undefined;
+    add(p, { text, ...attachment, me: true, t: Date.now(), ...(scene && { home: scene }) });
     reply(p);
   }
   async function sendPhoto(field: HTMLInputElement) {
@@ -441,7 +453,13 @@ function App() {
   function navigate(target: string) {
     expand(false);
     toggle(false);
-    if (target === "当前聊天") {
+    if (target === "当前聊天" || target === "我们的小屋") {
+      atHome.current = target === "我们的小屋";
+      setHome(atHome.current);
+      if (atHome.current && !p.cottage) {
+        p.cottage = { extras: [] };
+        save();
+      }
       open("");
       if (sidebar.drawer) sidebar.show(false);
       requestAnimationFrame(() => {
@@ -491,7 +509,9 @@ function App() {
               ? " follow"
               : "")
           }
-        >          <Avatar owner={m.me ? -1 : id} size={43} onProfile={visit} />
+        >
+          {home && !reverse ? <SlimeFace blue={!!m.me} onClick={()=>visit(m.me ? -1 : id)}/> :
+            <Avatar owner={m.me ? -1 : id} size={43} onProfile={visit} />}
           {m.transfer ? (
             <TransferCard
               value={m.transfer}
@@ -554,7 +574,7 @@ function App() {
         <Sidebar
           drawer={sidebar.drawer}
           inactive={(!!panel && !sidePage) || (profile !== null && !sideProfile) || !!zoom}
-          current={sideTarget || "当前聊天"}
+          current={sideTarget || (home ? "我们的小屋" : "当前聊天")}
           close={() => sidebar.show(false)}
           navigate={(target) => {
             if (sideProfile) visit(null);
@@ -571,6 +591,7 @@ function App() {
         />
       )}
       <article
+        className={home ? "inCottage" : undefined}
         inert={inPlayer || inCall || sidebar.drawer || sidePage}
         style={sidePage ? { display: "none" } : undefined}
         onPointerDown={(event) => {
@@ -578,6 +599,9 @@ function App() {
             expand(false);
         }}
       >
+        {home ? <CottageView person={p} exit={()=>navigate("当前聊天")}
+          menu={sidebar.button} busy={pending.has(p)}
+          send={(text,name)=>send(text,undefined,name)} /> : <>
         <div className={paperClass(l.wall)} />
         <div className="pet" aria-hidden="true" />
         <header className="top">
@@ -600,7 +624,7 @@ function App() {
           </Button>
           <div className="lace" />
           <div className="ribbon" aria-hidden="true" />
-        </header>
+        </header></>}
         {music.joined && (
           <MiniPlayer music={music} expand={() => open("一起听歌")} />
         )}

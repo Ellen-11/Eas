@@ -1,0 +1,384 @@
+.stationery article.inCottage {
+  --deep: #613747;
+  --ink: #462a3b;
+  --bar: #ffefcf;
+  --linecolor: #dda878;
+  --accent: #c35046;
+  --header: #ffedc8;
+  --avatar: 40px;
+  --gap: 16px;
+  background:
+    radial-gradient(#eecba3 1px, transparent 1px) 0 0/14px 14px,
+    #fff5df;
+  container-type: size;
+}
+.cabin {
+  flex: none;
+  color: #592f3c;
+  background: #fff0cc;
+  border-bottom: 2px solid #8a4b42;
+  box-shadow: 0 3px #c57d4844;
+}
+.cabinBar {
+  padding: env(safe-area-inset-top) 10px 0;
+  height: calc(46px + env(safe-area-inset-top));
+  gap: 3px;
+  position: relative;
+  border-bottom: 2px solid #723d43;
+}
+.cabinBar strong {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  letter-spacing: 2px;
+  font-size: 16px;
+}
+.cabinBar button,
+.cabinDialog header button {
+  min-width: 33px;
+  min-height: 36px;
+  font-weight: 600;
+  font-size: 13px;
+  gap: 3px;
+}
+.cabinBar button:nth-last-child(2) {
+  margin-left: auto;
+}
+.cabin button:hover {
+  color: #ae353a;
+}
+.cabinArt,
+.slimeFace img {
+  image-rendering: pixelated;
+  display: block;
+  width: 100%;
+}
+.cabinStage {
+  position: relative;
+
+  background: repeating-linear-gradient(90deg, #7b4341 0 3px, #935044 3px 14px);
+}
+.cabin.folded .cabinInside {
+  display: none;
+}
+.cabin.folded .cabinBar button:last-child {
+  transform: rotate(180deg);
+}
+.cabinInfo {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #fff3da;
+  background: #653847;
+  padding: 6px 12px;
+  font-size: 12px;
+  line-height: 19px;
+}
+.cabinInfo time,
+.cabinInfo button {
+  color: #ffda90;
+}
+.cabinInfo time {
+  font: bold 13px monospace;
+}
+.cabinInfo button,
+.cabinInfo span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  max-width: 45%;
+}
+.cabinInfo button {
+  display: block;
+  margin-left: auto;
+  flex-shrink: 1;
+  text-align: right;
+}
+.cabinInfo button:hover {
+  color: white;
+}
+.cabinActions {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  padding: 5px 4px 6px;
+  gap: 1px;
+}
+.cabinActions button {
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  padding: 6px 0;
+  border: 1px solid transparent;
+}
+.cabinActions button:disabled {
+  opacity: 0.7;
+}
+.cabinActions button[aria-pressed="true"],
+.cabinActions button:hover {
+  background: #ffd69a;
+  border-color: #c57453;
+  box-shadow: 0 2px #a04240;
+  color: #753536;
+}
+.cabinActions svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 2;
+  color: #a14d42;
+}
+.cabinActions button:nth-child(3n + 2) svg {
+  color: #347a79;
+}
+.cabinActions button:nth-child(3n) svg {
+  color: #5c6597;
+}
+.inCottage .slimeFace {
+  width: 40px;
+  align-self: flex-start;
+}
+.inCottage .follow .slimeFace {
+  visibility: hidden;
+}
+.stationery .inCottage .log {
+  padding: 18px 14px 6px;
+  min-height: 0;
+}
+.stationery .inCottage .log .msg {
+  gap: 9px;
+}
+.stationery .inCottage .compose {
+  background: #ffedcc;
+  border-color: #deb584;
+}
+.inCottage .compose .lace {
+  display: none;
+}
+.cabinDialog {
+  background: #fff4da;
+  color: #643b40;
+  width: min(400px, 92vw);
+  max-height: calc(var(--vh, 100dvh) - 34px);
+  padding: 0 20px 20px;
+  border: 3px solid #764045;
+  box-shadow:
+    inset 0 0 0 3px #efbd80,
+    0 5px #492438;
+  font-size: 14px;
+}
+.cabinDialog::backdrop {
+  background: #32172f88;
+}
+.cabinDialog header {
+  position: sticky;
+  top: 0;
+  background: #fff4da;
+  border-bottom: 2px solid #ebca99;
+  font-size: 17px;
+  justify-content: space-between;
+  padding: 10px 0 5px;
+}
+.cabinDialog h4 {
+  margin: 16px 0 8px;
+  color: #a24237;
+}
+.cabinDialog p {
+  margin: 8px 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.cabinDialog time {
+  color: #844549;
+}
+.cabinDialog form {
+  display: grid;
+  gap: 9px;
+}
+.cabinDialog label {
+  display: grid;
+  grid-template-columns: 55px 1fr;
+  align-items: center;
+}
+.cabinDialog :is(input, textarea) {
+  background: #fffdf5;
+  border: 1px solid #d4a070;
+  padding: 9px;
+  width: 100%;
+}
+.cabinDialog :is(input, textarea):focus {
+  border-color: #874134;
+}
+.cabinDialog .cabinSave {
+  padding: 9px;
+  background: #a8433d;
+  color: white;
+  border: 2px solid #753738;
+  box-shadow: 0 2px #73343f;
+}
+.cabinDialog .cabinSave:hover {
+  color: #ffdc9a;
+}
+.cabinExtra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #ffe1ac;
+  margin: 8px 0;
+}
+.cabinExtra button {
+  padding: 12px;
+}
+.cabinExtra button:first-child {
+  align-items: start;
+  flex: 1;
+  flex-direction: column;
+  text-align: left;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.cabinExtra span {
+  font-size: 13px;
+}
+@container (height < 550px) {
+  .cabinInside .cabinStage,
+  .cabinInfo {
+    display: none;
+  }
+}
+@container (height < 390px) {
+  .cabinInside .cabinActions {
+    display: none;
+  }
+}
+@container (width < 360px) {
+  .cabinActions button {
+    font-size: 11px;
+  }
+  .cabinBar strong {
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+}
+.inCottage:has(.reactionTray) .cabinInside {
+  display: none;
+}
+
+.cabinViewport {
+  position: relative;
+  margin: auto;
+  width: min(100%, 63cqh);
+}
+.cabinArt {
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+.cabinCompanion {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 15%;
+  height: 21%;
+  min-width: 35px;
+  min-height: 32px;
+  border-radius: 50%;
+  touch-action: manipulation;
+}
+.cabinCompanion:hover,
+.cabinCompanion[aria-expanded="true"] {
+  outline: 2px dashed #fff3c7;
+  outline-offset: 1px;
+}
+.cabinTouch {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 2px;
+  background: #ffefc8;
+  border: 2px solid #703945;
+  box-shadow: 0 3px #a55242;
+}
+.cabinTouch button {
+  font-weight: bold;
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0 11px;
+  font-size: 14px;
+}
+.cabinTouch button:hover {
+  background: #ffcf83;
+}
+.cabinInfo .cabinStatus {
+  margin-left: 0;
+  color: white;
+  text-align: left;
+}
+.cabinStatus:before {
+  content: "";
+  display: inline-block;
+  background: #2d1e30;
+  width: 7px;
+  height: 6px;
+  border: 2px solid #f84256;
+  border-radius: 6px 6px 3px 3px;
+  margin-right: 5px;
+}
+
+.cabinInside {
+  position: relative;
+}
+.cabinVisitor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 22px 36px;
+  width: 44px;
+  height: 40px;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 1;
+}
+.cabinVisitor[hidden],
+.cabinCompanion[hidden] {
+  display: none;
+}
+.cabinActions [data-visiting] {
+  background: #ffd19a;
+  border-color: #c56a4c;
+  box-shadow: 0 2px #903e3a;
+  color: #753536;
+}
+.cabinActions [data-visiting] svg {
+  visibility: hidden;
+}
+
+.cabinArt[data-scene] {
+  cursor: default;
+}
+.cabinInfo:has(.cabinProgress) {
+  padding-block: 0;
+  gap: 4px;
+}
+.cabinInfo .cabinProgress {
+  flex: 1;
+  max-width: none;
+  color: #fff6d7;
+}
+.cabinInfo .cabinJoin,
+.cabinInfo .cabinReturn {
+  font-size: 13px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 10px;
+  border-left: 1px solid #ffdfac44;
+  text-align: center;
+}
+.cabinInfo .cabinJoin {
+  background: #ffe0a3;
+  color: #683541;
+  font-weight: bold;
+}
+.cabinInfo .cabinJoin:hover {
+  background: #fff3d5;
+  color: #763421;
+}
