@@ -1,3 +1,4 @@
+import { AppSelect } from "./AppSelect";
 import { useState, type ReactNode } from "react";
 import { Clock, Heart, MessageCircle, Moon } from "lucide-react";
 import { cancelCoupleActivity } from "./coupleActivity";
@@ -69,7 +70,7 @@ export function SystemSettings({ person }: { person: Person }) {
       <label className="idleInterval">
         <MessageCircle size={19} />
         空闲后主动发消息
-        <select
+        <AppSelect
           aria-label="空闲后主动发消息"
           disabled={saving}
           value={person.auto}
@@ -85,7 +86,7 @@ export function SystemSettings({ person }: { person: Person }) {
               {minutes ? minutes + " 分钟" : "关闭"}
             </option>
           ))}
-        </select>
+        </AppSelect>
       </label>
       {person.auto > 0 && (
         <small>仅在应用处于前台时生效。定期请求模型可能产生费用。</small>

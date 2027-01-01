@@ -1,3 +1,4 @@
+import { AppSelect } from "./AppSelect";
 import { useState } from "react";
 import {
   AudioLines,
@@ -109,7 +110,7 @@ export function CompanionSettings() {
       <label className="idleInterval">
         <Timer size={19} />
         互动频率
-        <select
+        <AppSelect
           aria-label="互动频率"
           disabled={saving}
           value={prefs.frequency}
@@ -122,12 +123,12 @@ export function CompanionSettings() {
           {Object.keys(intervals).map((v) => (
             <option key={v}>{v}</option>
           ))}
-        </select>
+        </AppSelect>
       </label>
       {prefs.frequency === "自定义" && (
         <label className="idleInterval">
           互动间隔
-          <select
+          <AppSelect
             aria-label="互动间隔"
             disabled={saving}
             value={prefs.seconds}
@@ -138,14 +139,14 @@ export function CompanionSettings() {
                 {n} 秒
               </option>
             ))}
-          </select>
+          </AppSelect>
         </label>
       )}
       <small>在前台播放时，每 {interval} 秒给角色一次互动机会。</small>
       <label className="idleInterval">
         <MessagesSquare size={19} />
         每首歌主动消息上限
-        <select
+        <AppSelect
           aria-label="每首歌主动消息上限"
           disabled={saving}
           value={prefs.limit}
@@ -156,7 +157,7 @@ export function CompanionSettings() {
               {n} 条
             </option>
           ))}
-        </select>
+        </AppSelect>
       </label>
       {toggle(
         "quiet",

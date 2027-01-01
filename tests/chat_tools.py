@@ -65,6 +65,9 @@ with sync_playwright() as w:
 
     p.emulate_media(reduced_motion='reduce')
     p.set_viewport_size({'width':320,'height':568})
+    # Chromium can suppress the next click after a synthetic flick plus a resize.
+    # Start this independent compact-layout scenario once the gesture has ended.
+    p.wait_for_timeout(650)
     show()
     assert sheet.evaluate('el=>!el.getAnimations().length')
     assert sheet.locator('.toolActions').evaluate('el=>el.scrollWidth<=el.clientWidth')

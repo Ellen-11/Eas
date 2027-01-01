@@ -1,21 +1,25 @@
-import { useState as state, type ReactNode } from "react";
+import { AppSelect } from "./AppSelect";
+import {
+  useLayoutEffect,
+  useRef,
+  useState as state,
+  type ReactNode,
+} from "react";
 import {
   BookHeart,
+  ChevronDown,
+  Layers,
+  SlidersHorizontal,
+  Tags,
   Heart,
   Feather,
   UserRound,
   ChevronRight,
   Check,
   Flower2,
-  NotebookPen,
+  Plus,
 } from "lucide-react";
-import {
-  db,
-  save,
-  writeWithModel,
-  composeFromRecords,
-  type Person,
-} from "./store";
+import { db, save, composeFromRecords, type Person } from "./store";
 import {
   profile,
   setProfile,
@@ -32,23 +36,19 @@ import {
   dateLabel,
   track,
   resolve,
-  kinds,
   layers,
-  compose,
   grow,
-  writeEntry,
   auditCore,
-  period,
   type Role,
   type Fact,
   type Thread,
-  type Entry,
   type Layer,
-  type Kind,
   type Lore,
   type Mind,
 } from "./mind";
 import "./mind.css";
+import { SnowJournal } from "./SnowJournal";
+import "./books.css";
 import { LoreUpload } from "./LoreUpload";
 const pages = [
   {
@@ -237,20 +237,280 @@ function Refine({
     </div>
   );
 }
+const loreTypes = { worldbook: "世界书", character: "人物", lore: "设定" };
+const loreModes = { app: "仅 App 私聊", molly: "仅自定义语气" };
+function LoreEditor({
+  item,
+  close,
+}: {
+  item?: Lore;
+  close: (saved?: Lore) => void;
+}) {
+  const [imported, setImported] = state(false);
+  const [draft, set] = state<Lore>(() =>
+    item
+      ? { ...item }
+      : { title: "", keys: "", text: "", enabled: true, auto: false },
+  );
+  function submit() {
+    const data = {
+      ...draft,
+      title: draft.title.trim(),
+      text: draft.text.trim(),
+      keys: draft.keys.trim(),
+      auto: false,
+      source: undefined,
+    };
+    if (item) Object.assign(item, data, { enabled: item.enabled });
+    else db.mind.lore.unshift(data);
+    close(data);
+    save();
+  }
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      className="loreEditor"
+      aria-labelledby="loreEditorTitle"
+      onCancel={() => close()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") e.stopPropagation();
+      }}
+    >
+      <div className="loreToolbar">
+        <button data-swipe-back onClick={() => close()}>
+          {imported && !item && !draft.title && !draft.text && !draft.keys
+            ? "关闭"
+            : "取消"}
+        </button>
+        <strong id="loreEditorTitle">{item ? "编辑条目" : "新增条目"}</strong>
+        <button
+          className="loreSubmit"
+          aria-label={item ? "保存条目" : "添加条目"}
+          disabled={!draft.title.trim() || !draft.text.trim()}
+          onClick={submit}
+        >
+          {item ? "保存" : "添加"}
+        </button>
+      </div>
+      <div className="lorePage">
+        <input
+          className="loreTitle"
+          aria-label="条目名称"
+          placeholder="条目名称"
+          value={draft.title}
+          onChange={(e) => set({ ...draft, title: e.target.value })}
+        />
+        <textarea
+          aria-label="设定内容"
+          placeholder="写下设定内容…"
+          value={draft.text}
+          onChange={(e) => set({ ...draft, text: e.target.value })}
+        />
+        <div className="loreOptions">
+          <label>
+            <Layers size={17} />
+            分类
+            <AppSelect
+              aria-label="分类"
+              value={draft.type || "worldbook"}
+              onChange={(e) =>
+                set({ ...draft, type: e.target.value as Lore["type"] })
+              }
+            >
+              {Object.entries(loreTypes).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </AppSelect>
+            <ChevronDown size={15} />
+          </label>
+          <label>
+            <SlidersHorizontal size={17} />
+            生效模式
+            <AppSelect
+              aria-label="生效模式"
+              value={draft.requires_mode || ""}
+              onChange={(e) =>
+                set({
+                  ...draft,
+                  requires_mode: (e.target.value ||
+                    undefined) as Lore["requires_mode"],
+                })
+              }
+            >
+              <option value="">普通条目</option>
+              {Object.entries(loreModes).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </AppSelect>
+            <ChevronDown size={15} />
+          </label>
+          {!draft.requires_mode && (
+            <label>
+              <Tags size={17} />
+              触发词
+              <input
+                aria-label="触发词"
+                placeholder="逗号分隔，留空常驻"
+                value={draft.keys}
+                onChange={(e) => set({ ...draft, keys: e.target.value })}
+              />
+            </label>
+          )}
+          <LoreUpload onImported={() => setImported(true)} />
+        </div>
+      </div>
+    </dialog>
+  );
+}
+function Worldbook() {
+  const b = db.mind;
+  const [filter, setFilter] = state<"all" | keyof typeof loreTypes>("all");
+  const [expanded, expand] = state<Lore[]>([]);
+  const [editing, edit] = state<Lore | "new" | undefined>();
+  const [removing, remove] = state<Lore>();
+  const rows = b.lore.filter(
+    (x) => filter === "all" || (x.type || "worldbook") === filter,
+  );
+  function close(saved?: Lore) {
+    edit(undefined);
+    if (saved && filter !== "all") setFilter(saved.type || "worldbook");
+  }
+  return (
+    <div className="worldbook">
+      <div className="mindActions">
+        <strong>共 {b.lore.length} 条设定</strong>
+        <button className="loreAdd" onClick={() => edit("new")}>
+          <Plus size={16} />
+          新增条目
+        </button>
+      </div>
+      <Toggle
+        label="从聊天自动提取设定"
+        value={b.autoLore}
+        on={(autoLore) => commit({ autoLore })}
+      />
+      {editing && (
+        <LoreEditor
+          item={editing === "new" ? undefined : editing}
+          close={close}
+        />
+      )}
+      {!!b.lore.length && (
+        <div role="group" className="bookFilters" aria-label="条目分类">
+          {(["all", "worldbook", "character", "lore"] as const).map((k) => (
+            <button
+              key={k}
+              aria-pressed={filter === k}
+              onClick={() => setFilter(k)}
+            >
+              {k === "all" ? "全部" : loreTypes[k]}
+            </button>
+          ))}
+        </div>
+      )}
+      {!rows.length && <div className="bookEmpty">暂无条目</div>}
+      <div>
+        {rows.map((x, i) => {
+          const show = expanded.includes(x);
+          return (
+            <div className="bookItem" key={i}>
+              <div className="bookRow">
+                <button
+                  aria-expanded={show}
+                  onClick={() => {
+                    remove(undefined);
+                    expand(
+                      show ? expanded.filter((v) => v !== x) : [...expanded, x],
+                    );
+                  }}
+                >
+                  <ChevronRight size={15} />
+                  <span>
+                    <strong>{x.title}</strong>
+                    <small>
+                      {loreTypes[x.type || "worldbook"]} ·{" "}
+                      {x.requires_mode
+                        ? loreModes[x.requires_mode]
+                        : x.keys || "常驻"}
+                    </small>
+                  </span>
+                </button>
+                <label className="switchRow">
+                  <input
+                    type="checkbox"
+                    aria-label={x.title}
+                    checked={x.enabled}
+                    onChange={(e) => {
+                      x.enabled = e.target.checked;
+                      save();
+                    }}
+                  />
+                </label>
+              </div>
+              {show && (
+                <div className="bookDetail">
+                  <p>{x.text}</p>
+                  <Source t={x.source} />
+                  <div className="mindActions">
+                    {removing === x ? (
+                      <>
+                        <button onClick={() => remove(undefined)}>取消</button>
+                        <button
+                          onClick={() => {
+                            remove(undefined);
+                            expand(expanded.filter((v) => v !== x));
+                            commit({ lore: b.lore.filter((v) => v !== x) });
+                          }}
+                        >
+                          确认移除
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <small>
+                          {x.auto
+                            ? "自动提取"
+                            : x.imported
+                              ? "文件导入"
+                              : "手动添加"}
+                        </small>
+                        <button
+                          onClick={() => {
+                            remove(undefined);
+                            edit(x);
+                          }}
+                        >
+                          编辑条目
+                        </button>
+                        <button onClick={() => remove(x)}>移除</button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function Persona({ tab }: { tab: number }) {
   const b = db.mind;
   const [role, change] = state<Role>("ai"),
     [draft, set] = state(() => structuredClone(profile(db, "ai"))),
     [msg, notice] = state("");
-  const [lore, edit] = state<Lore>({
-    title: "",
-    text: "",
-    keys: "",
-    enabled: true,
-    auto: false,
-  });
-  const [current, select] = state<Lore>();
-  const [creating, create] = state(false);
   function switchRole(r: Role) {
     change(r);
     set(structuredClone(profile(db, r)));
@@ -310,138 +570,7 @@ function Persona({ tab }: { tab: number }) {
         )}
       </>
     );
-  if (tab === 2)
-    return (
-      <>
-        <LoreUpload />
-        <Toggle
-          label="从聊天自动提取设定"
-          value={b.autoLore}
-          on={(autoLore) => commit({ autoLore })}
-        />
-        {b.lore.length > 0 &&
-        !current &&
-        !creating &&
-        !lore.title &&
-        !lore.keys &&
-        !lore.text ? (
-          <button className="soft" onClick={() => create(true)}>
-            ＋ 手动添加条目
-          </button>
-        ) : (
-          <div className="mindCard">
-            <Field
-              label="条目名称"
-              max={null}
-              value={lore.title}
-              on={(title) => edit({ ...lore, title })}
-            />
-            <Field
-              label="触发词"
-              max={null}
-              hint="留空常驻，多个词用逗号隔开"
-              value={lore.keys}
-              on={(keys) => edit({ ...lore, keys })}
-            />
-            <Field
-              label="设定内容"
-              max={null}
-              area
-              value={lore.text}
-              on={(text) => edit({ ...lore, text })}
-            />
-            <div className="mindActions">
-              <button
-                className="primary"
-                disabled={!lore.title.trim() || !lore.text.trim()}
-                onClick={() => {
-                  const data = {
-                    ...lore,
-                    title: lore.title.trim(),
-                    text: lore.text.trim(),
-                    auto: false,
-                    source: undefined,
-                  };
-                  if (current) Object.assign(current, data);
-                  else b.lore.unshift(data);
-                  edit({
-                    title: "",
-                    keys: "",
-                    text: "",
-                    auto: false,
-                    enabled: true,
-                  });
-                  select(undefined);
-                  create(false);
-                  save();
-                }}
-              >
-                {current ? "保存条目" : "添加条目"}
-              </button>
-              {(current || creating) && (
-                <button
-                  onClick={() => {
-                    create(false);
-                    select(undefined);
-                    edit({
-                      title: "",
-                      keys: "",
-                      text: "",
-                      auto: false,
-                      enabled: true,
-                    });
-                  }}
-                >
-                  取消
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-        {b.lore.map((x, i) => (
-          <div key={i} className="mindCard">
-            <Toggle
-              label={x.title}
-              value={x.enabled}
-              on={(enabled) => {
-                x.enabled = enabled;
-                save();
-              }}
-            />
-            <small>
-              {x.auto ? "自动" : x.imported ? "文件导入" : "手动"} ·{" "}
-              {x.keys || "常驻"}
-            </small>
-            {x.text.length > 260 ? (
-              <details>
-                <summary>查看完整设定 · {x.text.length} 字</summary>
-                {x.text}
-              </details>
-            ) : (
-              x.text
-            )}
-            <Source t={x.source} />
-            <div className="mindActions">
-              <button
-                onClick={(e) => {
-                  select(x);
-                  edit({ ...x });
-                  e.currentTarget.closest("section")?.scrollTo(0, 0);
-                }}
-              >
-                编辑条目
-              </button>
-              <button
-                disabled={current === x}
-                onClick={() => commit({ lore: b.lore.filter((z) => z !== x) })}
-              >
-                移除
-              </button>
-            </div>
-          </div>
-        ))}
-      </>
-    );
+  if (tab === 2) return <Worldbook />;
   const versions = b.versions.filter((v) => v.role === role);
   return (
     <>
@@ -628,7 +757,7 @@ function Facts({
         />
         <label>
           记忆层级
-          <select
+          <AppSelect
             value={x.layer}
             onChange={(e) => edit({ ...x, layer: e.target.value as Layer })}
           >
@@ -637,7 +766,7 @@ function Facts({
                 {layers[k]}
               </option>
             ))}
-          </select>
+          </AppSelect>
         </label>
         {(["importance", "emotion"] as const).map((k, i) => (
           <label key={k}>
@@ -1010,18 +1139,6 @@ function Journal({
   open: (s: string) => void;
 }) {
   const b = db.mind;
-  const [kind, change] = state<Kind>("日记"),
-    [when, date] = state(ymd()),
-    [activeEntry, pick] = state<Entry>(),
-    [value, edit] = state(""),
-    [msg, notice] = state(""),
-    [busy, loading] = state(false);
-  const now = when === ymd() ? Date.now() : Date.parse(when + "T12:00:00");
-  function preview(entry: Entry) {
-    pick(entry);
-    edit(entry.text);
-    notice("");
-  }
   if (tab === 1)
     return (
       <>
@@ -1095,145 +1212,7 @@ function Journal({
         </div>
       </>
     );
-  const entries = b.entries.filter((e) => e.kind === kind);
-  if (activeEntry)
-    return (
-      <>
-        <div className="mindActions">
-          <strong>
-            {activeEntry.period} · {activeEntry.kind}
-          </strong>
-          <button
-            data-swipe-back
-            disabled={busy}
-            onClick={() => {
-              pick(undefined);
-              notice("");
-            }}
-          >
-            返回目录
-          </button>
-        </div>
-        <textarea
-          rows={10}
-          aria-label="手账正文"
-          value={value}
-          onChange={(e) => edit(e.target.value)}
-          disabled={busy}
-        />
-        <small>
-          {activeEntry.method} ·{" "}
-          {activeEntry.kind === "梦境"
-            ? "想象内容，不写入事实记忆"
-            : "可编辑后保存"}
-        </small>
-        <button
-          className="primary"
-          disabled={busy || !value.trim()}
-          onClick={() => {
-            writeEntry(b, {
-              ...activeEntry,
-              text: value,
-              method:
-                value === activeEntry.text ? activeEntry.method : "手动编辑",
-            });
-            save();
-            pick(undefined);
-            notice("已保存");
-          }}
-        >
-          保存这篇
-        </button>
-        {db.endpoint && !b.gateway && activeEntry.refs.length > 0 && (
-          <>
-            <button
-              className="soft"
-              disabled={busy}
-              onClick={async () => {
-                loading(true);
-                notice("");
-                try {
-                  preview(await writeWithModel(activeEntry));
-                } catch {
-                  notice("生成失败，原有内容已保留。请检查接口设置。");
-                } finally {
-                  loading(false);
-                }
-              }}
-            >
-              {busy ? "正在写…" : "让他重新写一篇"}
-            </button>
-            <p>
-              点按后仅发送他的设定和下方来源原文给当前模型，不发送手账正文。可能产生费用。
-            </p>
-          </>
-        )}
-        {msg && <small role="status">{msg}</small>}
-        {activeEntry.refs.map((t) => (
-          <Source key={t} t={t} />
-        ))}
-      </>
-    );
-  return (
-    <>
-      <Toggle
-        label="自动整理已结束的日、周、月、年"
-        value={b.autoJournal}
-        on={(autoJournal) => commit({ autoJournal })}
-      />
-      <div className="journalKinds">
-        {kinds.map((k) => (
-          <button
-            key={k}
-            aria-pressed={k === kind}
-            onClick={() => {
-              change(k);
-              notice("");
-            }}
-          >
-            {k}
-          </button>
-        ))}
-      </div>
-      <div className="mindCard">
-        <label>
-          选择日期
-          <input
-            type="date"
-            max={ymd()}
-            value={when}
-            onChange={(e) => date(e.target.value)}
-          />
-        </label>
-        <button
-          className="soft"
-          disabled={!when || when > ymd()}
-          onClick={() => {
-            const existing = entries.find(
-              (x) => x.period === period(kind, now),
-            );
-            const e = existing || compose(db, kind, now);
-            if (e) preview(e);
-            else notice("这段时间还没有可整理的聊天。");
-          }}
-        >
-          <NotebookPen size={16} />
-          打开或整理{kind}
-        </button>
-        <p>
-          本机根据原文整理。秘密日记和梦境不会自动发给模型，同一时期保留一篇。
-        </p>
-      </div>
-      {msg && <small role="status">{msg}</small>}
-      {entries.map((e) => (
-        <button key={e.period} className="entryLink" onClick={() => preview(e)}>
-          <strong>{e.period}</strong>
-          <span>{e.text.slice(0, 42)}</span>
-          <ChevronRight size={15} />
-        </button>
-      ))}
-    </>
-  );
+  return <SnowJournal p={p} source={(t) => <Source key={t} t={t} />} />;
 }
 export function MindPanel({
   initialTab = "",

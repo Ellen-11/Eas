@@ -117,14 +117,16 @@ with sync_playwright() as w:
     field=p.get_by_label('发消息',exact=True)
     field.fill('第一行')
     field.press('Enter')
-    expect(field).to_have_value('第一行\n')
+    expect(field).to_have_value('')
+    expect(p.locator('.log .mine .bubble').last).to_have_text('第一行')
+    field.fill('第二行')
     field.press('Shift+Enter')
     field.press_sequentially('abc')
-    expect(field).to_have_value('第一行\n\nabc')
+    expect(field).to_have_value('第二行\nabc')
     assert not requests
     tap('发送')
     expect(p.get_by_text('已取消操作',exact=True)).to_be_visible(timeout=14000)
-    assert len(requests)==2 and '第一行\n\nabc' in requests[0]['messages'][-1]['content']
+    assert len(requests)==2 and '第一行\n第二行\nabc' in requests[0]['messages'][-1]['content']
     assert not any(t['function']['name'].endswith('_list_tables') for t in requests[0]['tools'])
     assert 'tools/call' not in calls and len(dialogs)==1 and 'search_docs' in dialogs[0]
     field.fill('测试自动执行')

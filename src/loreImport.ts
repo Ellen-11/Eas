@@ -47,6 +47,12 @@ function entry(row: unknown, fallback: string): Lore | undefined {
       row.disabled !== true,
     auto: false,
     imported: true,
+    ...(row.type === "character" || row.type === "lore"
+      ? { type: row.type }
+      : {}),
+    ...(row.requires_mode === "app" || row.requires_mode === "molly"
+      ? { requires_mode: row.requires_mode }
+      : {}),
   };
 }
 
@@ -96,7 +102,13 @@ export async function readLoreFile(file: File) {
 // Never replace an existing entry, including its local enabled/disabled choice.
 export function newLore(existing: Lore[], incoming: Lore[]) {
   const id = (x: Lore) =>
-    JSON.stringify([x.title.trim(), x.keys.trim(), x.text.trim()]);
+    JSON.stringify([
+      x.title.trim(),
+      x.keys.trim(),
+      x.text.trim(),
+      x.type || "worldbook",
+      x.requires_mode || "",
+    ]);
   const seen = new Set(existing.map(id));
   return incoming.filter((item) => {
     const key = id(item);

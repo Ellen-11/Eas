@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   BookHeart,
   BookOpen,
-  Heart,
   Headphones,
   Menu,
   Ellipsis,
@@ -26,12 +25,8 @@ import {
 import { Face } from "./avatar";
 import { cardFor } from "./cards";
 import { db } from "./store";
-import { day, ymd } from "./mind";
+import { ymd } from "./mind";
 import "./sidebar.css";
-
-export const sharedLinks = [["情侣空间", Heart]] as const;
-
-const homeGroups = [["我们的空间", sharedLinks]] as const;
 
 const settingGroups = [
   [
@@ -227,8 +222,6 @@ export function Sidebar({
   }, [drawer]);
 
   const signature = cardFor(-1).signature?.trim();
-  const partner = db.people[0];
-  const days = 1 + (Date.parse(ymd()) - Date.parse(partner.anniversary)) / day;
   const label = drawer ? "关闭侧边栏" : "收起侧边栏";
   function back() {
     if (settings) setSettings(false);
@@ -319,23 +312,9 @@ export function Sidebar({
               </button>
             </div>
           )}
-          {(settings ? settingGroups : homeGroups).map(([heading, links]) => (
-            <div
-              className={
-                "sideGroup " +
-                (heading === "我们的空间" ? "sideShared" : "sideRoles")
-              }
-              key={heading}
-              aria-label={settings ? undefined : heading}
-              role={settings ? undefined : "group"}
-            >
-              {settings ? (
-                <h4>{heading}</h4>
-              ) : (
-                <div className="sharedDate">
-                  {days > 0 && <small>在一起第 {days} 天</small>}
-                </div>
-              )}
+          {settings && settingGroups.map(([heading, links]) => (
+            <div className="sideGroup sideRoles" key={heading}>
+              <h4>{heading}</h4>
               {links.map(([name, Icon]) => (
                 <button
                   className="sideRow"
@@ -348,7 +327,7 @@ export function Sidebar({
                     <Icon size={19} />
                   </span>
                   {name}
-                  {settings && <ChevronRight className="sideNext" size={16} />}
+                  <ChevronRight className="sideNext" size={16} />
                 </button>
               ))}
             </div>

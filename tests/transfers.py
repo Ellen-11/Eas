@@ -77,6 +77,10 @@ with sync_playwright() as w:
     shot("ESE-Transfer-Form")
     confirm.tap()
     expect(draft).to_have_value("还没写完")
+    expect(cards.last).to_have_attribute("data-status", "pending")
+    assert not requests
+    draft.fill("")
+    tap("发送")
     expect(cards).to_have_count(1)
     expect(cards.first).to_have_attribute("data-status", "received")
     assert "transferDecisions" in requests[0]
@@ -121,6 +125,7 @@ with sync_playwright() as w:
     open_form()
     tap("520")
     confirm.tap()
+    tap("发送")
     expect(cards).to_have_count(5)
     expect(cards.last).to_have_attribute("data-status", "returned")
     say("给我转12.30")
@@ -134,6 +139,7 @@ with sync_playwright() as w:
         open_form()
         tap(preset)
         confirm.tap()
+        tap("发送")
         expect(p.get_by_text(text, exact=True)).to_be_visible()
         expect(cards.last).to_have_attribute("data-status", "pending")
     say("这两笔你自己决定")

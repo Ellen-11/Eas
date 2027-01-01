@@ -1,3 +1,4 @@
+import { AppSelect } from "./AppSelect";
 import { LocalLayers, PreviewToggle, ReceiptInfo } from "./CacheDetails";
 import { useEffect, useState } from "react";
 import { db } from "./store";
@@ -98,7 +99,7 @@ export function CachePanel({
       ) : (
         <>
           <div className="cacheFilter">
-            <select
+            <AppSelect
               aria-label="按站点和模型筛选"
               value={target}
               onChange={(e) => {
@@ -108,7 +109,7 @@ export function CachePanel({
             >
               <option value="">全部模型</option>
               {options}
-            </select>
+            </AppSelect>
             {page === 0 && (
               <div>
                 {["今日", "近 7 天"].map((label, i) => (
@@ -202,7 +203,7 @@ export function CachePanel({
                 <summary>缓存策略与计价</summary>
                 <label>
                   独立模式 · 请求策略
-                  <select
+                  <AppSelect
                     value={pool.cacheMode ?? "usage"}
                     onChange={(e) =>
                       update({ cacheMode: e.target.value as Pool["cacheMode"] })
@@ -210,14 +211,14 @@ export function CachePanel({
                   >
                     <option value="usage">按量 · 优先复用前缀</option>
                     <option value="per_request">按次 · 不发送缓存断点</option>
-                  </select>
+                  </AppSelect>
                 </label>
                 <small>只调整请求结构，服务商计费方式保持不变。</small>
                 {pool.cacheMode !== "per_request" && (
                   <>
                     <label>
                       Claude 原生接口 · 缓存时长
-                      <select
+                      <AppSelect
                         value={ttl}
                         onChange={(e) =>
                           update({
@@ -228,12 +229,12 @@ export function CachePanel({
                         <option value="off">不加缓存断点</option>
                         <option value="5m">5 分钟</option>
                         <option value="1h">1 小时</option>
-                      </select>
+                      </AppSelect>
                     </label>
                     {ttl === "1h" && (
                       <label>
                         Claude · 历史断点时长
-                        <select
+                        <AppSelect
                           value={pool.cacheTail ?? "5m"}
                           onChange={(e) =>
                             update({
@@ -243,7 +244,7 @@ export function CachePanel({
                         >
                           <option value="5m">5 分钟</option>
                           <option value="1h">1 小时</option>
-                        </select>
+                        </AppSelect>
                       </label>
                     )}
                     <small>
@@ -257,12 +258,12 @@ export function CachePanel({
                   <>
                     <label>
                       计价模型 · 元 / 百万 Token
-                      <select
+                      <AppSelect
                         value={key}
                         onChange={(e) => priceFor(e.target.value)}
                       >
                         {options}
-                      </select>
+                      </AppSelect>
                     </label>
                     <div className="cachePrices">
                       {(Object.keys(priceLabels) as (keyof Price)[]).map(

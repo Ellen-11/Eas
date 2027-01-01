@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
-import { Upload } from "lucide-react";
+import { ChevronRight, Upload } from "lucide-react";
 import { db, save } from "./store";
 import { newLore, readLoreFile } from "./loreImport";
 import type { Lore } from "./mind";
 
-export function LoreUpload() {
+export function LoreUpload({ onImported }: { onImported: () => void }) {
   const picker = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -40,6 +40,7 @@ export function LoreUpload() {
           setStatus("条目已读入，但本机保存失败。请检查存储空间或页面提示。");
           return;
         }
+        onImported();
       }
       setStatus(
         [
@@ -70,18 +71,15 @@ export function LoreUpload() {
           void upload(files);
         }}
       />
-      <div className="mindActions">
-        <strong>共 {db.mind.lore.length} 条设定</strong>
-        <button
-          type="button"
-          className="soft"
-          disabled={busy}
-          onClick={() => picker.current?.click()}
-        >
-          <Upload size={16} />
-          上传文件
-        </button>
-      </div>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => picker.current?.click()}
+      >
+        <Upload size={17} />
+        上传文件
+        <ChevronRight size={15} />
+      </button>
       {status && <p role="status">{status}</p>}
       {!!errors.length && <p role="alert">{errors.join("\n")}</p>}
     </div>

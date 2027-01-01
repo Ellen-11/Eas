@@ -108,6 +108,7 @@
   };
   window.eseBack = () => {
     for (const selector of [
+      "dialog.choiceMenu[open]",
       "dialog[open] [data-swipe-back]",
       "button.zoom",
       ".profileWindow [aria-label='返回资料']",

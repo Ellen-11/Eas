@@ -1,3 +1,4 @@
+import { AppSelect } from "./AppSelect";
 import { useState, useSyncExternalStore } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { requestLog, sources, type Entry } from "./requestLog";
@@ -87,7 +88,7 @@ export function RequestLogPanel() {
         <button aria-pressed={failed} onClick={() => filter(true)}>
           失败
         </button>
-        <select
+        <AppSelect
           aria-label="请求来源"
           value={source}
           onChange={(e) => pick(e.target.value)}
@@ -96,7 +97,7 @@ export function RequestLogPanel() {
           {sources.map((s) => (
             <option key={s}>{s}</option>
           ))}
-        </select>
+        </AppSelect>
         <button
           disabled={!entries.length}
           onClick={() => {

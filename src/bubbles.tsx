@@ -1,3 +1,4 @@
+import { AppSelect } from "./AppSelect";
 import { createElement, useState, type ReactNode } from "react";
 import { db } from "./store";
 import { base, type Look } from "./looks";
@@ -258,7 +259,7 @@ export function BubbleGallery({
     return (
       <label>
         {title}
-        <select
+        <AppSelect
           value={l[keys[key]]}
           onChange={(e) => patch({ [keys[key]]: e.target.value })}
         >
@@ -267,7 +268,7 @@ export function BubbleGallery({
               {name}
             </option>
           ))}
-        </select>
+        </AppSelect>
       </label>
     );
   }

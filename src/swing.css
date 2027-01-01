@@ -526,7 +526,7 @@
 .swing .sideMenu .sideFoot button[aria-current]::after {
   left: 0;
 }
-.swing .sideGroup :is(h4, .sharedDate) {
+.swing .sideGroup h4 {
   color: var(--muted);
   font-size: 13px;
   letter-spacing: 0.09em;
@@ -534,24 +534,6 @@
 }
 .swing .sideGroup h4::before {
   display: none;
-}
-.swing .sideGroup .sharedDate small {
-  font-family: sans-serif;
-  font-size: 12px;
-}
-.swing .sideMenu .sideShared .sideIcon {
-  width: 28px;
-  height: 26px;
-  outline: none;
-}
-.swing .sideShared .sideIcon svg {
-  width: 21px;
-  height: 21px;
-  fill: none;
-}
-.swing .sideMenu .sideShared button {
-  font-size: 13px;
-  min-height: 60px;
 }
 .swing .sideMenu .sideRoles button {
   font-size: 15px;

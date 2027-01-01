@@ -1,3 +1,4 @@
+import { AppSelect } from "./AppSelect";
 import { CompanionSettings } from "./CompanionSettings";
 import { useCompanion } from "./useCompanion";
 import { Anniversary } from "./Anniversary";
@@ -85,6 +86,7 @@ import {
   subscribe,
   init,
   answer,
+  replySource,
   separateMemory,
   gatewayQueue,
   imageQueue,
@@ -169,7 +171,8 @@ function UploadPic({
     </label>
   );
 }
-const pending = new Map<Person, AbortController>(),
+type ReplyJob = AbortController & { turns?: number[][] };
+const pending = new Map<Person, ReplyJob>(),
   errors = new Map<Person, { message: string; auto: boolean }>();
 let call: Person | undefined;
 let callSession = 0;
@@ -202,6 +205,7 @@ function App() {
     [notice, notify] = state("");
   const scroll = useRef<HTMLDivElement>(null),
     input = useRef<HTMLTextAreaElement>(null),
+    softBreak = useRef(false),
     timer = useRef(0);
   const p = db.people[id];
   const l = db.look;
@@ -209,7 +213,7 @@ function App() {
   const music = useListening(toast);
   const companion = useCompanion(
     music,
-    () => !!call || pending.has(p) || errors.has(p) || !!draft[id]?.trim(),
+    () => !!call || !!p.openTurn?.length || pending.has(p) || errors.has(p) || !!draft[id]?.trim(),
     text => add(p, { t: Date.now(), text, care: { label: "一起听歌" } }),
   );
   const [composition, setComposition] = state<{
@@ -316,7 +320,7 @@ function App() {
       if (
         q.name && db.endpoint && q.auto &&
         Date.now() - q.last >= q.auto * 60000 &&
-        !pending.has(q) &&
+        !q.openTurn?.length && !pending.has(q) &&
         !errors.has(q)
       )
         reply(q, true);
@@ -331,7 +335,6 @@ function App() {
     p,
     p.messages.length,
     music.joined,
-    emojis,
     pending.has(p),
     errors.get(p),
     l.bonLeft,
@@ -342,18 +345,40 @@ function App() {
     if (!log) return;
     let previousHeight = log.clientHeight;
     const resize = new ResizeObserver(() => {
-      // Follow the bottom through keyboard and draft resizes unless reading history.
+      // Follow the bottom through keyboard, draft and tray resizes unless reading history.
       const wasAtBottom = log.scrollHeight - previousHeight - log.scrollTop <= 2;
       previousHeight = log.clientHeight;
-      if (emojis || wasAtBottom) log.scrollTop = log.scrollHeight;
+      if (wasAtBottom) log.scrollTop = log.scrollHeight;
     });
     resize.observe(log);
     return () => resize.disconnect();
-  }, [emojis]);
-  function add(q: Person, m: Message) {
+  }, []);
+  function dismissTray(event: React.MouseEvent<HTMLElement>) {
+    const target = event.target;
+    // The empty part of a message row belongs to the chat background too.
+    if (!(target instanceof Element) || !target.matches(
+      ".log, .log > div:not(.score), .msg, .messageTime, .time, .time span"
+    )) return;
+    const tray = event.currentTarget.nextElementSibling?.querySelector<HTMLElement>(".reactionTray");
+    if (!tray || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      toggle(false);
+      return;
+    }
+    if (tray.inert) return;
+    tray.inert = true;
+    const collapse = tray.animate([
+      { height: tray.offsetHeight + "px", opacity: 1 },
+      { height: "0px", marginBottom: "0px", opacity: 0 },
+    ], { duration: 200, easing: "ease-out", fill: "forwards" });
+    collapse.onfinish = () => {
+      if (tray.isConnected) toggle(false);
+    };
+  }
+  function add(q: Person, m: Message, queue = false) {
     m.t = Math.max(m.t, (q.messages.at(-1)?.t || 0) + 1, q.last + 1);
     while (db.mind.hidden.includes(m.t)) m.t++;
     q.messages.push(m);
+    if (queue) (q.openTurn ??= []).push(m.t);
     companion.remember(m);
     if (m.me) {
       observe(db, m);
@@ -367,11 +392,15 @@ function App() {
 
     save();
   }
-  async function reply(q: Person, auto = false) {
+  async function reply(q: Person, auto = false, turns?: number[][]) {
     pending.get(q)?.abort();
-    const job = new AbortController();
+    const job: ReplyJob = new AbortController();
     const voice = call === q;
     if (voice) voiceRequest = job;
+    // Freeze the boundary at the arrow tap, before the typing delay or any network work.
+    if (!auto && !voice && q.openTurn?.length)
+      job.turns = turns ?? [q.openTurn.slice()];
+    const turn = job.turns?.[0];
     const session = callSession;
     const cancelled = () => {
       if (job.signal.aborted) return true;
@@ -394,7 +423,7 @@ function App() {
     try {
       await wait(voice ? 200 : Math.max(750, db.delay));
       if (cancelled()) return;
-      const source = q.messages.at(-1);
+      const source = replySource(q, turn);
       const reason = auto ? care(db) : undefined;
       const composeStart = Date.now();
       const { lines, memory, reasoning, transfer, decisions, reaction, spaceAction } = await answer(
@@ -404,9 +433,15 @@ function App() {
         auto ? music.nowPlaying() : companion.context,
         voice,
         prepareMcp,
+        turn,
       );
       const composeMs = Date.now() - composeStart;
       if (cancelled()) return;
+      if (turn) {
+        const delivered = new Set(turn);
+        q.openTurn = q.openTurn?.filter(t => !delivered.has(t));
+        if (!q.openTurn?.length) delete q.openTurn;
+      }
       const score = reasoning ? { text: reasoning, ms: composeMs } : undefined;
       // Carry a manual fold across the handoff from waiting to the first reply.
       setComposition((current) => current && score ? { ...current, result: score } : undefined);
@@ -465,7 +500,9 @@ function App() {
       if (voiceRequest === job) voiceRequest = undefined;
       if (pending.get(q) === job) {
         pending.delete(q);
-        refresh();
+        if (job.turns && job.turns.length > 1 && !cancelled() && !errors.has(q))
+          void reply(q, false, job.turns.slice(1));
+        else refresh();
       }
     }
   }
@@ -475,12 +512,45 @@ function App() {
     !panel && !sidebar.drawer && !extras && profile === null && !zoom,
   );
   function send(
-    s = draft[id] || "",
+    s: string,
     attachment?: Pick<Message, "img" | "transfer" | "reactionId" | "voiceClip">,
   ) {
     const text = s.trim();
     if (!text) return;
-    if (!swing && !attachment && !call && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!attachment && !call) {
+      write((d) => ({ ...d, [id]: "" }));
+      toggle(false);
+    }
+    // Only a pending burst or an explicit retry may carry an unsent photo.
+    if ((!pending.has(p) && !p.openTurn?.length) || /^(请)?(忘掉|忘记|别再记着)/.test(text))
+      imageQueue.clear();
+    if (errors.has(p) && !p.openTurn?.length) gatewayQueue.clear();
+    if (!call && !pending.get(p)?.turns) {
+      pending.get(p)?.abort();
+      pending.delete(p);
+      errors.delete(p);
+      setComposition(undefined);
+    }
+    add(p, { text, ...attachment, me: true, t: Date.now() }, !call);
+    if (call) requestReply();
+  }
+  function requestReply() {
+    if (db.endpoint) reply(p);
+    else toast("未连接聊天模型，未生成回复");
+  }
+  function finishTurn() {
+    const text = input.current?.value ?? "";
+    if (text.trim()) send(text);
+    input.current?.focus({ preventScroll: true });
+    if (!p.openTurn?.length) return;
+    const turns = pending.get(p)?.turns;
+    if (turns) {
+      const last = turns.at(-1)!.at(-1)!;
+      const next = p.openTurn.filter(t => t > last);
+      if (next.length) turns.push(next);
+      return;
+    }
+    if (!swing && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const plane = sendIcon.current?.querySelector("svg");
       plane?.getAnimations().forEach(a=>a.cancel());
       plane?.animate([
@@ -492,17 +562,7 @@ function App() {
         {transform:"translate(0,0)",opacity:1}
       ],{duration:375,easing:"ease-out"});
     }
-    if (!attachment && !call) {
-      write((d) => ({ ...d, [id]: "" }));
-      toggle(false);
-    }
-    // Only a pending burst or an explicit retry may carry an unsent photo.
-    if (!pending.has(p) || attachment?.img || /^(请)?(忘掉|忘记|别再记着)/.test(text))
-      imageQueue.clear();
-    if (errors.has(p)) gatewayQueue.clear();
-    add(p, { text, ...attachment, me: true, t: Date.now() });
-    if (db.endpoint) reply(p);
-    else toast("未连接聊天模型，未生成回复");
+    requestReply();
   }
   async function sendPhoto(field: HTMLInputElement) {
     const file = field.files?.[0];
@@ -707,6 +767,7 @@ function App() {
         <section
           className="log"
           ref={scroll}
+          onClick={emojis ? dismissTray : undefined}
           style={{ fontFamily: db.font, fontSize: db.size }}
         >
 
@@ -766,7 +827,7 @@ function App() {
                 {...recording.handlers}
                 aria-label="发消息"
                 enterKeyHint="enter"
-                aria-description="长按录音，松开发送语音，上滑取消"
+                aria-description="换行发送一条消息，点右箭头让 AI 回复。长按录音，松开发送语音，上滑取消"
                 style={{ fontFamily: db.font }}
                 rows={1}
                 placeholder="发消息…"
@@ -777,7 +838,26 @@ function App() {
                   if (log) log.scrollTop = log.scrollHeight;
                 }}
                 value={draft[id] || ""}
-                onChange={(e) => write({ ...draft, [id]: e.target.value })}
+                onKeyDown={(event) => {
+                  softBreak.current = event.key === "Enter" && event.shiftKey;
+                  if (event.key !== "Enter" || softBreak.current ||
+                      event.nativeEvent.isComposing || event.keyCode === 229) return;
+                  event.preventDefault();
+                  if (!event.repeat) send(event.currentTarget.value);
+                }}
+                onChange={(event) => {
+                  // Android keyboards can insert a break without an Enter keydown.
+                  const native = event.nativeEvent as InputEvent;
+                  const lineBreak = native.inputType === "insertLineBreak" ||
+                    native.inputType === "insertParagraph" ||
+                    (native.inputType === "insertText" && native.data === "\n");
+                  if (lineBreak && !native.isComposing && !softBreak.current) {
+                    send(draft[id] || "");
+                  } else {
+                    write({ ...draft, [id]: event.currentTarget.value });
+                  }
+                  softBreak.current = false;
+                }}
               />
               <Button
                 title="转账"
@@ -819,15 +899,12 @@ function App() {
             <button
               ref={sendIcon}
               aria-label="发送"
-              title="发送"
+              title="发送并让 AI 回复"
               className="primary send"
               onMouseDown={(event) => {
                 if (document.activeElement === input.current) event.preventDefault();
               }}
-              onClick={() => {
-                send();
-                input.current?.focus({ preventScroll: true });
-              }}
+              onClick={finishTurn}
             >
               {swing ? <ArrowRight size={22} /> : <Send size={20} />}
             </button>
@@ -1081,6 +1158,7 @@ function App() {
                       if (!p.messages.includes(chosen) || !settle(chosen, status, !!chosen.me)) return;
                       if (chosen.me) {
                         gatewayQueue.delete(chosen.t);
+                        if (p.openTurn) p.openTurn = p.openTurn.filter(t => t !== chosen.t);
                         if (chosen === p.messages.at(-1) && !errors.get(p)?.auto) errors.delete(p);
                       }
                       save();
@@ -1251,7 +1329,7 @@ function Profile({
         <>
           <label>
             性别
-            <select
+            <AppSelect
               value={info.gender}
               onChange={(e) => change({ ...info, gender: e.target.value })}
             >
@@ -1259,7 +1337,7 @@ function Profile({
               <option>女</option>
               <option>男</option>
               <option>其他</option>
-            </select>
+            </AppSelect>
           </label>
           <label>
             所在地

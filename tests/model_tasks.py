@@ -79,9 +79,9 @@ with sync_playwright() as w:
  expect(p.get_by_label("整理结果")).to_have_value("收到-summary");a("采用结果")
  a("日记本")
  for kind,model in [('日记','diary'),('秘密日记','secret'),('梦境','dream')]:
-  a(kind);a("打开或整理"+kind);a("让他重新写一篇")
+  a("写一篇");a(kind);a("打开或整理"+kind);a("让他重新写一篇")
   expect(p.get_by_label("手账正文")).to_have_value("收到-"+model)
-  a("保存这篇")
+  a("保存这篇");a("返回目录")
  a("关闭")
  p.locator('.log .msg:not(.mine) .avatarButton').first.dblclick()
  expect(p.locator(".profileRow",has_text="QQ 空间")).to_have_count(0)

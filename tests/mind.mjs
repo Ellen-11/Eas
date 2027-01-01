@@ -193,3 +193,18 @@ console.log(
     "Linked replies, source deletion, fact checks and journal idempotence passed",
   );
 }
+{
+  const { d, b } = book();
+  b.lore = ["app", "molly"].map(mode => ({
+    title: mode, text: "限定", enabled: true, keys: "不使用旧触发词", requires_mode: mode,
+  }));
+  const titles = (...args) => M.contextFor(d, "", ...args).lore.map(x=>x.title);
+  assert.deepEqual(titles(), ["app"]);
+  assert.deepEqual(titles(true), []);
+  assert.deepEqual(titles(false, now, false), []);
+  b.molly = true;
+  assert.deepEqual(titles(), ["app","molly"]);
+  b.lore[1].enabled = false;
+  assert.deepEqual(titles(), ["app"]);
+  console.log("Private chat, custom tone and disabled worldbook rules passed");
+}

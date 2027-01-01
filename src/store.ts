@@ -73,6 +73,8 @@ export type Person = {
   face: string;
   bio: string;
   messages: Message[];
+  // Explicitly queued chat messages, never inferred from old conversation history.
+  openTurn?: number[];
   calls: VoiceRecord[];
   notes: Memo[];
   unread: number;
@@ -466,7 +468,7 @@ export async function composeFromRecords(
     signal,
   );
 }
-export async function writeWithModel(entry: Entry) {
+export async function writeWithModel(entry: Entry, signal?: AbortSignal) {
   if (db.mind.gateway || !db.endpoint) throw Error("需要普通模型接口");
   const rows = usableRecords(db, entry.refs).map((m) => [
     m.me ? "对方" : "我",
@@ -493,13 +495,19 @@ export async function writeWithModel(entry: Entry) {
       },
       { role: "user", content: entry.period + "\n" + JSON.stringify(rows) },
     ],
-    new AbortController().signal,
+    signal,
   );
   return { ...entry, text, method: "模型创作" };
 }
-// Unsent bursts are scoped to this page and endpoint. Never infer them from stored history.
+// Gateway and image sharing permissions stay scoped to this page and endpoint.
 export const gatewayQueue = new Set<number>();
 export const imageQueue = new Set<number>();
+// A call can take place between entering a chat message and tapping the arrow.
+export function replySource(p: Person, turn?: number[]) {
+  const last = turn?.at(-1);
+  return last === undefined ? p.messages.at(-1) : p.messages.find(m => m.t === last);
+}
+
 export async function answer(
   p: Person,
   auto: boolean,
@@ -507,6 +515,7 @@ export async function answer(
   track: string | (() => { title: string; details?: object }),
   inCall = false,
   prepareMcp?: (signal: AbortSignal) => Promise<McpTurn | undefined>,
+  turn?: number[],
 ): Promise<{
   lines: string[];
   memory: unknown;
@@ -516,15 +525,19 @@ export async function answer(
   reaction?: Reaction;
   spaceAction?: { snapshot: Snapshot; tool: CoupleTool };
 }> {
-  const source = p.messages.at(-1);
+  const queued = turn ? usableRecords(db, turn).filter(m => m.me) : [];
+  const source = replySource(p, turn);
   const b = db.mind;
   if (!auto && !b.gateway && source?.notice)
     return { lines: [source.notice], memory: null };
   if (!auto && (!source?.me || (!b.gateway && !visible(db, source))))
     throw Error("原消息已不可用，请重新发送");
-  const s = !auto || (source && visible(db, source)) ? source?.text || "" : "";
+  const s = queued.length
+    ? queued.map(m => m.text).join("\n")
+    : source && (!auto || visible(db, source)) ? source.text : "";
   // Voice data never enters memories, automatic messages or future requests.
-  const audio = !auto && source?.voiceClip ? await wavInput(source.voiceClip) : undefined;
+  const clip = queued.length ? [...queued].reverse().find(m => m.voiceClip)?.voiceClip : source?.voiceClip;
+  const audio = !auto && clip ? await wavInput(clip) : undefined;
   signal.throwIfAborted();
   let allowTransfer = false;
   let offered: Message[] = [];
@@ -539,34 +552,33 @@ export async function answer(
   if (b.gateway) {
     // Never replay local memories, demo messages, synthetic turns or private journals as gateway evidence.
     if (auto) return { lines: [care(db).text], memory: null };
-    const batch = p.messages.filter((m) => m.me && gatewayQueue.has(m.t));
+    const batch = (inCall && source ? [source] : queued).filter(m => gatewayQueue.has(m.t));
     if (!batch.length) throw Error("本轮消息已清空，请重新发送");
     const text = batch.map((m) => m.text).join("\n");
-    gatewayQueue.clear();
-    try {
-      raw = await gatewayComplete(
-        [{ role: "user", content: db.shareLocalTime ? text + localTimeSuffix() : text }],
-        signal,
-        (t) => (reasoning = t),
-        audio,
-      );
-    } catch (err) {
-      if (!signal.aborted) for (const m of batch) gatewayQueue.add(m.t);
-      throw err;
-    }
+    raw = await gatewayComplete(
+      [{ role: "user", content: db.shareLocalTime ? text + localTimeSuffix() : text }],
+      signal,
+      (t) => (reasoning = t),
+      audio,
+    );
+    signal.throwIfAborted();
+    for (const m of batch) gatewayQueue.delete(m.t);
   } else {
     const mcp = !auto && !inCall && db.mcpServices.some(s => s.enabled === true)
       ? await prepareMcp?.(signal) : undefined;
     signal.throwIfAborted();
-    const { picked, recent, data, lore } = contextFor(db, s, auto);
+    const { picked, recent, data, lore } = contextFor(db, s, auto, Date.now(), !auto && !inCall);
     const photo =
-      !audio && !auto && hasBinding(db.pool, "vision")
-        ? [...recent].reverse().find((m) => m.me && imageQueue.has(m.t))?.img
+      !audio && !auto && !inCall && hasBinding(db.pool, "vision")
+        ? [...queued].reverse().find((m) => imageQueue.has(m.t))?.img
         : undefined;
-    const history = recent.slice(-db.pool.history);
+    // Treat all submitted lines as one current turn. The history limit and
+    // context trimming may drop old turns but never part of this one.
+    const current = new Set(p.openTurn);
+    const history = recent.filter(m => !current.has(m.t)).slice(-db.pool.history);
     allowTransfer = !audio && !auto && !inCall && !photo && !source?.img && !source?.reactionId;
     if (allowTransfer)
-      offered = history.filter(m => m.me && m.transfer?.status === "pending" && !m.transfer.request);
+      offered = [...history, ...queued].filter(m => m.me && m.transfer?.status === "pending" && !m.transfer.request);
     if (db.coupleAI && !inCall && !photo && !audio)
       snapshot = coupleSnapshot(db.couplePosts);
     const separate = hasBinding(db.pool, "memory");
@@ -600,7 +612,7 @@ export async function answer(
       纪念日: p.anniversary,
       阶段观察,
     };
-    const books = 世界书.filter((_, i) => !lore[i].keys.trim());
+    const books = 世界书.filter((_, i) => !lore[i].keys.trim() || !!lore[i].requires_mode);
     const memories = 记忆.filter((_, i) => stableMemory(i));
     const summary =
       "\n" +
@@ -653,7 +665,7 @@ export async function answer(
       "\n" +
       JSON.stringify({
         ...live,
-        触发世界书: 世界书.filter((_, i) => !!lore[i].keys.trim()),
+        触发世界书: 世界书.filter((_, i) => !!lore[i].keys.trim() && !lore[i].requires_mode),
         近期与碎片记忆: 记忆.filter((_, i) => !stableMemory(i)),
         一起听的歌: music.title,
         陪听资料: music.details,
@@ -666,6 +678,7 @@ export async function answer(
         content: m.text,
       })),
     ];
+    if (queued.length) messages.push({ role: "user", content: s });
     if (auto)
       messages.push({
         role: "user",
@@ -685,7 +698,7 @@ export async function answer(
       (t) => (reasoning = t),
     );
     signal.throwIfAborted();
-    if (!auto) imageQueue.clear();
+    for (const m of queued) imageQueue.delete(m.t);
     const usedFact = auto ? care(db).factId : undefined;
     for (const n of picked.slice(0, 3))
       if (auto ? usedFact === n.t : relevance(n.text, s) >= 6) {

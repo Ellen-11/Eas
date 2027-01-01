@@ -45,19 +45,18 @@ with sync_playwright() as w:
     p.touchscreen.tap(380,400)
     expect(side).to_have_count(0)
     show()
-    expect(side.locator('.sideShared button')).to_have_text(['情侣空间'])
+    expect(side.get_by_role('button',name='情侣空间',exact=True)).to_have_count(0)
     tap('关闭侧边栏')
-    for item in ['情侣空间','角色人设','人格与记忆','长期记忆','世界书','日记本','我的人设','美化中心','API 与模型设置']:
+    for item in ['角色人设','人格与记忆','长期记忆','世界书','日记本','我的人设','美化中心','API 与模型设置']:
         show()
-        if item != '情侣空间':
-            tap('设置',side)
+        tap('设置',side)
         tap(item,side)
         expect(side).to_have_count(0)
         expect(p.locator('.shade')).to_have_count(0)
         expect(button('返回侧边栏')).to_be_visible()
         expect(p.locator('.sideHost .modal > header h3')).to_have_text(item)
         if item == '世界书':
-            expect(button('上传文件')).to_be_visible()
+            expect(button('新增条目')).to_be_visible()
             tap('返回侧边栏')
             expect(side).to_be_visible()
             tap('世界书',side)
@@ -108,7 +107,7 @@ with sync_playwright() as w:
     expect(p.locator('.sideDock')).to_be_visible()
     tap('设置',side)
     tap('世界书',side)
-    expect(button('上传文件')).to_be_visible()
+    expect(button('新增条目')).to_be_visible()
     tap('日记本',side)
     expect(button('日记本',side)).to_have_attribute('aria-current','page')
     expect(p.locator('.sideHost .modal > header h3')).to_have_text('日记本')

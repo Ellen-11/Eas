@@ -121,19 +121,13 @@
   scrollbar-color: var(--linecolor) transparent;
   padding: 10px 16px 16px;
 }
-.sideGroup :is(h4, .sharedDate) {
+.sideGroup h4 {
   font-size: 15px;
   display: flex;
   align-items: center;
   gap: 8px;
   margin: clamp(16px, 2.8vh, 28px) 4px 12px;
   letter-spacing: 0.04em;
-}
-.sideGroup .sharedDate small {
-  font-weight: 400;
-  margin-left: auto;
-  letter-spacing: 0;
-  font-size: 11px;
 }
 .sideGroup h4::before {
   content: "";
@@ -146,43 +140,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-}
-.sideShared {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-.sideShared .sharedDate:empty {
-  display: none;
-}
-.sideShared .sharedDate {
-  min-height: 1lh;
-  grid-column: 1/-1;
-}
-.sideShared .sideRow {
-  flex-direction: column;
-  gap: 7px;
-  min-height: 69px;
-  font-size: 12px;
-}
-.sideShared .sideIcon {
-  width: 44px;
-  height: 44px;
-  border-radius: 16px;
-  background: linear-gradient(145deg, #98d8ff, #509ceb);
-  border: 1px solid #ffffff99;
-  color: white;
-  box-shadow:
-    inset 0 2px 3px #ffffff56,
-    0 4px 9px #3681d01f;
-}
-.sideShared .sideIcon svg {
-  width: 23px;
-  height: 23px;
-  fill: #ffffff38;
-}
-.sideShared .sideRow:is([aria-current], :hover) .sideIcon {
-  outline: 2px solid var(--linecolor);
-  outline-offset: 2px;
 }
 .sideRoles {
   display: grid;
@@ -256,7 +213,7 @@
   text-shadow: inherit;
 }
 @container side-list (max-height: 545px) {
-  .sideGroup :is(h4, .sharedDate) {
+  .sideGroup h4 {
     margin-block: 14px 8px;
   }
   .sideRoles .sideRow {
@@ -534,10 +491,6 @@
   gap: 12px;
   padding-inline: 8px;
 }
-.swing .sideMenu .dayIndex .sideGroup :is(h4, .sharedDate) {
-  margin-block: 14px 7px;
-}
-.sideMenu .dayIndex .sideRow,
 .sideMenu .settingsList .sideRow {
   min-height: 44px;
 }

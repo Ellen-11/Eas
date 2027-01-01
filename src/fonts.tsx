@@ -1,3 +1,4 @@
+import { AppSelect } from "./AppSelect";
 import { useState, useRef } from "react";
 import { Upload, Trash2 } from "lucide-react";
 import { get, set, del, keys } from "idb-keyval";
@@ -117,7 +118,7 @@ export function FontPicker() {
         />
       </div>
       <div className="row">
-        <select
+        <AppSelect
           id="chatFont"
           value={db.font}
           disabled={loading}
@@ -143,7 +144,7 @@ export function FontPicker() {
               ))}
             </optgroup>
           )}
-        </select>
+        </AppSelect>
         {selected && (
           <button
             aria-label="移除字体"

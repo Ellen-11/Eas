@@ -1,3 +1,4 @@
+import { AppSelect } from "./AppSelect";
 import { SecretField } from "./SecretField";
 import { ModelAssignment } from "./ModelAssignment";
 import { CachePanel } from "./CachePanel";
@@ -192,7 +193,7 @@ function SiteEditor({
         </label>
         <label>
           接口协议
-          <select
+          <AppSelect
             value={s.protocol}
             disabled={busy}
             onChange={(e) => {
@@ -205,7 +206,7 @@ function SiteEditor({
                 {n}
               </option>
             ))}
-          </select>
+          </AppSelect>
         </label>
         <label>
           API 地址
@@ -359,7 +360,7 @@ function SiteEditor({
           </div>
         )}
         <div className="modLine">
-          <select
+          <AppSelect
             aria-label="测试模型"
             value={testModel}
             onChange={(e) => pick(e.target.value)}
@@ -367,7 +368,7 @@ function SiteEditor({
             {s.models.map((m) => (
               <option key={m}>{m}</option>
             ))}
-          </select>
+          </AppSelect>
           <button
             className="soft"
             disabled={busy || !s.url}
@@ -431,7 +432,7 @@ function LaneList({
       </small>
       {pending.length > 0 && (
         <div className="modLine">
-          <select
+          <AppSelect
             aria-label="待加入模型"
             value={target || "0"}
             onChange={(e) => pick(e.target.value)}
@@ -441,7 +442,7 @@ function LaneList({
                 {site.name} · {model}
               </option>
             ))}
-          </select>
+          </AppSelect>
           <button
             className="soft"
             onClick={() => {

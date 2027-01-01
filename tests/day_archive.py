@@ -25,6 +25,9 @@ with sync_playwright() as w:
         if folder:=os.getenv('SHOTS'):
             p.wait_for_timeout(250)
             p.screenshot(path=Path(folder)/(name+'.png'))
+    if not log.locator('.msg').count():
+        draft.fill('海边')
+        draft.press('Enter')
     draft.fill('保留草稿')
     count=log.locator('.msg').count()
     tap('打开侧边栏')
@@ -34,10 +37,9 @@ with sync_playwright() as w:
     expect(side.locator('.settingsList')).to_have_count(0)
     expect(side.locator('.sideAccount .face')).to_have_count(1)
     expect(side.locator('.sideShortcuts')).to_have_count(0)
-    expect(side.locator('.sideShared button')).to_have_text(['情侣空间'])
+    expect(side.get_by_role('button',name='情侣空间',exact=True)).to_have_count(0)
     expect(side.get_by_role('button',name='一起听歌',exact=True)).to_have_count(0)
-    for name in ['我的资料','情侣空间']:
-        expect(side.get_by_role('button',name=name,exact=True)).to_be_in_viewport()
+    expect(side.get_by_role('button',name='我的资料',exact=True)).to_be_in_viewport()
     shot('days')
     expect(side.get_by_role('button',name='角色中心',exact=True)).to_have_count(0)
     tap('设置')
@@ -45,9 +47,6 @@ with sync_playwright() as w:
     tap('返回侧边栏')
     tap('返回侧边栏首页')
     expect(side.locator('.sideAccount')).to_be_visible()
-    tap('情侣空间')
-    tap('返回侧边栏')
-    expect(side.locator('.sideShared')).to_be_visible()
     keys=days.locator('time').evaluate_all('nodes=>nodes.map(n=>n.dateTime)')
     assert keys==sorted(set(keys),reverse=True) and keys
     if os.getenv('ESE_HTML'):
@@ -112,6 +111,6 @@ with sync_playwright() as w:
     tap('美化中心')
     tap('关闭')
     expect(side.locator('.sideAccount')).to_be_in_viewport()
-    expect(side.locator('.sideShared')).to_be_in_viewport()
+    expect(side.locator('.sideShared')).to_have_count(0)
     assert not errors,errors
     print('Daily archive, search, settings, drafts, phone and desktop passed')

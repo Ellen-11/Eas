@@ -86,6 +86,9 @@ with sync_playwright() as w:
     expect(hint).to_contain_text('松开发送')
     p.wait_for_timeout(700)
     touch('touchEnd')
+    expect(clip).to_have_count(2)
+    assert not requests
+    tap('发送')
     expect(p.locator('article .log')).to_contain_text('收到')
     data=requests[0]['messages'][-1]['content'][-1]['input_audio']
     assert data['format']=='wav' and base64.b64decode(data['data'])[:4]==b'RIFF'

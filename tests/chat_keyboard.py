@@ -85,9 +85,13 @@ def check_chat(browser, motion):
     assert abs(full["last"] - opened["last"] - 428) <= 2, (full, opened)
     field.fill("第一行")
     field.press("Enter")
+    assert field.input_value() == ""
+    assert log.locator(".mine .bubble").last.inner_text() == "第一行"
+    field.fill("第二条")
+    field.press("Shift+Enter")
     field.press("a")
     multi = measure(416)
-    assert field.input_value() == "第一行\na"
+    assert field.input_value() == "第二条\na"
     assert multi["input"] < opened["input"] and abs(multi["gap"]) <= 1, multi
     field.evaluate("e => e.addEventListener('blur', () => window.lostFocus = true, {once:true})")
     send.tap()

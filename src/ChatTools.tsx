@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, type PointerEvent } from "react";
-import { Globe, Plug, Boxes, ScanLine } from "lucide-react";
-import { sharedLinks } from "./Sidebar";
+import { Globe, Plug, Boxes, ScanLine, Heart } from "lucide-react";
 import "./chatTools.css";
 
 export function ChatTools({
@@ -97,12 +96,10 @@ export function ChatTools({
               </button>
             ))}
           </div>
-          {sharedLinks.map(([title, Icon]) => (
-            <button key={title} onClick={() => navigate(title)}>
-              <Icon />
-              {title}
-            </button>
-          ))}
+          <button onClick={() => navigate("情侣空间")}>
+            <Heart />
+            情侣空间
+          </button>
         </div>
       </div>
     </dialog>

@@ -1,3 +1,4 @@
+import { AppSelect } from "./AppSelect";
 import { McpToolList } from "./McpToolList";
 import {
   mcpTurn,
@@ -539,7 +540,7 @@ function AuthFields({
     <>
       <label>
         鉴权方式
-        <select
+        <AppSelect
           value={auth.type}
           onChange={(e) => set(emptyAuth(e.target.value as McpAuth["type"]))}
         >
@@ -547,7 +548,7 @@ function AuthFields({
           <option value="bearer">Bearer Token</option>
           <option value="apiKey">API Key</option>
           <option value="headers">自定义请求头</option>
-        </select>
+        </AppSelect>
       </label>
       {auth.type === "bearer" && (
         <SecretField

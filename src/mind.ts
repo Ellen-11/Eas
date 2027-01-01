@@ -30,6 +30,8 @@ export type Profile = {
   sections: { title: string; text: string }[];
 };
 export type Lore = {
+  type?: "worldbook" | "character" | "lore";
+  requires_mode?: "app" | "molly";
   title: string;
   text: string;
   keys: string;
@@ -70,6 +72,8 @@ export type Entry = {
   t: number;
   refs: number[];
   method: string;
+  marks?: [number, number][];
+  feedback?: "写得真" | "写得假";
 };
 export type Digest = {
   start: number;
@@ -283,6 +287,7 @@ export function forgetSource(d: Book, m: Message) {
   p.notes = p.notes.filter((x) => x.source !== m.t);
   d.mind.entries = d.mind.entries.filter((x) => !x.refs.includes(m.t));
   p.messages = p.messages.filter((x) => x.t !== m.t);
+  if (p.openTurn) p.openTurn = p.openTurn.filter(t => t !== m.t);
   for (const item of p.messages) {
     if (item.care?.source === m.t) {
       conceal(d, item.t);
@@ -881,7 +886,7 @@ export function maintain(d: Book, now = Date.now(), force = false) {
       }
       for (const [k, rows] of completed) {
         const old = b.entries.find((e) => e.kind === kind && e.period === k);
-        if (old && (old.method !== "本机整理" || old.t >= rows.at(-1)!.t))
+        if (old && (old.method !== "本机整理" || old.marks?.length || old.feedback || old.t >= rows.at(-1)!.t))
           continue;
         const e = compose(d, kind, rows.at(-1)!.t, rows, blocked);
         if (e) {
@@ -1020,6 +1025,7 @@ export function contextFor(
   query: string,
   auto = false,
   now = Date.now(),
+  privateChat = !auto,
 ) {
   const b = d.mind,
     p = d.people[0],
@@ -1048,7 +1054,7 @@ export function contextFor(
     (x) =>
       x.enabled &&
       (!x.source || !blocked.has(x.source)) &&
-      (!x.keys.trim() ||
+      (x.requires_mode === "app" ? privateChat : x.requires_mode === "molly" ? b.molly : !x.keys.trim() ||
         x.keys
           .split(x.imported ? /[,，、]+/ : /[,，、\s]+/)
           .some((key) => {

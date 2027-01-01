@@ -1,3 +1,4 @@
+import { AppSelect } from "./AppSelect";
 import { Backgrounds } from "./Backgrounds";
 import { Avatar } from "./avatar";
 import { Bubble, BubbleGallery } from "./bubbles";
@@ -382,7 +383,7 @@ export function Studio() {
           <>
             <label>
               应用位置
-              <select
+              <AppSelect
                 value={slot}
                 onChange={(e) => choose(e.target.value as Slot)}
               >
@@ -391,7 +392,7 @@ export function Studio() {
                     {t}
                   </option>
                 ))}
-              </select>
+              </AppSelect>
             </label>
             <div className="row">
               {upload("上传并应用", "image/*", async (f) => {
