@@ -1,4 +1,4 @@
-package app.ese.chat.standalone;
+package app.ese.chat.cottage;
 
 import android.net.Uri;
 import android.util.Base64;

@@ -1,4 +1,4 @@
-package app.ese.chat.standalone;
+package app.ese.chat.cottage;
 
 import android.app.*;
 import android.content.*;

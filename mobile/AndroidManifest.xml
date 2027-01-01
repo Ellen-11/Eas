@@ -1,13 +1,12 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.ese.chat.standalone"
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.ese.chat.cottage"
     android:versionCode="13" android:versionName="1.2.8">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
   <uses-feature android:name="android.hardware.microphone" android:required="false"/>
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
-  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
   <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
-  <application android:label="ESE 独立版" android:icon="@drawable/icon" android:allowBackup="false"
+  <application android:label="ESE 小屋" android:icon="@drawable/icon" android:allowBackup="false"
       android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
     <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop"
         android:configChanges="orientation|screenSize|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize">
@@ -16,6 +15,6 @@
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
     </activity>
-    <provider android:name=".Files" android:authorities="app.ese.chat.standalone.photo" android:exported="false" android:grantUriPermissions="true"/>
+    <provider android:name=".Files" android:authorities="app.ese.chat.cottage.photo" android:exported="false" android:grantUriPermissions="true"/>
   </application>
 </manifest>

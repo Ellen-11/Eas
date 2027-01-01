@@ -1,4 +1,4 @@
-package app.ese.chat.standalone;
+package app.ese.chat.cottage;
 
 import android.app.AlertDialog;
 import android.content.*;
@@ -177,6 +177,10 @@ final class Updates {
         if (pages != null) for (File old : pages) {
             if (!old.equals(page(running)) && !old.getName().equals("page-" + pending + ".html"))
                 old.delete();
+        }
+        if ("app.ese.chat.cottage".equals(installed.packageName)) {
+            app.status("小屋测试版请手动更新", null, false);
+            return;
         }
         app.status("正在检查更新", null, false);
         JSONObject raw = new JSONObject(read(fetch("update.json")));

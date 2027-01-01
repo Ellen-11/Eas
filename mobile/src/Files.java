@@ -1,4 +1,4 @@
-package app.ese.chat.standalone;
+package app.ese.chat.cottage;
 
 import android.content.*;
 import android.database.*;
@@ -8,8 +8,8 @@ import android.provider.OpenableColumns;
 import java.io.*;
 
 public final class Files extends ContentProvider {
-    static final Uri APK = Uri.parse("content://app.ese.chat.standalone.photo/ESE.apk");
-    static final Uri PHOTO = Uri.parse("content://app.ese.chat.standalone.photo/capture.jpg");
+    static final Uri APK = Uri.parse("content://app.ese.chat.cottage.photo/ESE.apk");
+    static final Uri PHOTO = Uri.parse("content://app.ese.chat.cottage.photo/capture.jpg");
 
     static File file(Context c, Uri uri) {
         if (!APK.equals(uri) && !PHOTO.equals(uri)) throw new SecurityException();
