@@ -1,3 +1,4 @@
+import { useChatSubmit } from "./useChatSubmit";
 import { cancelCoupleActivity, commitCoupleAction } from "./coupleActivity";
 import { CoupleFeed } from "./CoupleFeed";
 import { ReactionTray } from "./ReactionTray";
@@ -236,6 +237,7 @@ function App() {
       if (
         q.auto &&
         Date.now() - q.last >= q.auto * 60000 &&
+        !q.messages.at(-1)?.me &&
         !pending.has(q) &&
         !errors.has(q)
       )
@@ -398,6 +400,7 @@ function App() {
     s = draft[id] || "",
     attachment?: Pick<Message, "img" | "transfer" | "reactionId">,
     activity?: string,
+    request = true,
   ) {
     const text = s.trim();
     if (!text) return;
@@ -423,7 +426,23 @@ function App() {
     if (errors.has(p)) gatewayQueue.clear();
     const scene = home && !attachment && !call ? activity || detectActivity(text) : undefined;
     add(p, { text, ...attachment, me: true, t: Date.now(), ...(scene && { home: scene }) });
-    reply(p);
+    if (request) requestReply();
+    else {
+      // A new unsent turn must not enter a previous request during its debounce.
+      pending.get(p)?.abort();
+      pending.delete(p);
+      errors.delete(p);
+    }
+  }
+  const chatInput = useChatSubmit(
+    input,
+    value => write(d => ({ ...d, [id]: value })),
+    text => send(text, undefined, undefined, false),
+  );
+  function requestReply() {
+    const last = p.messages.at(-1);
+    if (!last?.me) return;
+    void reply(p);
   }
   async function sendPhoto(field: HTMLInputElement) {
     const file = field.files?.[0];
@@ -722,6 +741,9 @@ function App() {
             <div className="writeField">
               <textarea
                 ref={input}
+                enterKeyHint="enter"
+                aria-label="发消息"
+                aria-description="回车发送消息，点击箭头请求 AI 回复"
                 style={{ fontFamily: db.font }}
                 rows={1}
                 placeholder="发消息…"
@@ -730,17 +752,7 @@ function App() {
                   toggle(false);
                 }}
                 value={draft[id] || ""}
-                onChange={(e) => write({ ...draft, [id]: e.target.value })}
-                onKeyDown={(e) => {
-                  if (
-                    e.key === "Enter" &&
-                    !e.shiftKey &&
-                    !e.nativeEvent.isComposing
-                  ) {
-                    e.preventDefault();
-                    send();
-                  }
-                }}
+                {...chatInput}
               />
               <Button
                 title="转账"
@@ -789,10 +801,12 @@ function App() {
             <button
               ref={sendIcon}
               aria-label="发送"
-              title="发送"
+              title="请求 AI 回复"
+              aria-description="请求 AI 回复已发送的消息，有草稿时先发送草稿"
               className="primary send"
               onClick={() => {
-                send();
+                if (draft[id]?.trim()) send();
+                else if (!pending.has(p)) requestReply();
                 input.current?.focus();
               }}
             >
