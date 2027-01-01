@@ -1,6 +1,6 @@
 # ESE 小屋 1.2.8 并装测试版
 
-[下载 APK](https://github.com/Ellen-11/Eas/releases/download/cottage-v1.2.8/ESE-Cottage-1.2.8.apk) · [下载 ZIP](https://github.com/Ellen-11/Eas/releases/download/cottage-v1.2.8/ESE-Cottage-1.2.8.zip)
+[下载 APK](https://raw.githubusercontent.com/Ellen-11/Eas/refs/heads/cottage-download/ESE-Cottage-1.2.8.apk) · [下载 ZIP](https://raw.githubusercontent.com/Ellen-11/Eas/refs/heads/cottage-download/ESE-Cottage-1.2.8.zip)
 
 适用于 Android 8.0 及以上。包名为 app.ese.chat.cottage，和独立版分开保存数据。请保留已安装的独立版。此测试版只支持手动安装。
 
