@@ -73,8 +73,19 @@ jobs:
           if [[ ! -w /dev/kvm ]]; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
           image='system-images;android-35;google_apis;x86_64'
           sdkmanager "emulator" "platform-tools" "$image" > "$RUNNER_TEMP/sdk.log" || { tail -c 800 "$RUNNER_TEMP/sdk.log"; exit 1; }
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd --name ese --package "$image" --device pixel_6
-          emulator -avd ese -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -no-metrics > "$RUNNER_TEMP/boot.log" 2>&1 &
+          if [[ ! -f "$ANDROID_AVD_HOME/ese.ini" ]]; then
+            ini=$(find "$HOME" "$RUNNER_TEMP" -name ese.ini -print -quit)
+            test -n "$ini"
+            export ANDROID_AVD_HOME="$(dirname "$ini")"
+          fi
+          emulator -list-avds | grep -Fx ese
+          adb start-server
+          emulator -avd ese -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -no-metrics > "$RUNNER_TEMP/boot.log" 2>&1 &
+          emulator_pid=$!
           trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
           # This key and signed candidate never leave this ephemeral runner.
           export TEMP_PASS="$(openssl rand -hex 24)"
@@ -83,7 +94,12 @@ jobs:
           apksigner sign --ks "$RUNNER_TEMP/emulator.p12" --ks-pass env:TEMP_PASS --out "$apk" dist/unsigned/unsigned.apk
           apksigner verify --verbose "$apk"
           zipalign -c 4 "$apk"
-          timeout 240 bash -c 'adb wait-for-device; until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done' || { tail -40 "$RUNNER_TEMP/boot.log"; exit 1; }
+          for attempt in {1..70}; do
+            kill -0 "$emulator_pid" || { tail -50 "$RUNNER_TEMP/boot.log"; exit 1; }
+            if timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            sleep 3
+          done
+          timeout 5 adb shell getprop sys.boot_completed | grep -q 1 || { tail -50 "$RUNNER_TEMP/boot.log"; exit 1; }
           adb shell input keyevent 82
           adb install "$apk"
           pkg=app.ese.chat.standalone
