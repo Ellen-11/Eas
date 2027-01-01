@@ -1,11 +1,11 @@
 from playwright.sync_api import sync_playwright, expect
 from zipfile import ZipFile
 import json
-with ZipFile("dist/unsigned/unsigned.apk") as z:
+with ZipFile("dist/cottage/ESE.apk") as z:
     assert z.testzip() is None
     html=z.read("assets/ESE.html")
     meta=json.loads(z.read("assets/release.json"))
-    assert meta["name"]=="1.2.8" and meta["revision"]==13
+    assert meta["name"]=="1.2.8.1" and meta["revision"]==14
     assert all(k in z.namelist() for k in ('classes.dex','assets/music.html','assets/music-notices.txt'))
 with sync_playwright() as w:
     browser=w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
