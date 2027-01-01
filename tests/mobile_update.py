@@ -41,17 +41,8 @@ with sync_playwright() as pw:
     p.context.set_offline(True)
     errors = []
     p.on("pageerror",lambda e: errors.append(str(e)))
-    previous = os.getenv("ESE_PREVIOUS_APK")
-    if previous:
-        serve(zipfile.ZipFile(previous).read("assets/ESE.html"))
-        p.goto(url)
-        p.get_by_placeholder("发消息…").fill("我喜欢夏天")
-        p.get_by_role("button",name="发送",exact=True).first.click()
-        expect(p.get_by_text("嗯嗯，记下来啦",exact=True).last).to_be_visible()
-        p.wait_for_timeout(300)
-    serve(html)
-    p.goto(url)
-    p.evaluate("""current => {
+    def connect(current):
+        p.evaluate("""current => {
         const channel=new MessageChannel();
         window.actions=[];
         channel.port1.onmessage=({data})=>{
@@ -67,11 +58,32 @@ with sync_playwright() as pw:
             }));
         };
         window.postMessage('ese',location.origin,[channel.port2]);
-    }""",payload)
+    }""",current)
+    previous = os.getenv("ESE_PREVIOUS_APK")
+    if previous:
+        with zipfile.ZipFile(previous) as archive:
+            serve(archive.read("assets/ESE.html"))
+            old = json.loads(archive.read("assets/release.json"))
+        p.goto(url)
+        connect(old)
+        p.get_by_placeholder("发消息…").fill("我喜欢夏天")
+        p.get_by_role("button",name="发送",exact=True).first.click()
+        # Standalone 1.2.7 does not invent a reply when no model is configured.
+        expect(p.get_by_text("我喜欢夏天",exact=True).last).to_be_visible()
+        p.wait_for_timeout(500)
+        p.reload()
+        connect(old)
+        expect(p.get_by_text("我喜欢夏天",exact=True).last).to_be_visible()
+    serve(html)
+    p.goto(url)
+    connect(payload)
     p.wait_for_timeout(200)
     if previous:
         expect(p.get_by_text("我喜欢夏天",exact=True).last).to_be_visible()
-        expect(p.get_by_text("嗯嗯，记下来啦",exact=True).last).to_be_visible()
+        p.get_by_placeholder("发消息…").fill("也喜欢冬天")
+        p.get_by_role("button",name="发送",exact=True).first.click()
+        expect(p.get_by_text("也喜欢冬天",exact=True).last).to_be_visible()
+        expect(p.get_by_text("我喜欢夏天",exact=True).last).to_be_visible()
     def tap(name):
         p.get_by_role("button",name=name,exact=True).first.click()
     tap("打开侧边栏")

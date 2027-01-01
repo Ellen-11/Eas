@@ -108,6 +108,7 @@
   };
   window.eseBack = () => {
     for (const selector of [
+      ".cabinDialog[open] [aria-label='关闭']",
       "dialog[open] [data-swipe-back]",
       "button.zoom",
       ".profileWindow [aria-label='返回资料']",
@@ -127,6 +128,9 @@
       ".sideDrawer [aria-label='关闭侧边栏']",
       "[aria-label='更多功能'][aria-expanded=true]",
       ".reactionTray ~ * [aria-label='表情']",
+      ".cabinTouch [aria-label='取消互动']",
+      ".cabinReturn",
+      ".cabinBar [aria-label='返回聊天']",
     ]) {
       const button = Array.from(document.querySelectorAll(selector)).find(
         item => item.getClientRects().length && !item.disabled

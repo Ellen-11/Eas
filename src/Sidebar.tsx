@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   BookHeart,
   BookOpen,
+  House,
   Heart,
   Menu,
   Ellipsis,
@@ -28,7 +29,7 @@ import { db } from "./store";
 import { day, ymd } from "./mind";
 import "./sidebar.css";
 
-export const sharedLinks = [["情侣空间", Heart]] as const;
+export const sharedLinks = [["情侣空间", Heart],["我们的小屋", House]] as const;
 
 const homeGroups = [["我们的空间", sharedLinks]] as const;
 

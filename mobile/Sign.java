@@ -10,8 +10,8 @@ class Sign {
         var cert = store.getCertificate(alias);
         byte[] fingerprint = MessageDigest.getInstance("SHA-256").digest(cert.getEncoded());
         if (!args[0].equals("test") && !HexFormat.of().formatHex(fingerprint).equals(
-                "4706f96447ed19da698de49107352029637d7e2ccb7f7ccc6454c072e6702bb7"))
-            throw new SecurityException("Signing certificate differs from GitHub v1.1.1");
+                "4b94027b42a31d7c56eee79b783c10b241fff6055f4c8f0a4f1daaf5f112ded8"))
+            throw new SecurityException("Signing certificate differs from ESE Standalone 1.2.7");
         Signature s = Signature.getInstance("SHA256withRSA");
         var keyPass = System.getenv().getOrDefault("ESE_KEY_PASS", System.getenv("ESE_PASS"));
         s.initSign((PrivateKey)store.getKey(alias, keyPass.toCharArray()));

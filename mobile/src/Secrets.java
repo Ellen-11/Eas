@@ -1,4 +1,4 @@
-package app.ese.chat;
+package app.ese.chat.standalone;
 
 import android.content.*;
 import android.security.keystore.*;

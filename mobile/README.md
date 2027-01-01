@@ -1,43 +1,40 @@
-# ESE 安卓更新
+# ESE 独立版安卓发布
 
-适用于 GitHub 的 ESE v1.1.1（`app.ese.chat`，版本号 3）。保留原应用标识、WebView 地址 `https://appassets.androidplatform.net/ESE.html` 和 IndexedDB 的 `keyval-store/keyval/tide-duet`。不要卸载旧版，也不要清除应用数据。
+`android-standalone` 存放安卓源码。`android-download` 是手机实际读取的发布渠道。网页主分支更新后，先将对应功能合并到安卓源码并验证。不要直接覆盖发布渠道或单独改版本号。
 
-## 公开下载渠道
+## 签名环境一键发布
 
-当前 `android-download` 分支根目录的 `ESE.apk` 是独立版（`app.ese.chat.standalone`），原版 1.1.1 保存在 `legacy/ESE-1.1.1.apk`。两个包不能相互覆盖。独立版使用单独的应用标识、组件命名空间和签名，证书 SHA-256 为 `4b94027b42a31d7c56eee79b783c10b241fff6055f4c8f0a4f1daaf5f112ded8`。
+使用签过 1.2.7 的受信环境。需要 Node 24、JDK 21、Python 3.10+、OpenSSL、Git、Android SDK Platform 36 和 build-tools 35.0.0。设置 ANDROID_HOME，Git 需要能推送 Ellen-11/Eas。核对已审查的 android-standalone 提交，保持工作区干净。通过安全配置提供 ESE_STORE（原密钥库绝对路径）、ESE_ALIAS、ESE_PASS，私钥口令不同时另设 ESE_KEY_PASS。不要将这些值发到聊天、打印到日志或提交到仓库。请在受信的加密存储中保留独立备份。
 
-独立版从 `update.json` 验证并读取签名的 `payload`。保留顶层原版 1.1.1 的版本号、文件大小和校验值，避免向原版推送独立版。独立版的版本摘要单独放在 `standalone`。发布前核对签名、包名及摘要，并将 APK、网页文件和清单放在同一次提交中。
+在源码根目录执行以下命令之一。
 
-以下构建流程针对原版。原版如需再次发布，应先分离两个渠道，避免覆盖独立版的文件。
+- `python3 mobile/publish.py check` 从 GitHub 拉取当前渠道，验证签名和摘要，不需要私钥。
+- `python3 mobile/publish.py rehearse` 编译并签名，在临时目录完整验证，不推送。
+- `python3 mobile/publish.py publish` 完整编译、签名并正常推送，再核对远端提交。仅接受与远端 android-standalone 分支头一致的源码。
 
-## 原版构建
+独立版包名为 app.ese.chat.standalone。正式证书 SHA-256 为 `4b94027b42a31d7c56eee79b783c10b241fff6055f4c8f0a4f1daaf5f112ded8`。原签名不可用时停止，保留已安装应用和数据。正式 APK 不含私钥。
 
-使用给 v1.1.1 签名的 RSA 私钥。证书 SHA-256 为 `4706f96447ed19da698de49107352029637d7e2ccb7f7ccc6454c072e6702bb7`。签名不符会停止构建。APK 里的公开证书无法代替私钥。请在有签名权限的本机或 CI 中使用密钥库，勿把密钥库和密码提交到仓库或发到聊天里。
+## GitHub Actions
 
-构建环境需要 Node 22.12+、Python 3、JDK 21、Android SDK 和 ANDROID_HOME。默认使用 platforms/android-36 和 build-tools/35.0.0。由安全环境设置 ESE_STORE（密钥库路径）、ESE_ALIAS、ESE_PASS，私钥密码不同时另设 ESE_KEY_PASS。
+工作流 ESE Android release 通过 main 手动触发。先在仓库设置中为 android-release 环境限制 main 分支和可信发布人，按需启用审批。通过受信环境为该环境设置 ESE_STORE_BASE64（原密钥库的 Base64）、ESE_ALIAS、ESE_PASS 和可选 ESE_KEY_PASS。Base64 只是编码，必须按私钥保护。只让受信维护者修改发布脚本及工作流。
+
+输入已审查的 android-standalone 分支头完整提交 SHA。默认 rehearse 只验证。选择 publish 才会发布。编译任务无签名权限，签名任务单独执行。临时构建产物不能用来安装。若 GitHub 尚未启用工作流，可直接使用上面的签名环境命令。
+
+## 版本与验证
+
+每次完整更新同时增加 mobile/AndroidManifest.xml 中的 versionCode 和 mobile/release.json 中的 revision，保持 versionName 和 name 一致。发布脚本同时写入 APK、web 页面、签名清单和下载说明，保留原版 1.1.1 顶层字段与历史文件。独立版从签名 payload 读取版本。下载渠道有并发更新时需重新核对，禁止强推。
+
+本机测试可以使用以下命令。测试密钥临时生成，仅用于离线测试。升级测试依赖 Python cryptography、Playwright 和 Chromium。
 
 ```sh
 npm ci
 npm run build
-python mobile/build.py apk
+python3 mobile/build.py unsigned
+python3 tests/cottage_apk.py
+python3 mobile/build.py test
+git clone --depth 1 --branch android-download https://github.com/Ellen-11/Eas.git dist/previous
+ESE_PREVIOUS_APK="$PWD/dist/previous/ESE.apk" python3 tests/mobile_update.py
+python3 tests/release_channel.py dist/previous
 ```
 
-在专用测试机验证升级，确认旧聊天、记忆、人设、美化、模型设置正常。构建命令只生成本地 dist/channel 文件。
-
-## 后续版本
-
-- 纯网页改动时，递增 mobile/release.json 里的 revision，更新 name 和 notes。ESE_CHANNEL 指向与当前包名和签名匹配的原版渠道目录。执行 `npm run build` 和 `python mobile/build.py web`。保留原 APK，只发布新增 web 文件和更新清单。清单按原生版本选择安装包或网页。
-- 改动 Java、权限或原生桥接协议时，同时递增 AndroidManifest.xml 中的 versionCode 并修改 versionName，递增 revision。运行首次发布的打包流程。所有历史原生版本和网页版本共用单调递增的 revision。
-- 网页更新需保持存档向后兼容。下载在私有目录完成，校验通过后下次冷启动试运行。30 秒内未收到界面就绪通知，或试运行中退出，下次加载恢复上一个可用页面。失败版本需要提高 revision 才能重新分发。回退页面不会回滚用户数据库。
-- 原生安装交给系统确认。下载失败、校验不通过、拒绝授权或取消安装均不卸载现有应用。系统已成功覆盖安装后的原生故障，需要发布更高版本修复。
-- 模型密钥和自定义请求头由 Android Keystore 加密保存在应用私有目录。v1.1.1 只在内存中留存的密钥需要重填并保存一次。网页单文件仍然只在当前会话保留密钥。
-
-## 本地验证
-
-```sh
-npm run build
-python mobile/build.py test
-ESE_PREVIOUS_APK=/path/to/v1.1.1/ESE.apk python tests/mobile_update.py
-```
-
-测试使用临时签名、Chromium、Playwright 和 Python cryptography。不要发布 dist/test-channel，也不要用它覆盖已安装的 ESE。测试检查更新清单签名和篡改、文件摘要、旧版聊天读取、启动与手动检查消息、安装按钮。系统安装弹窗、密钥库和冷启动回退仍需在安卓设备上验证。
+发布后核对手机使用的 [实际更新清单](https://raw.githubusercontent.com/Ellen-11/Eas/refs/heads/android-download/update.json)。在保留旧版的测试设备上检查更新，确认覆盖安装后能读取原有聊天、角色、设置和记忆。请勿清除数据或卸载旧版。
